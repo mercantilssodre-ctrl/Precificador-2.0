@@ -29946,7 +29946,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   var TABS = [
     ["COMPRAS E NOTAS", "Compras", [["bxMenuBtn", "🧾", "Boletos"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
-    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["bkLemMenuBtn", "⏰", "Lembrete de backup"], ["protMenuBtn", "🛡️", "Cópias"]]]
+    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["bkLemMenuBtn", "⏰", "Lembrete de backup"], ["protMenuBtn", "🛡️", "Cópias"]]]
   ];
   var cur = 0, ov = null;
   function acha(k) {
@@ -30128,6 +30128,357 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     }
     pinta();
   };
+})();
+</script>
+
+<script id="nuvem-supabase-v174">
+/* ===== v174 — ☁️ NUVEM (Supabase): envia produtos, fotos, estoque, pedidos, notas e boletos
+   para a pasta privada do dono e baixa em outro aparelho JUNTANDO sem apagar.
+   Usa os mesmos formatos dos backups (precificador_sincronizacao e precificador_notas). ===== */
+(function () {
+  "use strict";
+  if (window.__nuvem) return;
+  var SB = "https://zbospczbswoxrnyxqjzr.supabase.co", PUB = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP", BUCKET = "backups";
+  var KS = "sx_nuvem_sessao_v1", KU = "sx_nuvem_ultimo_v1";
+  var CH_PROD = 6000000, CH_NOTAS = 12000000;
+  var EXTRAS_LS = ["sx_nota_completa_v1"];
+  var NAO_EXTRAS = { sodre_catalogo_v21_db: 1, sodre_catalogo_v21_auto_snapshot: 1, sodre_catalogo_v21_group_images: 1, sodre_catalogo_v21_brand_image: 1, sodre_catalogo_v21_groups: 1, sodre_catalogo_v21_active: 1, sodre_catalogo_v21_wa_mappings: 1, sodre_catalogo_v21_suggested_margin: 1 };
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function quando(t) { if (!t) return "nunca"; var d = new Date(t); return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + " às " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function lerLS(k, def) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? def : v; } catch (e) { return def; } }
+  function gravarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  /* ---------- login (Supabase Auth) ---------- */
+  function sessao() { return lerLS(KS, null); }
+  function guardar(r) {
+    if (!r || !r.access_token) return null;
+    var s = { access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at || Math.floor(Date.now() / 1000) + (r.expires_in || 3600), user: { id: r.user && r.user.id, email: r.user && r.user.email } };
+    gravarLS(KS, s); return s;
+  }
+  async function auth(path, body) {
+    var r = await fetch(SB + "/auth/v1/" + path, { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(traduz(j.msg || j.error_description || j.message || j.error || ("erro " + r.status)));
+    return j;
+  }
+  function traduz(m) {
+    m = String(m || "");
+    if (/invalid login credentials/i.test(m)) return "E-mail ou senha errados.";
+    if (/email not confirmed/i.test(m)) return "Falta confirmar o e-mail: abra o e-mail do Supabase e toque no link de confirmação.";
+    if (/already registered|already been registered/i.test(m)) return "Este e-mail já tem conta. Use ENTRAR.";
+    if (/password should be at least/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+    if (/rate limit/i.test(m)) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+    if (/failed to fetch|networkerror|load failed/i.test(m)) return "Sem internet ou servidor fora do ar. Confira a conexão e tente de novo.";
+    return m;
+  }
+  async function entrar(email, senha) { return guardar(await auth("token?grant_type=password", { email: email, password: senha })); }
+  async function criar(email, senha) { var j = await auth("signup", { email: email, password: senha }); return guardar(j); }
+  async function token() {
+    var s = sessao(); if (!s) throw new Error("Entre com seu e-mail primeiro.");
+    if ((s.expires_at || 0) - 90 > Date.now() / 1000) return s;
+    try { s = guardar(await auth("token?grant_type=refresh_token", { refresh_token: s.refresh_token })); }
+    catch (e) { if (/failed to fetch|internet/i.test(e.message)) throw e; localStorage.removeItem(KS); throw new Error("Sua entrada venceu. Entre de novo com seu e-mail e senha."); }
+    return s;
+  }
+
+  /* ---------- arquivos (Supabase Storage) ---------- */
+  function caminho(s, p) { return encodeURIComponent(s.user.id) + "/" + p.split("/").map(encodeURIComponent).join("/"); }
+  async function req(metodo, url, corpo, tipo, extra) {
+    var ultimo;
+    for (var t = 0; t < 4; t++) {
+      try {
+        var s = await token(), h = { apikey: PUB, Authorization: "Bearer " + s.access_token };
+        if (tipo) h["Content-Type"] = tipo; if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+        var r = await fetch(SB + "/storage/v1/" + url(s), { method: metodo, headers: h, body: corpo });
+        if (r.ok) return r;
+        var tx = ""; try { tx = await r.text(); } catch (e) {}
+        if (r.status === 404 || /not.?found/i.test(tx)) { var e404 = new Error("não encontrado"); e404.nf = true; throw e404; }
+        ultimo = new Error("servidor respondeu " + r.status + (tx ? ": " + tx.slice(0, 160) : ""));
+        if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 413) throw ultimo;
+      } catch (e) { if (e.nf) throw e; ultimo = e; if (/403|401|413|entre/i.test(e.message)) throw e; }
+      await sleep(1500 * (t + 1));
+    }
+    throw ultimo;
+  }
+  function enviarArq(p, texto) { return req("POST", function (s) { return "object/" + BUCKET + "/" + caminho(s, p); }, new Blob([texto], { type: "application/json" }), "application/json", { "x-upsert": "true" }); }
+  async function baixarArq(p) { var r = await req("GET", function (s) { return "object/authenticated/" + BUCKET + "/" + caminho(s, p); }); return await r.text(); }
+  async function listar(prefixo) { var r = await req("POST", function () { return "object/list/" + BUCKET; }, JSON.stringify({ prefix: (sessao().user.id) + "/" + prefixo, limit: 1000, offset: 0 }), "application/json"); return await r.json(); }
+  async function apagar(lista) { if (!lista.length) return; var s = sessao(); await req("DELETE", function () { return "object/" + BUCKET; }, JSON.stringify({ prefixes: lista.map(function (p) { return s.user.id + "/" + p; }) }), "application/json"); }
+
+  /* ---------- tela ---------- */
+  var css = document.createElement("style"); css.id = "nuvem-css";
+  css.textContent = "#nvTela{position:fixed;inset:0;z-index:2147483600;background:#000;color:#e9edef;overflow:auto;font:15px/1.4 system-ui,sans-serif;padding:16px 16px 40px}" +
+    "#nvTela .nv-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}#nvTela .nv-top b{font-size:19px}#nvTela .nv-x{background:none;border:1px solid #2a3942;color:#e9edef;border-radius:10px;width:40px;height:40px;font-size:18px}" +
+    "#nvTela .nv-c{border:1px solid #1f3b5a;background:#06101e;border-radius:14px;padding:14px;margin-bottom:12px}#nvTela .nv-c small{color:#9fb6cc}" +
+    "#nvTela input{width:100%;box-sizing:border-box;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #2f5f9a;background:#05080b;color:#fff;font-size:16px;font-family:inherit}" +
+    "#nvTela button.nv-b{display:block;width:100%;padding:14px;margin-top:9px;border-radius:12px;border:1px solid #2a3942;background:#0a0f12;color:#e9edef;font-weight:900;font-size:15px;font-family:inherit}" +
+    "#nvTela button.nv-up{border-color:#35d07f;background:#0b2a17;color:#b8ffd5}#nvTela button.nv-dn{border-color:#4a8cff;background:#07193a;color:#cfe0ff}#nvTela button.nv-s{color:#ff9e9e;border-color:#5a2a2a}" +
+    "#nvTela .nv-msg{margin-top:8px;color:#ffd666;font-size:13.5px;min-height:1em}" +
+    "#nvPainel{position:fixed;left:10px;right:10px;bottom:10px;z-index:2147483647;background:#070b0d;color:#e9edef;border:1px solid #4a8cff;border-radius:14px;padding:14px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #000c}" +
+    "#nvPainel .bar{height:8px;background:#2a3942;border-radius:6px;margin-top:10px;overflow:hidden}#nvPainel .bar i{display:block;height:100%;background:#4a8cff}";
+  document.head.appendChild(css);
+
+  function painel(html, pct, fechar) {
+    var b = $("nvPainel"); if (!b) { b = document.createElement("div"); b.id = "nvPainel"; document.body.appendChild(b); }
+    b.innerHTML = html + (pct != null ? '<div class="bar"><i style="width:' + Math.round(pct) + '%"></i></div><small style="opacity:.8;display:block;margin-top:8px">Não feche o aplicativo até terminar.</small>' : "") +
+      (fechar ? '<button type="button" id="nvPainelX" style="width:100%;margin-top:10px;padding:11px;border:1px solid #2a3942;border-radius:10px;background:transparent;color:#e9edef;font-weight:700">FECHAR</button>' : "");
+    var c = $("nvPainelX"); if (c) c.onclick = function () { b.remove(); };
+  }
+
+  function abrir() {
+    var w = $("nvTela"); if (w) w.remove();
+    w = document.createElement("div"); w.id = "nvTela"; document.body.appendChild(w);
+    desenhar();
+  }
+  function desenhar(msg) {
+    var w = $("nvTela"); if (!w) return;
+    var s = sessao(), u = lerLS(KU, {});
+    var h = '<div class="nv-top"><b>☁️ Nuvem</b><button type="button" class="nv-x" data-a="x">✕</button></div>';
+    if (!s) {
+      h += '<div class="nv-c"><b>Entrar na nuvem</b><br><small>Use o mesmo e-mail e senha em todos os aparelhos. Seus dados ficam numa pasta privada: só quem entra com este login vê.</small>' +
+        '<input id="nvEmail" type="email" autocomplete="email" placeholder="seu e-mail">' +
+        '<input id="nvSenha" type="password" autocomplete="current-password" placeholder="senha (mínimo 6 letras ou números)">' +
+        '<button type="button" class="nv-b nv-up" data-a="entrar">ENTRAR</button>' +
+        '<button type="button" class="nv-b" data-a="criar">CRIAR CONTA (só na primeira vez)</button>' +
+        '<div class="nv-msg" id="nvMsg">' + esc(msg || "") + '</div></div>';
+    } else {
+      h += '<div class="nv-c">✅ Conectado como <b>' + esc(s.user.email || "") + '</b><br><small>Último envio deste aparelho: ' + quando(u.envio) + '<br>Último recebimento neste aparelho: ' + quando(u.baixa) + '</small></div>' +
+        '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda tudo deste aparelho: produtos, fotos, estoque, pedidos a chegar, notas e boletos. Substitui o que estava na nuvem.</small>' +
+        '<button type="button" class="nv-b nv-up" data-a="enviar">⬆️ ENVIAR PARA A NUVEM</button></div>' +
+        '<div class="nv-c"><b>⬇️ Baixar da nuvem</b><br><small>Traz o que está na nuvem e JUNTA com este aparelho, sem apagar nada. Antes, o app faz uma cópia de proteção.</small>' +
+        '<button type="button" class="nv-b nv-dn" data-a="baixar">⬇️ BAIXAR E JUNTAR</button></div>' +
+        '<div class="nv-msg" id="nvMsg">' + esc(msg || "") + '</div>' +
+        '<button type="button" class="nv-b nv-s" data-a="sair">SAIR DA CONTA NESTE APARELHO</button>';
+    }
+    w.innerHTML = h;
+    w.onclick = function (e) {
+      var b = e.target.closest("[data-a]"); if (!b) return;
+      var a = b.getAttribute("data-a");
+      if (a === "x") { w.remove(); return; }
+      if (a === "sair") { if (confirm("Sair da conta da nuvem neste aparelho?\nNada é apagado, nem aqui nem na nuvem.")) { localStorage.removeItem(KS); desenhar(); } return; }
+      if (a === "enviar") { enviar(); return; }
+      if (a === "baixar") { baixar(); return; }
+      if (a === "entrar" || a === "criar") {
+        var em = ($("nvEmail").value || "").trim(), se = $("nvSenha").value || "", m = $("nvMsg");
+        if (!/^\S+@\S+\.\S+$/.test(em)) { m.textContent = "Digite um e-mail válido."; return; }
+        if (se.length < 6) { m.textContent = "A senha precisa ter pelo menos 6 caracteres."; return; }
+        m.textContent = "Aguarde…"; b.disabled = true;
+        (a === "entrar" ? entrar(em, se) : criar(em, se)).then(function (s2) {
+          if (s2) desenhar("Pronto! Agora você pode enviar ou baixar.");
+          else desenhar("Conta criada! Abra seu e-mail, toque no link de confirmação do Supabase e depois volte aqui e toque em ENTRAR.");
+        }, function (er) { b.disabled = false; m.textContent = er.message; });
+      }
+    };
+  }
+
+  /* ---------- montar os arquivos ---------- */
+  async function esperaCatalogo() {
+    if (typeof v21Ready !== "undefined" && !v21Ready) throw new Error("O catálogo ainda não terminou de carregar. Espere um pouco e tente de novo.");
+    if (typeof v21LastWrite !== "undefined") { var pw, ok; do { pw = v21LastWrite; ok = await pw; if (ok === false) throw new Error("A última gravação não foi confirmada. Nada foi enviado."); } while (pw !== v21LastWrite); }
+    if (!Array.isArray(window.db) || !window.db.length) throw new Error("O catálogo está vazio neste aparelho. Nada foi enviado.");
+  }
+  function pacotesProdutos() {
+    var db = window.db, base = {};
+    base.sodre_catalogo_v21_groups = (typeof groups !== "undefined" && Array.isArray(groups)) ? groups : (window.groups || []);
+    base.sodre_catalogo_v21_active = (typeof active !== "undefined" && active) ? active : (window.active || "");
+    try { base.sodre_catalogo_v21_group_images = Object.assign({}, window.groupImages || (typeof groupImages !== "undefined" ? groupImages : {})); } catch (e) {}
+    try { base.sodre_catalogo_v21_wa_mappings = typeof waMappings !== "undefined" ? waMappings : {}; } catch (e) {}
+    try { base.sodre_catalogo_v21_brand_image = typeof brandImage !== "undefined" ? brandImage : (window.brandImage || ""); } catch (e) {}
+    try { base.sodre_catalogo_v21_suggested_margin = String(suggestedMargin); } catch (e) {}
+    var partes = [], cur = [], tam = 0, fotos = 0;
+    for (var i = 0; i < db.length; i++) {
+      var p = db[i]; if (!p) continue; var l = JSON.stringify(p).length; if (typeof p.imagem === "string" && p.imagem) fotos++;
+      if (cur.length && tam + l > CH_PROD) { partes.push(cur); cur = []; tam = 0; }
+      cur.push(p); tam += l;
+    }
+    if (cur.length) partes.push(cur);
+    return { fotos: fotos, itens: db.length, textos: partes.map(function (lista, i) {
+      var st = i === 0 ? Object.assign({}, base) : {}; st.sodre_catalogo_v21_db = lista;
+      return JSON.stringify({ tipo: "precificador_sincronizacao", versao: "V46", exportadoEm: new Date().toISOString(), dispositivo: "Precificador Mercantil Sodre (nuvem)", nuvem: { parte: i + 1, de: partes.length }, storage: st });
+    }) };
+  }
+  function pacoteExtras() {
+    var ls = {};
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("sodre_catalogo_v21_") === 0 && !NAO_EXTRAS[k]) ls[k] = localStorage.getItem(k); } } catch (e) {}
+    EXTRAS_LS.forEach(function (k) { var v = localStorage.getItem(k); if (v != null) ls[k] = v; });
+    return JSON.stringify({ tipo: "precificador_nuvem_extras", versao: 1, exportadoEm: new Date().toISOString(), ls: ls });
+  }
+  function rq(r) { return new Promise(function (ok, no) { r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  function abreNotas() {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open("sodre_notas", 1);
+      r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", { keyPath: "id" }); if (!d.objectStoreNames.contains("blobs")) d.createObjectStore("blobs"); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+      r.onblocked = function () { no(new Error("As notas estão presas por outra tela. Feche e abra o app.")); };
+    });
+  }
+  async function pacotesNotas() {
+    var itens = [], nNotas = 0, nBol = 0;
+    var d = await abreNotas();
+    try {
+      var metas = await rq(d.transaction("meta", "readonly").objectStore("meta").getAll());
+      var keys = await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys());
+      for (var i = 0; i < metas.length; i++) {
+        var m = metas[i], arq = {}, tam = JSON.stringify(m).length;
+        for (var k = 0; k < keys.length; k++) { var key = keys[k]; if (key === m.id || String(key).indexOf(m.id + "#") === 0) { var v = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(key)); arq[key] = v; tam += String(v || "").length + String(key).length; } }
+        itens.push({ meta: m, arquivos: arq, tam: tam }); nNotas++;
+      }
+    } finally { d.close(); }
+    var A = window.__agendaDados;
+    if (A) {
+      try { A.limparCache && A.limparCache(); } catch (e) {}
+      var lista = await A.todos();
+      for (var j = 0; j < lista.length; j++) {
+        var b = lista[j], ar = {}, tm = JSON.stringify(b).length;
+        var ks = [b.arqBoleto, b.arqComprovante];
+        for (var q = 0; q < ks.length; q++) { if (!ks[q]) continue; var vv = await A.arquivo(ks[q]); if (vv) { ar[ks[q]] = vv; tm += String(vv).length; } }
+        itens.push({ boleto: b, arquivos: ar, tam: tm }); nBol++;
+      }
+    }
+    var partes = [], cur = [], sz = 0;
+    itens.forEach(function (n) { if (cur.length && sz + n.tam > CH_NOTAS) { partes.push(cur); cur = []; sz = 0; } cur.push(n); sz += n.tam; });
+    if (cur.length) partes.push(cur);
+    var base = "nuvem_notas";
+    return { notas: nNotas, boletos: nBol, textos: partes.map(function (p, i) {
+      return JSON.stringify({ tipo: "precificador_notas", versao: 1, backup: base, parte: i + 1, de: partes.length, exportadoEm: new Date().toISOString(),
+        notas: p.filter(function (n) { return !n.boleto; }).map(function (n) { return { meta: n.meta, arquivos: n.arquivos }; }),
+        agenda: p.filter(function (n) { return n.boleto; }).map(function (n) { return { boleto: n.boleto, arquivos: n.arquivos }; }) });
+    }) };
+  }
+
+  /* ---------- ENVIAR ---------- */
+  var ocupado = false;
+  async function enviar() {
+    if (ocupado) return; ocupado = true;
+    var tela = $("nvTela"); if (tela) tela.remove();
+    try {
+      await token();
+      painel("<b>☁️ Preparando o envio…</b><br><small>Conferindo o catálogo.</small>", 0);
+      await esperaCatalogo(); await sleep(60);
+      var prod = pacotesProdutos(), extras = pacoteExtras();
+      painel("<b>☁️ Preparando o envio…</b><br><small>Lendo as notas e os boletos.</small>", 3);
+      var nt = await pacotesNotas();
+      var pasta = "v/" + Date.now(), arquivos = [], total = prod.textos.length + nt.textos.length + 1, feito = 0, mb = 0;
+      function passo(txt) { painel("<b>☁️ Enviando para a nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 5 + feito / total * 90); }
+      for (var i = 0; i < prod.textos.length; i++) { var n1 = pasta + "/produtos_" + pad(i + 1) + ".json"; passo("Produtos e fotos"); await enviarArq(n1, prod.textos[i]); mb += prod.textos[i].length; arquivos.push({ nome: n1, tipo: "produtos" }); feito++; prod.textos[i] = null; }
+      passo("Estoque, pedidos e listas"); var n2 = pasta + "/extras.json"; await enviarArq(n2, extras); mb += extras.length; arquivos.push({ nome: n2, tipo: "extras" }); feito++;
+      for (var j = 0; j < nt.textos.length; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); await enviarArq(n3, nt.textos[j]); mb += nt.textos[j].length; arquivos.push({ nome: n3, tipo: "notas" }); feito++; nt.textos[j] = null; }
+      var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos };
+      painel("<b>☁️ Finalizando…</b>", 97);
+      await enviarArq("manifesto.json", JSON.stringify(man));
+      /* apaga envios antigos (só depois que o novo está completo) */
+      try {
+        var velhas = (await listar("v")).filter(function (x) { return x && x.name && "v/" + x.name !== pasta; });
+        for (var v = 0; v < velhas.length; v++) { var dentro = await listar("v/" + velhas[v].name); await apagar(dentro.filter(function (x) { return x && x.id; }).map(function (x) { return "v/" + velhas[v].name + "/" + x.name; })); }
+      } catch (e) {}
+      var u = lerLS(KU, {}); u.envio = Date.now(); gravarLS(KU, u);
+      painel("<b>✅ Enviado para a nuvem</b><br><small>" + prod.itens + " produtos · " + prod.fotos + " fotos · " + nt.notas + " notas · " + nt.boletos + " boletos (" + (mb / 1048576).toFixed(1) + " MB).<br>No outro aparelho: Menu → SEGURANÇA → ☁️ Nuvem → BAIXAR E JUNTAR.</small>", null, true);
+    } catch (e) {
+      painel("<b>❌ O envio não terminou</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>O que já estava na nuvem continua lá.</small>", null, true);
+    } finally { ocupado = false; }
+  }
+
+  /* ---------- BAIXAR ---------- */
+  function importarProdutos(texto) {
+    return new Promise(function (ok, no) {
+      var al = window.alert, fim = false, tm;
+      function acaba(msg) { if (fim) return; fim = true; clearTimeout(tm); window.alert = al; ok(String(msg || "")); }
+      window.alert = function (m) { acaba(m); };
+      tm = setTimeout(function () { acaba("(sem resposta)"); }, 180000);
+      try { window.importSyncPackage({ files: [new File([texto], "nuvem.json", { type: "application/json" })], value: "" }); }
+      catch (e) { fim = true; clearTimeout(tm); window.alert = al; no(e); }
+    });
+  }
+  function juntarExtras(texto) {
+    var j = JSON.parse(texto), ls = (j && j.ls) || {}, n = 0;
+    Object.keys(ls).forEach(function (k) {
+      var nuvem = ls[k], aqui = localStorage.getItem(k), novo = nuvem;
+      if (aqui != null && aqui !== nuvem) {
+        try {
+          var a = JSON.parse(aqui), b = JSON.parse(nuvem);
+          if (k === "sodre_catalogo_v21_pedidos_chegar" && Array.isArray(a) && Array.isArray(b)) {
+            var mapa = {}, ordem = [];
+            a.forEach(function (p) { if (p && p.id != null) { mapa[p.id] = p; ordem.push(p.id); } });
+            b.forEach(function (p) {
+              if (!p || p.id == null) return;
+              var x = mapa[p.id]; if (!x) { mapa[p.id] = p; ordem.push(p.id); return; }
+              /* pedido que já foi recebido/cancelado em algum aparelho fica assim */
+              if (x.status === "chegar" && p.status !== "chegar") mapa[p.id] = p;
+            });
+            novo = JSON.stringify(ordem.map(function (id) { return mapa[id]; }));
+          } else if (Array.isArray(a) && Array.isArray(b)) {
+            var r = a.slice(), vistos = {}; a.forEach(function (x) { vistos[JSON.stringify(x)] = 1; });
+            b.forEach(function (x) { var s = JSON.stringify(x); if (!vistos[s]) { vistos[s] = 1; r.push(x); } });
+            novo = JSON.stringify(r);
+          } else if (a && b && typeof a === "object" && typeof b === "object") {
+            novo = JSON.stringify(Object.assign({}, a, b));
+          }
+        } catch (e) { novo = aqui; }
+      }
+      if (aqui !== novo) { try { localStorage.setItem(k, novo); n++; } catch (e) {} }
+    });
+    return n;
+  }
+  async function baixar() {
+    if (ocupado) return; ocupado = true;
+    var tela = $("nvTela");
+    try {
+      await token();
+      var man;
+      try { man = JSON.parse(await baixarArq("manifesto.json")); } catch (e) { if (e.nf) { ocupado = false; desenhar("Ainda não tem nada na nuvem. Envie primeiro do aparelho que tem os dados."); return; } throw e; }
+      if (!confirm("☁️ Na nuvem tem um envio de " + quando(man.enviadoEm) + ":\n" + man.produtos + " produtos · " + man.fotos + " fotos · " + man.notas + " notas · " + man.boletos + " boletos.\n\nVou JUNTAR com este aparelho, sem apagar nada. Antes faço uma cópia de proteção.\n\nContinuar?")) { ocupado = false; return; }
+      if (tela) tela.remove();
+      painel("<b>☁️ Fazendo a cópia de proteção…</b>", 1);
+      try { if (window.__protecaoCopiar) await window.__protecaoCopiar("extra", "antes de baixar da nuvem"); } catch (e) {}
+      var lista = man.arquivos || [], total = lista.length, feito = 0, resumo = [], notasTx = [];
+      function passo(txt) { painel("<b>☁️ Baixando da nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 3 + feito / total * 90); }
+      for (var i = 0; i < lista.length; i++) {
+        var a = lista[i];
+        if (a.tipo === "produtos") {
+          passo("Produtos e fotos"); var tx = await baixarArq(a.nome);
+          var m = await importarProdutos(tx); tx = null;
+          var mm = /(\d+) novo\(s\) juntado\(s\), (\d+) atualizado/.exec(m);
+          if (mm) resumo.push([+mm[1], +mm[2]]); else if (!/importado|concluída/i.test(m)) throw new Error("Os produtos não foram juntados: " + m);
+        } else if (a.tipo === "extras") {
+          passo("Estoque, pedidos e listas"); var ne = juntarExtras(await baixarArq(a.nome)); resumo.extras = ne;
+        } else if (a.tipo === "notas") {
+          passo("Notas e boletos"); notasTx.push(await baixarArq(a.nome));
+        }
+        feito++;
+      }
+      var txtNotas = "";
+      if (notasTx.length && window.__notasBackup && window.__notasBackup.restaurar) {
+        painel("<b>☁️ Juntando as notas e os boletos…</b>", 95);
+        var files = notasTx.map(function (t, k) { return new File([t], "nuvem_notas_" + (k + 1) + ".json", { type: "application/json" }); }); notasTx = null;
+        var r = await Promise.race([window.__notasBackup.restaurar(files).then(function () { return "ok"; }), sleep(240000).then(function () { return "demora"; })]);
+        var np = $("ntBkPanel"); txtNotas = r === "demora" ? "As notas ainda estavam sendo juntadas (demorou mais de 4 minutos)." : (np ? np.querySelector("small") ? np.querySelector("small").textContent : np.textContent : "");
+        if (np) np.remove();
+      }
+      var novos = 0, atual = 0; resumo.forEach(function (x) { novos += x[0]; atual += x[1]; });
+      var u = lerLS(KU, {}); u.baixa = Date.now(); gravarLS(KU, u);
+      try { if (typeof render === "function") render(); } catch (e) {}
+      try { if (window.__refreshHomeCatalogSummary) window.__refreshHomeCatalogSummary(true); } catch (e) {}
+      painel("<b>✅ Nuvem juntada neste aparelho</b><br><small>Produtos: " + novos + " novo(s), " + atual + " atualizado(s); os iguais foram ignorados." + (resumo.extras ? "<br>Estoque, pedidos e listas: " + resumo.extras + " parte(s) juntada(s)." : "") + (txtNotas ? "<br>Notas: " + esc(txtNotas) : "") + "<br>Nada que já estava aqui foi apagado.</small>", null, true);
+    } catch (e) {
+      painel("<b>❌ Não consegui baixar tudo</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>O que já tinha neste aparelho continua aqui (tem cópia de proteção em 🛡️ Cópias).</small>", null, true);
+    } finally { ocupado = false; }
+  }
+
+  /* ---------- botão no Menu (aba SEGURANÇA) ---------- */
+  function fechaMenu() { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = $("navMore"); if (m) m.classList.remove("open"); } }
+  function instalar() {
+    var m = $("navMore"); if (!m || $("nuvemMenuBtn")) return;
+    var b = document.createElement("button"); b.type = "button"; b.id = "nuvemMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<span style="font-size:20px;width:24px;display:inline-block;text-align:center;line-height:1">☁️</span><span>Nuvem</span>';
+    b.addEventListener("click", function (e) { e.stopPropagation(); fechaMenu(); abrir(); });
+    m.appendChild(b);
+  }
+  var n0 = 0; (function t() { instalar(); if (!$("nuvemMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
+
+  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _pacotesProdutos: pacotesProdutos };
 })();
 </script>
 
