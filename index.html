@@ -30270,6 +30270,8 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (a === "x") { w.remove(); return; }
       if (a === "sair") { if (confirm("Sair da conta da nuvem neste aparelho?\nNada é apagado, nem aqui nem na nuvem.")) { localStorage.removeItem(KS); desenhar(); } return; }
       if (a === "auto") { ligar(!autoEstado().on); return; }
+      if (a === "apsim") { if (confirm("Apagar também no outro aparelho o que foi apagado aqui?\n(Só apaga lá o que ninguém mexeu depois.)")) decidirApagar(true); return; }
+      if (a === "apnao") { decidirApagar(false); return; }
       if (a === "enviar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } enviar(); return; }
       if (a === "baixar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } baixar(); return; }
       if (a === "entrar" || a === "criar") {
@@ -30339,10 +30341,72 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       return JSON.stringify({ tipo: "precificador_sincronizacao", versao: "V46", exportadoEm: new Date().toISOString(), dispositivo: "Precificador Mercantil Sodre (nuvem)", nuvem: { parte: i + 1, de: partes.length }, storage: st });
     }) };
   }
+  /* ---------- cofres do celular que não ficam no catálogo ----------
+     ped = fotos dos itens e páginas do espelho dos pedidos a chegar; pim/pib = Pasta de imagens (dados e imagens) */
+  var COFRES = [
+    { id: "ped", db: "sx_pedidos_v1", st: "espelhos" },
+    { id: "pim", db: "sodre_pasta_imagens", st: "meta", kp: "id" },
+    { id: "pib", db: "sodre_pasta_imagens", st: "blobs" }
+  ];
+  var COFRE = {}; COFRES.forEach(function (c) { COFRE[c.id] = c; });
+  function abreCofre(c) {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open(c.db, 1);
+      r.onupgradeneeded = function () { var d = r.result;
+        if (c.db === "sx_pedidos_v1" && !d.objectStoreNames.contains("espelhos")) d.createObjectStore("espelhos");
+        if (c.db === "sodre_pasta_imagens") { if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", { keyPath: "id" }); if (!d.objectStoreNames.contains("blobs")) d.createObjectStore("blobs"); } };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+  }
+  /* chaves: { "texto": chave original } (a chave pode ser número) */
+  async function cofreChaves(c) { var d = await abreCofre(c); try { var o = {}; (await rq(d.transaction(c.st, "readonly").objectStore(c.st).getAllKeys())).forEach(function (k) { o[String(k)] = k; }); return o; } finally { d.close(); } }
+  async function cofreLer(c, chaves) { var out = [], d = await abreCofre(c); try { for (var i = 0; i < chaves.length; i++) { var v = await rq(d.transaction(c.st, "readonly").objectStore(c.st).get(chaves[i])); if (v != null) out.push([chaves[i], v]); } } finally { d.close(); } return out; }
+  async function cofreGravar(c, pares, soSeFaltar) {
+    var d = await abreCofre(c), n = 0;
+    try {
+      var tem = {}; if (soSeFaltar) (await rq(d.transaction(c.st, "readonly").objectStore(c.st).getAllKeys())).forEach(function (k) { tem[String(k)] = 1; });
+      for (var i = 0; i < pares.length; i++) {
+        var k = pares[i][0]; if (soSeFaltar && tem[String(k)]) continue;
+        var t = d.transaction(c.st, "readwrite"); if (c.kp) t.objectStore(c.st).put(pares[i][1]); else t.objectStore(c.st).put(pares[i][1], k);
+        await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); n++;
+      }
+    } finally { d.close(); }
+    return n;
+  }
+  async function cofreApagar(c, chaves) { if (!chaves.length) return; var d = await abreCofre(c); try { var t = d.transaction(c.st, "readwrite"); chaves.forEach(function (k) { t.objectStore(c.st).delete(k); }); await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); } finally { d.close(); } }
+  function tamV(v) { return typeof v === "string" ? v.length : JSON.stringify(v || "").length; }
+  async function pacotesCofres() {
+    var partes = [], cur = [], tam = 0, bytes = 0, fotos = 0;
+    for (var ci = 0; ci < COFRES.length; ci++) {
+      var c = COFRES[ci], ks; try { ks = await cofreChaves(c); } catch (e) { continue; }
+      var lista = Object.keys(ks);
+      for (var i = 0; i < lista.length; i++) {
+        var par = (await cofreLer(c, [ks[lista[i]]]))[0]; if (!par) continue;
+        var l = tamV(par[1]) + lista[i].length; bytes += l; if (c.id === "pib" || lista[i].indexOf("fi|") === 0) fotos++;
+        if (cur.length && tam + l > CH_PROD) { partes.push(cur); cur = []; tam = 0; }
+        cur.push([c.id, par[0], par[1]]); tam += l;
+      }
+    }
+    if (cur.length) partes.push(cur);
+    return { bytes: bytes, fotos: fotos, textos: partes.map(function (p, i) { return JSON.stringify({ tipo: "precificador_nuvem_cofre", versao: 1, parte: i + 1, de: partes.length, itens: p }); }) };
+  }
+  /* o que fica só neste aparelho (sessão da nuvem, lembretes de backup, telas abertas, correções que cada aparelho faz sozinho, caches) */
+  var SO_AQUI = { sodre_catalogo_v21_db: 1, sodre_catalogo_v21_auto_snapshot: 1, sodre_catalogo_v21_active: 1, sodre_catalogo_v21_last_deleted: 1,
+    sx_last_backup: 1, sx_last_notas_backup: 1, sodre_backup_lembrete_v1: 1, sodre_backup_ultimo: 1, sodre_backup_ultimo_nome: 1, sx_part_chars: 1,
+    sx_ti2_tempo: 1, sx_ti2_pag_tempo: 1, sodre_tx_grp: 1, sx_group_recent: 1, sodre_cat_aviso_v: 1, sodre_v58_img_bridge: 1,
+    sodre_agenda_gcal: 1, sodre_agenda_gcal_ult: 1, sodre_agenda_gcal_res: 1,
+    sodre_corrige_lote_1611_v1: 1, sodre_fix_oliveira_v1: 1, sodre_conserta_lote_grupo_v145: 1, sodre_recat_naturais_v147: 1, sodre_junta_amazonia_v1: 1, sodre_marca_vend_1711_v1: 1 };
+  var SO_AQUI_PREF = ["sx_nuvem_", "sodre_v18_", "sx_cat_memo_"];
+  /* grupos, imagens dos grupos, logo, WhatsApp e margem ficam na memória do app: vão pela parte "cfg" */
+  function chaveSincroniza(k) {
+    if (!k || SO_AQUI[k] || NAO_EXTRAS[k]) return false;
+    for (var i = 0; i < SO_AQUI_PREF.length; i++) if (k.indexOf(SO_AQUI_PREF[i]) === 0) return false;
+    return k.indexOf("sodre_") === 0 || k.indexOf("sx_") === 0;
+  }
+  function chavesExtras() { var ks = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (chaveSincroniza(k)) ks.push(k); } } catch (e) {} return ks; }
   function pacoteExtras() {
     var ls = {};
-    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("sodre_catalogo_v21_") === 0 && !NAO_EXTRAS[k]) ls[k] = localStorage.getItem(k); } } catch (e) {}
-    EXTRAS_LS.forEach(function (k) { var v = localStorage.getItem(k); if (v != null) ls[k] = v; });
+    chavesExtras().forEach(function (k) { var v = localStorage.getItem(k); if (v != null) ls[k] = v; });
     return JSON.stringify({ tipo: "precificador_nuvem_extras", versao: 1, exportadoEm: new Date().toISOString(), ls: ls });
   }
   function rq(r) { return new Promise(function (ok, no) { r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
@@ -30400,12 +30464,14 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var prod = pacotesProdutos(), extras = pacoteExtras();
       painel("<b>☁️ Preparando o envio…</b><br><small>Lendo as notas e os boletos.</small>", 3);
       var nt = await pacotesNotas();
-      var bProd = 0, bNotas = 0, pasta = "v/" + Date.now(), arquivos = [], total = prod.textos.length + nt.textos.length + 1, feito = 0, mb = 0;
+      var pd = { bytes: 0, fotos: 0, textos: [] }; try { pd = await pacotesCofres(); } catch (e) {}
+      var bProd = 0, bNotas = 0, pasta = "v/" + Date.now(), arquivos = [], total = prod.textos.length + nt.textos.length + pd.textos.length + 1, feito = 0, mb = 0;
       function passo(txt) { painel("<b>☁️ Enviando para a nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 5 + feito / total * 90); }
       for (var i = 0; i < prod.textos.length; i++) { var n1 = pasta + "/produtos_" + pad(i + 1) + ".json"; passo("Produtos e fotos"); await enviarArq(n1, prod.textos[i]); mb += prod.textos[i].length; bProd += prod.textos[i].length; arquivos.push({ nome: n1, tipo: "produtos" }); feito++; prod.textos[i] = null; }
       passo("Estoque, pedidos e listas"); var n2 = pasta + "/extras.json"; await enviarArq(n2, extras); mb += extras.length; arquivos.push({ nome: n2, tipo: "extras" }); feito++;
       for (var j = 0; j < nt.textos.length; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); await enviarArq(n3, nt.textos[j]); mb += nt.textos[j].length; bNotas += nt.textos[j].length; arquivos.push({ nome: n3, tipo: "notas" }); feito++; nt.textos[j] = null; }
-      var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, tamanhos: { fotos: prod.bFotos, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
+      for (var q = 0; q < pd.textos.length; q++) { var n4 = pasta + "/cofre_" + pad(q + 1) + ".json"; passo("Pasta de imagens e pedidos a chegar"); await enviarArq(n4, pd.textos[q]); mb += pd.textos[q].length; arquivos.push({ nome: n4, tipo: "cofre" }); feito++; pd.textos[q] = null; }
+      var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, fotosCofres: pd.fotos, tamanhos: { fotos: prod.bFotos + pd.bytes, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
       painel("<b>☁️ Finalizando…</b>", 97);
       await enviarArq("manifesto.json", JSON.stringify(man));
       /* apaga envios antigos (só depois que o novo está completo) */
@@ -30492,20 +30558,24 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (tela) tela.remove();
       painel("<b>☁️ Fazendo a cópia de proteção…</b>", 1);
       try { if (window.__protecaoCopiar) await window.__protecaoCopiar("extra", "antes de baixar da nuvem"); } catch (e) {}
-      var sigsNuvem = {}, extrasNuvem = {}, notasIds = [], bolIds = [];
+      var sigsNuvem = {}, extrasNuvem = {}, notasIds = [], bolIds = [], cofNuvem = {}, stNuvem = null;
       var fotosPostas = 0, lista = man.arquivos || [], total = lista.length, feito = 0, resumo = [], notasTx = [];
       function passo(txt) { painel("<b>☁️ Baixando da nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 3 + feito / total * 90); }
       for (var i = 0; i < lista.length; i++) {
         var a = lista[i];
         if (a.tipo === "produtos") {
           passo("Produtos e fotos"); var tx = await baixarArq(a.nome);
-          var listaNv = null; try { listaNv = JSON.parse(tx).storage.sodre_catalogo_v21_db; } catch (e) {}
+          var listaNv = null; try { var jx = JSON.parse(tx); listaNv = jx.storage.sodre_catalogo_v21_db; if (!stNuvem && jx.storage.sodre_catalogo_v21_groups) { stNuvem = Object.assign({}, jx.storage); delete stNuvem.sodre_catalogo_v21_db; } jx = null; } catch (e) {}
           var m = await importarProdutos(tx); tx = null;
           fotosPostas += preencherFotos(listaNv); (listaNv || []).forEach(function (p) { if (p && p.id != null) sigsNuvem[String(p.id)] = sigP(p); }); listaNv = null;
           var mm = /(\d+) novo\(s\) juntado\(s\), (\d+) atualizado/.exec(m);
           if (mm) resumo.push([+mm[1], +mm[2]]); else if (!/importado|concluída/i.test(m)) throw new Error("Os produtos não foram juntados: " + m);
         } else if (a.tipo === "extras") {
           passo("Estoque, pedidos e listas"); var txE = await baixarArq(a.nome); try { extrasNuvem = JSON.parse(txE).ls || {}; } catch (e) {} var ne = juntarExtras(txE); resumo.extras = ne;
+        } else if (a.tipo === "cofre") {
+          passo("Pasta de imagens e pedidos a chegar"); var jp = JSON.parse(await baixarArq(a.nome)), porC = {};
+          (jp.itens || []).forEach(function (x) { if (!x || !COFRE[x[0]]) return; (porC[x[0]] = porC[x[0]] || []).push([x[1], x[2]]); cofNuvem[x[0] + "|" + String(x[1])] = sigV(x[2]); }); jp = null;
+          for (var cid in porC) resumo.ped = (resumo.ped || 0) + await cofreGravar(COFRE[cid], porC[cid], true);
         } else if (a.tipo === "notas") {
           passo("Notas e boletos"); var txN = await baixarArq(a.nome); try { var jn = JSON.parse(txN); (jn.notas || []).forEach(function (n) { if (n && n.meta && n.meta.id) notasIds.push(n.meta.id); }); (jn.agenda || []).forEach(function (b) { if (b && b.boleto && b.boleto.id) bolIds.push(b.boleto.id); }); jn = null; } catch (e) {} notasTx.push(txN); txN = null;
         }
@@ -30522,37 +30592,48 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (fotosPostas) { try { if (typeof save === "function") save(); else if (typeof v21Write === "function") v21Write(); } catch (e) {} try { if (typeof v21LastWrite !== "undefined" && v21LastWrite) await v21LastWrite; } catch (e) {} }
       var novos = 0, atual = 0; resumo.forEach(function (x) { novos += x[0]; atual += x[1]; });
       var u = lerLS(KU, {}); u.baixa = Date.now(); gravarLS(KU, u);
-      try { await depoisBaixar(man, sigsNuvem, notasIds, bolIds, extrasNuvem); } catch (e) {}
+      try { await depoisBaixar(man, sigsNuvem, notasIds, bolIds, extrasNuvem, cofNuvem, stNuvem); } catch (e) {}
       try { if (typeof render === "function") render(); } catch (e) {}
       try { if (window.__refreshHomeCatalogSummary) window.__refreshHomeCatalogSummary(true); } catch (e) {}
-      painel("<b>✅ Nuvem juntada neste aparelho</b><br><small>Produtos: " + novos + " novo(s), " + atual + " atualizado(s); os iguais foram ignorados." + (fotosPostas ? "<br>📷 " + fotosPostas + " produto(s) que estavam sem foto aqui receberam a foto da nuvem." : "") + (resumo.extras ? "<br>Estoque, pedidos e listas: " + resumo.extras + " parte(s) juntada(s)." : "") + (txtNotas ? "<br>Notas: " + esc(txtNotas) : "") + "<br>Nada que já estava aqui foi apagado.</small>", null, true);
+      painel("<b>✅ Nuvem juntada neste aparelho</b><br><small>Produtos: " + novos + " novo(s), " + atual + " atualizado(s); os iguais foram ignorados." + (fotosPostas ? "<br>📷 " + fotosPostas + " produto(s) que estavam sem foto aqui receberam a foto da nuvem." : "") + (resumo.ped ? "<br>📥 Pasta de imagens e pedidos a chegar: " + resumo.ped + " item(ns) trazidos." : "") + (resumo.extras ? "<br>Estoque, pedidos e listas: " + resumo.extras + " parte(s) juntada(s)." : "") + (txtNotas ? "<br>Notas: " + esc(txtNotas) : "") + "<br>Nada que já estava aqui foi apagado.</small>", null, true);
     } catch (e) {
       painel("<b>❌ Não consegui baixar tudo</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>O que já tinha neste aparelho continua aqui (tem cópia de proteção em 🛡️ Cópias).</small>", null, true);
     } finally { ocupado = false; }
   }
 
 
-  /* ================= 🔄 SINCRONIZAR SOZINHO (v177) =================
-     Cada aparelho guarda uma "marca" (assinatura) de cada produto, foto, nota, boleto e lista.
-     De tempos em tempos compara: o que mudou vai para a nuvem num arquivo pequeno (delta/…).
-     O outro aparelho confere a pasta delta/ e junta só o que é novo, sem apagar nada. */
+  /* ================= 🔄 SINCRONIZAR SOZINHO (v177 → v178) =================
+     Cada aparelho guarda uma "marca" (assinatura) de tudo: produtos, fotos, notas, boletos, listas,
+     cofres (pedidos a chegar, Pasta de imagens) e configurações (grupos, imagens dos grupos, logo, WhatsApp, margem).
+     De tempos em tempos compara: o que mudou ou foi apagado vai para a nuvem num arquivo pequeno (delta/…).
+     O outro aparelho confere a pasta delta/ e aplica. Apagar só vale se o outro aparelho não mexeu naquilo. */
   var KA = "sx_nuvem_auto_v1", KDEV = "sx_nuvem_aparelho_v1";
-  var CFG = { tick: 15000, calma: 25000, receber: 60000, notasCada: 2, guardaDias: 7, maxArq: 8000000, maxDeltas: 600 };
+  var CFG = { tick: 15000, calma: 25000, receber: 60000, notasCada: 2, guardaDias: 7, maxArq: 8000000, maxDeltas: 600, maxApagar: 20 };
   function aparelho() { var d = localStorage.getItem(KDEV); if (!d) { d = Math.random().toString(36).slice(2, 10); try { localStorage.setItem(KDEV, d); } catch (e) {} } return d; }
   function autoEstado() { return lerLS(KA, { on: false }); }
   function autoGravar(st) { gravarLS(KA, st); }
   function hash(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + "." + s.length.toString(36); }
   function semImagem(k, v) { return k === "imagem" ? undefined : v; }
   function sigFoto(p) { var im = typeof p.imagem === "string" ? p.imagem : ""; return im.length + ":" + im.slice(-48); }
+  function sigV(v) { if (typeof v === "string") return v.length + ":" + v.slice(0, 40) + v.slice(-40); if (Array.isArray(v)) return v.map(sigV).join("|"); if (v && typeof v === "object") return hash(JSON.stringify(v, function (k, x) { return typeof x === "string" && x.length > 300 ? sigV(x) : x; })); return hash(JSON.stringify(v == null ? "" : v)); }
   function sigP(p) { var im = typeof p.imagem === "string" ? p.imagem : ""; return hash(JSON.stringify(p, semImagem) + "|" + im.length + "|" + im.slice(0, 64) + im.slice(-64)); }
   /* base fica no IndexedDB próprio (o localStorage pode estar cheio) */
   function abreBase() { return new Promise(function (ok, no) { var r = indexedDB.open("sodre_nuvem", 1); r.onupgradeneeded = function () { r.result.createObjectStore("kv"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
   async function baseLer() { var d = await abreBase(); try { return (await rq(d.transaction("kv", "readonly").objectStore("kv").get("base"))) || null; } finally { d.close(); } }
   async function baseGravar(b) { var d = await abreBase(); try { var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(b, "base"); await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); } finally { d.close(); } }
   var BASE = null;
-  async function base() { if (!BASE) BASE = await baseLer(); return BASE; }
+  async function base() {
+    if (!BASE) BASE = await baseLer();
+    if (BASE) {   /* base antiga (v177): o que não tinha marca começa igual ao que está aqui */
+      var mudou = false;
+      ["p", "f", "x", "n", "b"].forEach(function (k) { if (!BASE[k]) { BASE[k] = {}; mudou = true; } });
+      if (!BASE.m) { BASE.m = sigsMem(); mudou = true; }
+      if (!BASE.c) { try { BASE.c = await sigsCofres(true); } catch (e) { BASE.c = {}; } mudou = true; }
+      if (mudou) await baseGravar(BASE);
+    }
+    return BASE;
+  }
 
-  function chavesExtras() { var ks = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("sodre_catalogo_v21_") === 0 && !NAO_EXTRAS[k]) ks.push(k); } } catch (e) {} EXTRAS_LS.forEach(function (k) { if (localStorage.getItem(k) != null) ks.push(k); }); return ks; }
   function sigsProdutos() { var o = {}, db = window.db || []; for (var i = 0; i < db.length; i++) { var p = db[i]; if (p && p.id != null && p.id !== "") o[String(p.id)] = sigP(p); } return o; }
   function sigsExtras() { var o = {}; chavesExtras().forEach(function (k) { o[k] = hash(localStorage.getItem(k) || ""); }); return o; }
   async function sigsNotas() {
@@ -30567,7 +30648,34 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (A) { try { A.limparCache && A.limparCache(); } catch (e) {} (await A.todos()).forEach(function (b) { if (b && b.id) o.b[b.id] = hash(JSON.stringify(b)); }); }
     return o;
   }
-  async function sigsTudo() { var n = await sigsNotas(); var f = {}; (window.db || []).forEach(function (p) { if (p && p.id != null) f[String(p.id)] = sigFoto(p); }); return { p: sigsProdutos(), f: f, x: sigsExtras(), n: n.n, b: n.b, em: Date.now() }; }
+  /* cofres: as chaves são conferidas sempre; o conteúdo, de vez em quando (quase nunca muda) */
+  var cofCache = null, cofTick = 0, cofOrig = {};
+  async function sigsCofres(completo) {
+    var o = {};
+    for (var ci = 0; ci < COFRES.length; ci++) {
+      var c = COFRES[ci], ks; try { ks = await cofreChaves(c); } catch (e) { continue; }
+      cofOrig[c.id] = ks; var m = o[c.id] = {}, faltam = [], cc = (cofCache && cofCache[c.id]) || {};
+      Object.keys(ks).forEach(function (k) { if (!completo && cc[k]) m[k] = cc[k]; else faltam.push(k); });
+      for (var i = 0; i < faltam.length; i += 20) { (await cofreLer(c, faltam.slice(i, i + 20).map(function (k) { return ks[k]; }))).forEach(function (x) { m[String(x[0])] = sigV(x[1]); }); }
+    }
+    cofCache = o; return o;
+  }
+  /* configurações que ficam na memória do app */
+  function memLer() {
+    var o = {};
+    try { o.groups = (typeof groups !== "undefined" && Array.isArray(groups)) ? groups.slice() : []; } catch (e) { o.groups = []; }
+    try { o.gi = Object.assign({}, (typeof groupImages !== "undefined" && groupImages) || {}); } catch (e) { o.gi = {}; }
+    try { o.brand = typeof brandImage !== "undefined" ? (brandImage || "") : ""; } catch (e) { o.brand = ""; }
+    try { o.wa = typeof waMappings !== "undefined" ? (waMappings || {}) : {}; } catch (e) { o.wa = {}; }
+    try { o.margin = typeof suggestedMargin !== "undefined" ? String(suggestedMargin) : ""; } catch (e) { o.margin = ""; }
+    return o;
+  }
+  function sigsMem() { var m = memLer(), gi = {}; Object.keys(m.gi).forEach(function (g) { gi[g] = sigV(m.gi[g]); }); return { groups: hash(JSON.stringify(m.groups)), gi: gi, brand: sigV(m.brand), wa: hash(JSON.stringify(m.wa)), margin: hash(m.margin) }; }
+  async function sigsTudo() {
+    var n = await sigsNotas(), f = {}; (window.db || []).forEach(function (p) { if (p && p.id != null) f[String(p.id)] = sigFoto(p); });
+    var c = {}; try { c = await sigsCofres(true); } catch (e) {}
+    return { p: sigsProdutos(), f: f, x: sigsExtras(), n: n.n, b: n.b, c: c, m: sigsMem(), em: Date.now() };
+  }
   async function baseTudo() { var st = autoEstado(); if (!st.on) return; await esperaCatalogo(); BASE = await sigsTudo(); await baseGravar(BASE); }
 
   /* --- avisos --- */
@@ -30581,10 +30689,16 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     document.body.appendChild(d); setTimeout(function () { if (d.isConnected) d.remove(); }, 7000);
   }
   function plural(n, um, varios) { return n + " " + (n === 1 ? um : varios); }
-  function resumoTxt(r) { var p = []; if (r.p) p.push(plural(r.p, "produto", "produtos")); if (r.f) p.push(plural(r.f, "foto", "fotos")); if (r.n) p.push(plural(r.n, "nota", "notas")); if (r.b) p.push(plural(r.b, "boleto", "boletos")); if (r.x) p.push(plural(r.x, "lista", "listas") + " (estoque/pedidos)"); return p.join(", ") || "nada"; }
+  function resumoTxt(r) {
+    var p = [];
+    if (r.p) p.push(plural(r.p, "produto", "produtos")); if (r.f) p.push(plural(r.f, "foto", "fotos")); if (r.n) p.push(plural(r.n, "nota", "notas")); if (r.b) p.push(plural(r.b, "boleto", "boletos"));
+    if (r.e) p.push(plural(r.e, "item da Pasta de imagens/pedidos", "itens da Pasta de imagens/pedidos")); if (r.x) p.push(plural(r.x, "lista", "listas")); if (r.g) p.push(plural(r.g, "configuração", "configurações"));
+    if (r.a) p.push(plural(r.a, "apagado", "apagados"));
+    return p.join(", ") || "nada";
+  }
   function haQuanto(t) { if (!t) return "nunca"; var s = Math.round((Date.now() - t) / 1000); if (s < 60) return "agora há pouco"; var m = Math.round(s / 60); if (m < 60) return "há " + m + " min"; var h = Math.round(m / 60); if (h < 24) return "há " + h + " h"; return quando(t); }
 
-  /* --- enviar o que mudou --- */
+  /* --- ler o que vai --- */
   var ultDiff = "", ultMud = 0, nTick = 0, sigNotasCache = null, rodando = false, proxReceber = 0, proxLimpeza = 0;
   async function lerNotasDe(ids) {
     var out = [], d = await abreNotas();
@@ -30606,14 +30720,32 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     return out;
   }
   function difer(atual, antigo) { var r = []; Object.keys(atual).forEach(function (k) { if (atual[k] !== (antigo || {})[k]) r.push(k); }); return r; }
+  function sumiu(atual, antigo) { return Object.keys(antigo || {}).filter(function (k) { return !(k in atual); }); }
+
+  /* --- enviar o que mudou --- */
   async function enviarMudancas() {
     var B = await base(); if (!B) return;
-    var sp = sigsProdutos(), sx = sigsExtras();
+    var st = autoEstado();
+    var sp = sigsProdutos(), sx = sigsExtras(), sm = sigsMem();
     if (nTick % CFG.notasCada === 0 || !sigNotasCache) sigNotasCache = await sigsNotas();
-    var sn = sigNotasCache;
+    var sn = sigNotasCache, sc = cofCache || B.c;
+    try { if (nTick % CFG.notasCada === 0 || !cofCache) sc = await sigsCofres(++cofTick % 10 === 0); } catch (e) {}
     var dp = difer(sp, B.p), dx = difer(sx, B.x), dn = difer(sn.n, B.n), db_ = difer(sn.b, B.b);
-    var chave = dp.length + ":" + dx.length + ":" + dn.length + ":" + db_.length + ":" + hash(dp.map(function (k) { return k + sp[k]; }).join() + dx.map(function (k) { return k + sx[k]; }).join() + dn.join() + db_.join());
-    if (!dp.length && !dx.length && !dn.length && !db_.length) { ultDiff = ""; return; }
+    var dc = {}, nc = 0; COFRES.forEach(function (c) { var l = difer(sc[c.id] || {}, B.c[c.id]); if (l.length) { dc[c.id] = l; nc += l.length; } });
+    /* apagados (só chaves que este aparelho sincroniza) */
+    var ap = { p: sumiu(sp, B.p), n: sumiu(sn.n, B.n), b: sumiu(sn.b, B.b), x: sumiu(sx, B.x).filter(function (k) { return chaveSincroniza(k) && localStorage.getItem(k) == null; }), c: {} };
+    var na = ap.p.length + ap.n.length + ap.b.length + ap.x.length;
+    COFRES.forEach(function (c) { if (!sc[c.id]) return; var l = sumiu(sc[c.id], B.c[c.id]); if (l.length) { ap.c[c.id] = l; na += l.length; } });
+    /* configurações */
+    var cfgMud = { groups: sm.groups !== B.m.groups, brand: sm.brand !== B.m.brand, wa: sm.wa !== B.m.wa, margin: sm.margin !== B.m.margin, gi: difer(sm.gi, B.m.gi), giApag: sumiu(sm.gi, B.m.gi) };
+    var ng = (cfgMud.groups ? 1 : 0) + (cfgMud.brand ? 1 : 0) + (cfgMud.wa ? 1 : 0) + (cfgMud.margin ? 1 : 0) + cfgMud.gi.length + cfgMud.giApag.length;
+    /* muita coisa apagada de uma vez: pergunta antes de apagar no outro aparelho */
+    var segura = na > CFG.maxApagar && !(st.okApagar && st.okApagar === na);
+    if (segura) { if (st.apagarPendente !== na) { st.apagarPendente = na; autoGravar(st); atualizaCartao(); aviso("Confirme na tela da Nuvem", na + " coisas foram apagadas neste aparelho. Quer apagar também no outro? (Menu → ☁️ Nuvem)"); } na = 0; ap = { p: [], n: [], b: [], x: [], c: {} }; }
+    else if (st.apagarPendente) { st.apagarPendente = 0; autoGravar(st); }
+    var total = dp.length + dx.length + dn.length + db_.length + nc + na + ng;
+    if (!total) { ultDiff = ""; return; }
+    var chave = total + ":" + hash(dp.map(function (k) { return k + sp[k]; }).join() + dx.map(function (k) { return k + sx[k]; }).join() + dn.join() + db_.join() + JSON.stringify(dc) + JSON.stringify(ap) + JSON.stringify(sm));
     if (chave !== ultDiff) { ultDiff = chave; ultMud = Date.now(); return; }   /* ainda mexendo: espera acalmar */
     if (Date.now() - ultMud < CFG.calma) return;
     /* monta os arquivos */
@@ -30622,29 +30754,44 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     B.f = B.f || {}; var fotos = prods.filter(function (p) { return temFoto(p) && sigFoto(p) !== B.f[String(p.id)]; }).length;
     var extras = {}; dx.forEach(function (k) { extras[k] = localStorage.getItem(k); });
     var notas = await lerNotasDe(dn), bols = await lerBoletosDe(db_);
+    var cof = []; for (var cid in dc) { var c = COFRE[cid], orig = cofOrig[cid] || {}; (await cofreLer(c, dc[cid].map(function (k) { return k in orig ? orig[k] : k; }))).forEach(function (x) { cof.push([cid, x[0], x[1]]); }); }
+    var mem = memLer(), cfg = {};
+    if (cfgMud.groups) cfg.groups = mem.groups; if (cfgMud.brand) cfg.brand = mem.brand; if (cfgMud.wa) cfg.wa = mem.wa; if (cfgMud.margin) cfg.margin = mem.margin;
+    if (cfgMud.gi.length || cfgMud.giApag.length) { cfg.gi = {}; cfgMud.gi.forEach(function (g) { cfg.gi[g] = mem.gi[g]; }); cfgMud.giApag.forEach(function (g) { cfg.gi[g] = null; }); }
     var itens = [];
     prods.forEach(function (p) { itens.push({ t: "p", v: p }); });
     notas.forEach(function (n) { itens.push({ t: "n", v: n }); });
     bols.forEach(function (b) { itens.push({ t: "b", v: b }); });
-    var arquivos = [], cur = { produtos: [], notas: [], agenda: [], extras: extras }, tam = JSON.stringify(extras).length;
+    cof.forEach(function (x) { itens.push({ t: "c", v: x }); });
+    function novo() { return { produtos: [], notas: [], agenda: [], cofres: [] }; }
+    var arquivos = [], cur = novo(), tam = JSON.stringify(extras).length + JSON.stringify(cfg).length;
+    cur.extras = extras; cur.cfg = cfg; cur.apagar = ap;
     itens.forEach(function (it) {
       var l = JSON.stringify(it.v).length;
-      if (tam + l > CFG.maxArq && (cur.produtos.length + cur.notas.length + cur.agenda.length)) { arquivos.push(cur); cur = { produtos: [], notas: [], agenda: [], extras: {} }; tam = 0; }
-      (it.t === "p" ? cur.produtos : it.t === "n" ? cur.notas : cur.agenda).push(it.v); tam += l;
+      if (tam + l > CFG.maxArq && (cur.produtos.length + cur.notas.length + cur.agenda.length + cur.cofres.length)) { arquivos.push(cur); cur = novo(); tam = 0; }
+      (it.t === "p" ? cur.produtos : it.t === "n" ? cur.notas : it.t === "b" ? cur.agenda : cur.cofres).push(it.v); tam += l;
     });
     arquivos.push(cur);
-    var resumo = { p: prods.length, f: fotos, n: notas.length, b: bols.length, x: dx.length }, total = 0, dev = aparelho();
+    var fc = cof.filter(function (x) { return x[0] === "pib" || String(x[1]).indexOf("fi|") === 0; }).length;
+    var resumo = { p: prods.length, f: fotos + fc, n: notas.length, b: bols.length, x: dx.length, e: cof.length - fc, g: ng, a: na }, bytes = 0, dev = aparelho();
     chip("☁️ ⬆️ enviando " + resumoTxt(resumo) + "…");
     try {
       for (var i = 0; i < arquivos.length; i++) {
-        var tx = JSON.stringify({ tipo: "precificador_nuvem_delta", versao: 1, de: dev, em: Date.now(), parte: i + 1, partes: arquivos.length, produtos: arquivos[i].produtos, notas: arquivos[i].notas, agenda: arquivos[i].agenda, extras: arquivos[i].extras });
+        var a = arquivos[i];
+        var tx = JSON.stringify({ tipo: "precificador_nuvem_delta", versao: 2, de: dev, em: Date.now(), parte: i + 1, partes: arquivos.length, produtos: a.produtos, notas: a.notas, agenda: a.agenda, cofres: a.cofres, extras: a.extras || {}, cfg: a.cfg || {}, apagar: a.apagar || null });
         var nome = "delta/" + String(Date.now()).padStart(14, "0") + "_" + dev + "_" + (i + 1) + ".json";
-        await enviarArq(nome, tx); total += tx.length;
+        await enviarArq(nome, tx); bytes += tx.length;
       }
     } finally { chip(""); }
+    /* o que foi vira a nova base */
     dp.forEach(function (k) { B.p[k] = sp[k]; if (mapa[k]) B.f[k] = sigFoto(mapa[k]); }); dx.forEach(function (k) { B.x[k] = sx[k]; }); dn.forEach(function (k) { B.n[k] = sn.n[k]; }); db_.forEach(function (k) { B.b[k] = sn.b[k]; });
+    for (var cid2 in dc) { B.c[cid2] = B.c[cid2] || {}; dc[cid2].forEach(function (k) { B.c[cid2][k] = sc[cid2][k]; }); }
+    ap.p.forEach(function (k) { delete B.p[k]; delete B.f[k]; }); ap.n.forEach(function (k) { delete B.n[k]; }); ap.b.forEach(function (k) { delete B.b[k]; }); ap.x.forEach(function (k) { delete B.x[k]; });
+    for (var cid3 in ap.c) ap.c[cid3].forEach(function (k) { if (B.c[cid3]) delete B.c[cid3][k]; });
+    if (cfgMud.groups) B.m.groups = sm.groups; if (cfgMud.brand) B.m.brand = sm.brand; if (cfgMud.wa) B.m.wa = sm.wa; if (cfgMud.margin) B.m.margin = sm.margin;
+    cfgMud.gi.forEach(function (g) { B.m.gi[g] = sm.gi[g]; }); cfgMud.giApag.forEach(function (g) { delete B.m.gi[g]; });
     await baseGravar(B); ultDiff = "";
-    var st = autoEstado(); st.envio = { em: Date.now(), r: resumo, mb: total / 1048576 }; st.erro = ""; autoGravar(st);
+    st = autoEstado(); st.envio = { em: Date.now(), r: resumo, mb: bytes / 1048576 }; st.erro = ""; if (na) { st.okApagar = 0; st.apagarPendente = 0; } autoGravar(st);
     atualizaCartao();
   }
 
@@ -30653,9 +30800,9 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var db = window.db; if (!Array.isArray(db) || !lista.length) return;
     var mapa = {}; db.forEach(function (p) { if (p && p.id != null) mapa[String(p.id)] = p; });
     var gs = (typeof groups !== "undefined" && Array.isArray(groups)) ? groups : null;
+    B.f = B.f || {};
     lista.forEach(function (inc) {
       if (!inc || inc.id == null) return; var id = String(inc.id), loc = mapa[id];
-      B.f = B.f || {};
       if (!loc) { db.push(inc); mapa[id] = inc; B.p[id] = sigP(inc); B.f[id] = sigFoto(inc); r.p++; if (temFoto(inc)) r.f++; if (gs && inc.grupo && gs.indexOf(inc.grupo) < 0) gs.push(inc.grupo); return; }
       var mexiAqui = sigP(loc) !== B.p[id];
       var pega = !mexiAqui || (Number(inc.raw) || 0) >= (Number(loc.raw) || 0);
@@ -30670,6 +30817,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       r.p++; if (!tinhaFoto && temFoto(loc)) r.f++;
     });
   }
+  var recebidosN = {}, recebidosB = {};
   async function aplicarNotas(notas, B, r) {
     if (!notas.length) return;
     var d = await abreNotas();
@@ -30693,15 +30841,100 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   function aplicarExtras(ex, B, r) {
     Object.keys(ex || {}).forEach(function (k) {
-      var v = ex[k]; if (v == null) return;
+      var v = ex[k]; if (v == null || !chaveSincroniza(k)) return;
       var aqui = localStorage.getItem(k);
-      if (aqui === v) return;
-      if (aqui == null || hash(aqui) === B.x[k]) { try { localStorage.setItem(k, v); } catch (e) {} }
+      if (aqui === v) { B.x[k] = hash(v); return; }
+      var livre = aqui == null || hash(aqui) === B.x[k];
+      if (livre) { try { localStorage.setItem(k, v); } catch (e) {} }
       else { var o = {}; o[k] = v; juntarExtras(JSON.stringify({ ls: o })); }   /* mexeu nos dois: junta */
-      var fim = localStorage.getItem(k); if (fim === v || aqui == null || hash(aqui) === B.x[k]) B.x[k] = hash(fim || "");
+      var fim = localStorage.getItem(k); B.x[k] = (fim === v || livre) ? hash(fim || "") : hash(v);
       r.x++;
     });
   }
+  async function aplicarCofres(lista, B, r) {
+    var por = {}; (lista || []).forEach(function (x) { if (x && COFRE[x[0]]) (por[x[0]] = por[x[0]] || []).push([x[1], x[2]]); });
+    for (var cid in por) {
+      await cofreGravar(COFRE[cid], por[cid], false);
+      B.c[cid] = B.c[cid] || {}; cofCache = cofCache || {}; cofCache[cid] = cofCache[cid] || {};
+      por[cid].forEach(function (x) { var sg = sigV(x[1]); B.c[cid][String(x[0])] = sg; cofCache[cid][String(x[0])] = sg; if (cid === "pib" || String(x[0]).indexOf("fi|") === 0) r.f++; else r.e++; });
+    }
+  }
+  function aplicarCfg(cfg, B, r) {
+    if (!cfg) return false;
+    var atual = sigsMem(), mex = false;
+    function salvaLS(k, v) { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) {} }
+    if (cfg.groups) {
+      var livre = atual.groups === B.m.groups, novo;
+      if (livre) { novo = cfg.groups.slice(); (window.db || []).forEach(function (p) { if (p && p.grupo && novo.indexOf(p.grupo) < 0) novo.push(p.grupo); }); }
+      else { novo = groups.slice(); cfg.groups.forEach(function (g) { if (g && novo.indexOf(g) < 0) novo.push(g); }); }
+      try { groups.length = 0; novo.forEach(function (g) { groups.push(g); }); } catch (e) { try { groups = novo; } catch (e2) {} }
+      B.m.groups = livre ? hash(JSON.stringify(groups)) : hash(JSON.stringify(cfg.groups)); r.g++; mex = true;
+    }
+    if (cfg.gi) {
+      var gi = (typeof groupImages !== "undefined" && groupImages) ? groupImages : {};
+      Object.keys(cfg.gi).forEach(function (g) {
+        var v = cfg.gi[g], livreG = atual.gi[g] === B.m.gi[g];
+        if (v == null) { if (livreG && g in gi) { delete gi[g]; delete B.m.gi[g]; r.g++; } return; }
+        if (livreG || !(g in gi)) { gi[g] = v; B.m.gi[g] = sigV(v); r.g++; }
+      });
+      try { if (typeof groupImages === "undefined" || !groupImages) groupImages = gi; } catch (e) {}
+      salvaLS("sodre_catalogo_v21_group_images", gi); mex = true;
+    }
+    if ("brand" in cfg && atual.brand === B.m.brand) { try { brandImage = cfg.brand; } catch (e) {} salvaLS("sodre_catalogo_v21_brand_image", cfg.brand || ""); B.m.brand = sigV(cfg.brand); r.g++; mex = true; }
+    if (cfg.wa) {
+      var livreW = atual.wa === B.m.wa, w = livreW ? cfg.wa : Object.assign({}, waMappings || {}, cfg.wa);
+      try { waMappings = w; } catch (e) {} salvaLS("sodre_catalogo_v21_wa_mappings", w); B.m.wa = livreW ? hash(JSON.stringify(w)) : hash(JSON.stringify(cfg.wa)); r.g++; mex = true;
+    }
+    if ("margin" in cfg && atual.margin === B.m.margin && Number(cfg.margin)) { try { suggestedMargin = Number(cfg.margin); } catch (e) {} salvaLS("sodre_catalogo_v21_suggested_margin", String(cfg.margin)); B.m.margin = hash(String(cfg.margin)); r.g++; mex = true; }
+    return mex;
+  }
+  async function aplicarApagados(ap, B, r) {
+    if (!ap) return { db: false, notas: false };
+    var res = { db: false, notas: false };
+    /* produtos: só apaga se aqui ninguém mexeu desde a última sincronização */
+    if (ap.p && ap.p.length && Array.isArray(window.db)) {
+      var del = {}; ap.p.forEach(function (id) { del[String(id)] = 1; });
+      for (var i = window.db.length - 1; i >= 0; i--) { var p = window.db[i]; if (!p || p.id == null) continue; var id = String(p.id); if (!del[id]) continue; if (sigP(p) === B.p[id]) { window.db.splice(i, 1); delete B.p[id]; if (B.f) delete B.f[id]; r.a++; res.db = true; } }
+      var ainda = sigsDe(window.db); ap.p.forEach(function (id) { if (!(String(id) in ainda)) { delete B.p[String(id)]; } });
+    }
+    if (ap.n && ap.n.length) {
+      var sn = await sigsNotas(), d = await abreNotas();
+      try {
+        var keys = (await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys())).map(String);
+        for (var k = 0; k < ap.n.length; k++) {
+          var nid = ap.n[k]; if (!(nid in sn.n)) { delete B.n[nid]; continue; } if (sn.n[nid] !== B.n[nid]) continue;
+          var t = d.transaction(["meta", "blobs"], "readwrite"); t.objectStore("meta").delete(nid);
+          keys.filter(function (x) { return x === nid || x.indexOf(nid + "#") === 0; }).forEach(function (x) { t.objectStore("blobs").delete(x); });
+          await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; });
+          delete B.n[nid]; r.a++; res.notas = true;
+        }
+      } finally { d.close(); }
+    }
+    if (ap.b && ap.b.length && window.__agendaDados) {
+      var sb = (await sigsNotas()).b, da = await window.__agendaDados.abrir();
+      for (var q = 0; q < ap.b.length; q++) {
+        var bid = ap.b[q]; if (!(bid in sb)) { delete B.b[bid]; continue; } if (sb[bid] !== B.b[bid]) continue;
+        var bol = (await window.__agendaDados.todos()).filter(function (x) { return x.id === bid; })[0];
+        var ta = da.transaction(["boletos", "arquivos"], "readwrite");
+        if (bol) ta.objectStore("arquivos").put({ boleto: bol, em: Date.now() }, "lixo:" + bid);   /* vai para a lixeira (30 dias), igual ao app */
+        ta.objectStore("boletos").delete(bid);
+        await new Promise(function (ok, no) { ta.oncomplete = ok; ta.onerror = ta.onabort = function () { no(ta.error); }; });
+        try { window.__agendaDados.limparCache(); } catch (e) {}
+        delete B.b[bid]; r.a++; res.notas = true;
+      }
+    }
+    if (ap.x && ap.x.length) ap.x.forEach(function (k) { if (!chaveSincroniza(k)) return; var v = localStorage.getItem(k); if (v == null) { delete B.x[k]; return; } if (hash(v) === B.x[k]) { localStorage.removeItem(k); delete B.x[k]; r.a++; } });
+    if (ap.c) {
+      var sc = await sigsCofres(true);
+      for (var cid in ap.c) {
+        if (!COFRE[cid]) continue; var orig = cofOrig[cid] || {}, fora = [];
+        ap.c[cid].forEach(function (k) { if (!(k in (sc[cid] || {}))) { if (B.c[cid]) delete B.c[cid][k]; return; } if (sc[cid][k] === (B.c[cid] || {})[k]) { fora.push(orig[k]); delete B.c[cid][k]; r.a++; } });
+        await cofreApagar(COFRE[cid], fora); cofCache = null;
+      }
+    }
+    return res;
+  }
+  function sigsDe(lista) { var o = {}; (lista || []).forEach(function (p) { if (p && p.id != null) o[String(p.id)] = 1; }); return o; }
   async function receber() {
     var st = autoEstado(), B = await base(); if (!B) return;
     var dev = aparelho(), lst = await listarDelta();
@@ -30711,15 +30944,19 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     st.conferido = Date.now();
     if (novos.length) {
       chip("☁️ ⬇️ recebendo do outro aparelho…");
-      var r = { p: 0, f: 0, n: 0, b: 0, x: 0 }, mexeuDb = false, mexeuNotas = false;
+      var r = { p: 0, f: 0, n: 0, b: 0, x: 0, e: 0, g: 0, a: 0 }, mexeuDb = false, mexeuNotas = false;
       try {
         for (var i = 0; i < novos.length; i++) {
           var j; try { j = JSON.parse(await baixarArq("delta/" + novos[i].name)); } catch (e) { if (e.nf) { vistos[novos[i].name] = Date.now(); continue; } throw e; }
           if (!j || j.tipo !== "precificador_nuvem_delta") { vistos[novos[i].name] = Date.now(); continue; }
           if (j.produtos && j.produtos.length) { aplicarProdutos(j.produtos, B, r); mexeuDb = true; }
-          aplicarExtras(j.extras, B, r);
+          var x0 = r.x; aplicarExtras(j.extras, B, r); if (r.x !== x0) mexeuDb = true;   /* estoque e sacolas também ficam no catálogo gravado */
+          if (aplicarCfg(j.cfg, B, r)) mexeuDb = true;
           if (j.notas && j.notas.length) { await aplicarNotas(j.notas, B, r); mexeuNotas = true; }
           if (j.agenda && j.agenda.length) { await aplicarBoletos(j.agenda, r); mexeuNotas = true; }
+          if (j.cofres && j.cofres.length) await aplicarCofres(j.cofres, B, r);
+          if (j.pedidos && j.pedidos.length) await aplicarCofres(j.pedidos.map(function (x) { return ["ped", x[0], x[1]]; }), B, r);
+          var ra = await aplicarApagados(j.apagar, B, r); if (ra.db) mexeuDb = true; if (ra.notas) mexeuNotas = true;
           vistos[novos[i].name] = Date.now();
         }
       } finally { chip(""); }
@@ -30731,12 +30968,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       st.receb = { em: Date.now(), r: r };
       aviso("Atualizado da nuvem", resumoTxt(r) + " — do outro aparelho");
     }
-    /* esquece os nomes que já sumiram da nuvem */
     var ainda = {}; lst.forEach(function (x) { if (vistos[x.name]) ainda[x.name] = vistos[x.name]; }); st.vistos = ainda;
+    var st2 = autoEstado(); st.okApagar = st2.okApagar; st.apagarPendente = st2.apagarPendente; st.envio = st2.envio || st.envio;
     autoGravar(st); atualizaCartao();
     if (Date.now() > proxLimpeza) { proxLimpeza = Date.now() + 3600000; limparVelhos(lst).catch(function () {}); }
   }
-  var recebidosN = {}, recebidosB = {};
   function novosIds(sn, B) { Object.keys(recebidosN).forEach(function (id) { if (sn.n[id]) B.n[id] = sn.n[id]; }); Object.keys(recebidosB).forEach(function (id) { if (sn.b[id]) B.b[id] = sn.b[id]; }); recebidosN = {}; recebidosB = {}; }
   async function listarDelta() {
     var r = await req("POST", function () { return "object/list/" + BUCKET; }, JSON.stringify({ prefix: (sessao().user.id) + "/delta", limit: 1000, offset: 0, sortBy: { column: "name", order: "desc" } }), "application/json");
@@ -30774,15 +31010,26 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     } else { st.on = false; autoGravar(st); }
     atualizaCartao();
   }
+  async function decidirApagar(sim) {
+    var st = autoEstado(), n = st.apagarPendente || 0; if (!n) return;
+    if (sim) { st.okApagar = n; autoGravar(st); ultDiff = ""; atualizaCartao(); tick(false); return; }
+    /* não apagar no outro: esquece que existiam (o outro aparelho continua com eles) */
+    var B = await base(); var sp = sigsProdutos(), sn = await sigsNotas(), sc = await sigsCofres(false), sx = sigsExtras();
+    sumiu(sp, B.p).forEach(function (k) { delete B.p[k]; }); sumiu(sn.n, B.n).forEach(function (k) { delete B.n[k]; }); sumiu(sn.b, B.b).forEach(function (k) { delete B.b[k]; });
+    sumiu(sx, B.x).forEach(function (k) { delete B.x[k]; }); COFRES.forEach(function (c) { if (sc[c.id]) sumiu(sc[c.id], B.c[c.id]).forEach(function (k) { delete B.c[c.id][k]; }); });
+    await baseGravar(B); st.apagarPendente = 0; st.okApagar = 0; autoGravar(st); atualizaCartao();
+  }
   function cartaoHtml() {
     var st = autoEstado();
-    var h = '<div class="nv-sw"><div><b>🔄 Sincronizar sozinho</b><br><small>Manda e recebe só o que mudou (produto, preço, foto, nota, boleto), uns 30 segundos depois de você mexer. Funciona com o app aberto e com internet.</small></div><button type="button" class="nv-tg' + (st.on ? " on" : "") + '" data-a="auto" aria-label="ligar ou desligar"><i></i></button></div>';
+    var h = '<div class="nv-sw"><div><b>🔄 Sincronizar sozinho</b><br><small>Manda e recebe tudo o que mudou ou foi apagado: produtos, fotos, notas, boletos, pedidos, listas, Pasta de imagens e configurações. Vai uns 30 segundos depois de você mexer. Funciona com o app aberto e com internet.</small></div><button type="button" class="nv-tg' + (st.on ? " on" : "") + '" data-a="auto" aria-label="ligar ou desligar"><i></i></button></div>';
     if (st.on) {
       var velho = st.conferido && Date.now() - st.conferido > (CFG.guardaDias - 1) * 86400000;
       h += '<div class="nv-log">' + (st.erro ? '<span style="color:#ffb46b;font-weight:800">● Ligado · problema: ' + esc(st.erro) + '</span>' : velho ? '<span style="color:#ffb46b;font-weight:800">● Ficou muitos dias sem conferir: faça ⬇️ BAIXAR E JUNTAR uma vez.</span>' : '<span class="nv-ok">● Ligado · tudo em dia</span>') +
         "<br>⬆️ Enviado" + (st.envio ? " " + haQuanto(st.envio.em) + ": " + esc(resumoTxt(st.envio.r)) + " (" + st.envio.mb.toFixed(1).replace(".", ",") + " MB)" : ": nada ainda") +
         "<br>⬇️ Recebido" + (st.receb ? " " + haQuanto(st.receb.em) + ": " + esc(resumoTxt(st.receb.r)) : ": nada ainda") +
         "<br><small>Última conferência: " + haQuanto(st.conferido) + "</small></div>";
+      if (st.apagarPendente) h += '<div class="nv-log" style="border-color:#5a4a1a"><b style="color:#ffd666">🗑️ ' + st.apagarPendente + ' coisas foram apagadas neste aparelho.</b><br><small>Apagar também no outro aparelho?</small>' +
+        '<button type="button" class="nv-b" data-a="apsim" style="border-color:#ff9e9e;color:#ffbcbc">🗑️ SIM, APAGAR NO OUTRO TAMBÉM</button><button type="button" class="nv-b" data-a="apnao">NÃO, MANTER NO OUTRO</button></div>';
     } else h += '<div class="nv-log"><span style="color:#9fb6cc">Desligado. Ligue nos dois aparelhos.</span></div>';
     return h;
   }
@@ -30791,7 +31038,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
 
   /* chamadas pelos botões manuais */
   async function depoisEnviar() { var u = lerLS(KU, {}); u.manEm = Date.now(); gravarLS(KU, u); if (autoEstado().on) { BASE = null; await baseTudo(); } }
-  async function depoisBaixar(man, sigsNuvem, notasIds, bolIds, extrasNuvem) {
+  async function depoisBaixar(man, sigsNuvem, notasIds, bolIds, extrasNuvem, cofNuvem, stNuvem) {
     var u = lerLS(KU, {}); u.manEm = man.enviadoEm || Date.now(); gravarLS(KU, u);
     var st = autoEstado(); if (!st.on) return;
     if ((man.enviadoEm || 0) > (st.desde || 0)) { st.desde = man.enviadoEm; autoGravar(st); }
@@ -30800,6 +31047,15 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     Object.keys(sigsNuvem).forEach(function (id) { if (sp[id] && sp[id] === sigsNuvem[id]) { B.p[id] = sp[id]; B.f[id] = sigFoto(mp[id]); } });
     var sx = sigsExtras(); Object.keys(extrasNuvem || {}).forEach(function (k) { if (localStorage.getItem(k) === extrasNuvem[k]) B.x[k] = sx[k]; });
     var sn = await sigsNotas(); notasIds.forEach(function (id) { if (sn.n[id]) B.n[id] = sn.n[id]; }); bolIds.forEach(function (id) { if (sn.b[id]) B.b[id] = sn.b[id]; });
+    try { var sc = await sigsCofres(true); Object.keys(cofNuvem || {}).forEach(function (ck) { var i = ck.indexOf("|"), cid = ck.slice(0, i), k = ck.slice(i + 1); if (sc[cid] && sc[cid][k] && sc[cid][k] === cofNuvem[ck]) { B.c[cid] = B.c[cid] || {}; B.c[cid][k] = sc[cid][k]; } }); } catch (e) {}
+    if (stNuvem) {
+      var sm = sigsMem(), m = memLer();
+      if (Array.isArray(stNuvem.sodre_catalogo_v21_groups) && JSON.stringify(m.groups) === JSON.stringify(stNuvem.sodre_catalogo_v21_groups)) B.m.groups = sm.groups;
+      var giN = stNuvem.sodre_catalogo_v21_group_images || {}; Object.keys(giN).forEach(function (g) { if (sm.gi[g] && sm.gi[g] === sigV(giN[g])) B.m.gi[g] = sm.gi[g]; });
+      if (sigV(stNuvem.sodre_catalogo_v21_brand_image || "") === sm.brand) B.m.brand = sm.brand;
+      if (JSON.stringify(stNuvem.sodre_catalogo_v21_wa_mappings || {}) === JSON.stringify(m.wa)) B.m.wa = sm.wa;
+      if (String(stNuvem.sodre_catalogo_v21_suggested_margin) === m.margin) B.m.margin = sm.margin;
+    }
     await baseGravar(B);
   }
 
@@ -30814,7 +31070,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   var n0 = 0; (function t() { instalar(); if (!$("nuvemMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
 
-  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _pacotesProdutos: pacotesProdutos, _auto: { tick: function (f) { return tick(f); }, CFG: CFG, ligar: ligar, base: function () { return BASE; }, estado: autoEstado } };
+  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _pacotesProdutos: pacotesProdutos, _auto: { tick: function (f) { return tick(f); }, CFG: CFG, ligar: ligar, base: function () { return BASE; }, estado: autoEstado, decidir: decidirApagar },
+    /* a agenda chama estes nomes (eram da nuvem antiga do Google Drive) */
+    agendaSalvou: function () { ultDiff = ""; setTimeout(function () { tick(false); }, 1500); },
+    dados: function () { return Promise.reject(new Error("Este arquivo está guardado no Google Drive. Abra pelo botão 📂 DRIVE do boleto.")); },
+    falha: function (e) { alert((e && e.message) || String(e)); } };
 })();
 </script>
 
