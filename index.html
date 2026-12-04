@@ -30223,6 +30223,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     "#nvTela .nv-msg{margin-top:8px;color:#ffd666;font-size:13.5px;min-height:1em}" +
     "#nvTela .nv-bar{height:14px;background:#1b2730;border-radius:8px;overflow:hidden;margin:10px 0 6px;display:flex}#nvTela .nv-bar i{display:block;height:100%}" +
     "#nvTela .nv-lin{display:flex;justify-content:space-between;font-size:13.5px;margin-top:5px}#nvTela .nv-lin span{color:#cfd8e0}#nvTela .nv-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}" +
+    "#nvTela .nv-sw{display:flex;align-items:center;justify-content:space-between;gap:10px}#nvTela .nv-tg{width:54px;height:30px;border-radius:16px;background:#3a4650;position:relative;flex:none;border:0;padding:0}#nvTela .nv-tg i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}#nvTela .nv-tg.on{background:#35d07f}#nvTela .nv-tg.on i{left:27px}#nvTela .nv-ok{color:#7ff0b0;font-weight:800}#nvTela .nv-log{margin-top:8px;border-top:1px solid #1f3b5a;padding-top:8px;font-size:13px;color:#cfd8e0;line-height:1.55}" +
     "#nvPainel{position:fixed;left:10px;right:10px;bottom:10px;z-index:2147483647;background:#070b0d;color:#e9edef;border:1px solid #4a8cff;border-radius:14px;padding:14px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #000c}" +
     "#nvPainel .bar{height:8px;background:#2a3942;border-radius:6px;margin-top:10px;overflow:hidden}#nvPainel .bar i{display:block;height:100%;background:#4a8cff}";
   document.head.appendChild(css);
@@ -30252,8 +30253,9 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<div class="nv-msg" id="nvMsg">' + esc(msg || "") + '</div></div>';
     } else {
       h += '<div class="nv-c">✅ Conectado como <b>' + esc(s.user.email || "") + '</b><br><small>Último envio deste aparelho: ' + quando(u.envio) + '<br>Último recebimento neste aparelho: ' + quando(u.baixa) + '</small></div>' +
+        '<div class="nv-c" id="nvAuto"' + (autoEstado().on ? ' style="border-color:#35d07f"' : '') + '>' + cartaoHtml() + '</div>' +
         '<div class="nv-c" id="nvEspaco"><b>📊 Espaço na nuvem</b><br><small>Calculando…</small></div>' +
-        '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda tudo deste aparelho: produtos, fotos, estoque, pedidos a chegar, notas e boletos. Substitui o que estava na nuvem.</small>' +
+        '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda TUDO de uma vez: produtos, fotos, estoque, pedidos a chegar, notas e boletos (use se quiser garantir). O automático já faz isso aos poucos.</small>' +
         '<button type="button" class="nv-b nv-up" data-a="enviar">⬆️ ENVIAR PARA A NUVEM</button></div>' +
         '<div class="nv-c"><b>⬇️ Baixar da nuvem</b><br><small>Traz o que está na nuvem e JUNTA com este aparelho, sem apagar nada. Antes, o app faz uma cópia de proteção.</small>' +
         '<button type="button" class="nv-b nv-dn" data-a="baixar">⬇️ BAIXAR E JUNTAR</button></div>' +
@@ -30267,8 +30269,9 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var a = b.getAttribute("data-a");
       if (a === "x") { w.remove(); return; }
       if (a === "sair") { if (confirm("Sair da conta da nuvem neste aparelho?\nNada é apagado, nem aqui nem na nuvem.")) { localStorage.removeItem(KS); desenhar(); } return; }
-      if (a === "enviar") { enviar(); return; }
-      if (a === "baixar") { baixar(); return; }
+      if (a === "auto") { ligar(!autoEstado().on); return; }
+      if (a === "enviar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } enviar(); return; }
+      if (a === "baixar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } baixar(); return; }
       if (a === "entrar" || a === "criar") {
         var em = ($("nvEmail").value || "").trim(), se = $("nvSenha").value || "", m = $("nvMsg");
         if (!/^\S+@\S+\.\S+$/.test(em)) { m.textContent = "Digite um e-mail válido."; return; }
@@ -30411,6 +30414,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         for (var v = 0; v < velhas.length; v++) { var dentro = await listar("v/" + velhas[v].name); await apagar(dentro.filter(function (x) { return x && x.id; }).map(function (x) { return "v/" + velhas[v].name + "/" + x.name; })); }
       } catch (e) {}
       var u = lerLS(KU, {}); u.envio = Date.now(); gravarLS(KU, u);
+      try { await depoisEnviar(); } catch (e) {}
       painel("<b>✅ Enviado para a nuvem</b><br><small>" + prod.itens + " produtos · " + prod.fotos + " fotos · " + nt.notas + " notas · " + nt.boletos + " boletos (" + (mb / 1048576).toFixed(1) + " MB).<br>No outro aparelho: Menu → SEGURANÇA → ☁️ Nuvem → BAIXAR E JUNTAR.</small>", null, true);
     } catch (e) {
       painel("<b>❌ O envio não terminou</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>O que já estava na nuvem continua lá.</small>", null, true);
@@ -30488,6 +30492,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (tela) tela.remove();
       painel("<b>☁️ Fazendo a cópia de proteção…</b>", 1);
       try { if (window.__protecaoCopiar) await window.__protecaoCopiar("extra", "antes de baixar da nuvem"); } catch (e) {}
+      var sigsNuvem = {}, extrasNuvem = {}, notasIds = [], bolIds = [];
       var fotosPostas = 0, lista = man.arquivos || [], total = lista.length, feito = 0, resumo = [], notasTx = [];
       function passo(txt) { painel("<b>☁️ Baixando da nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 3 + feito / total * 90); }
       for (var i = 0; i < lista.length; i++) {
@@ -30496,13 +30501,13 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
           passo("Produtos e fotos"); var tx = await baixarArq(a.nome);
           var listaNv = null; try { listaNv = JSON.parse(tx).storage.sodre_catalogo_v21_db; } catch (e) {}
           var m = await importarProdutos(tx); tx = null;
-          fotosPostas += preencherFotos(listaNv); listaNv = null;
+          fotosPostas += preencherFotos(listaNv); (listaNv || []).forEach(function (p) { if (p && p.id != null) sigsNuvem[String(p.id)] = sigP(p); }); listaNv = null;
           var mm = /(\d+) novo\(s\) juntado\(s\), (\d+) atualizado/.exec(m);
           if (mm) resumo.push([+mm[1], +mm[2]]); else if (!/importado|concluída/i.test(m)) throw new Error("Os produtos não foram juntados: " + m);
         } else if (a.tipo === "extras") {
-          passo("Estoque, pedidos e listas"); var ne = juntarExtras(await baixarArq(a.nome)); resumo.extras = ne;
+          passo("Estoque, pedidos e listas"); var txE = await baixarArq(a.nome); try { extrasNuvem = JSON.parse(txE).ls || {}; } catch (e) {} var ne = juntarExtras(txE); resumo.extras = ne;
         } else if (a.tipo === "notas") {
-          passo("Notas e boletos"); notasTx.push(await baixarArq(a.nome));
+          passo("Notas e boletos"); var txN = await baixarArq(a.nome); try { var jn = JSON.parse(txN); (jn.notas || []).forEach(function (n) { if (n && n.meta && n.meta.id) notasIds.push(n.meta.id); }); (jn.agenda || []).forEach(function (b) { if (b && b.boleto && b.boleto.id) bolIds.push(b.boleto.id); }); jn = null; } catch (e) {} notasTx.push(txN); txN = null;
         }
         feito++;
       }
@@ -30517,12 +30522,285 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (fotosPostas) { try { if (typeof save === "function") save(); else if (typeof v21Write === "function") v21Write(); } catch (e) {} try { if (typeof v21LastWrite !== "undefined" && v21LastWrite) await v21LastWrite; } catch (e) {} }
       var novos = 0, atual = 0; resumo.forEach(function (x) { novos += x[0]; atual += x[1]; });
       var u = lerLS(KU, {}); u.baixa = Date.now(); gravarLS(KU, u);
+      try { await depoisBaixar(man, sigsNuvem, notasIds, bolIds, extrasNuvem); } catch (e) {}
       try { if (typeof render === "function") render(); } catch (e) {}
       try { if (window.__refreshHomeCatalogSummary) window.__refreshHomeCatalogSummary(true); } catch (e) {}
       painel("<b>✅ Nuvem juntada neste aparelho</b><br><small>Produtos: " + novos + " novo(s), " + atual + " atualizado(s); os iguais foram ignorados." + (fotosPostas ? "<br>📷 " + fotosPostas + " produto(s) que estavam sem foto aqui receberam a foto da nuvem." : "") + (resumo.extras ? "<br>Estoque, pedidos e listas: " + resumo.extras + " parte(s) juntada(s)." : "") + (txtNotas ? "<br>Notas: " + esc(txtNotas) : "") + "<br>Nada que já estava aqui foi apagado.</small>", null, true);
     } catch (e) {
       painel("<b>❌ Não consegui baixar tudo</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>O que já tinha neste aparelho continua aqui (tem cópia de proteção em 🛡️ Cópias).</small>", null, true);
     } finally { ocupado = false; }
+  }
+
+
+  /* ================= 🔄 SINCRONIZAR SOZINHO (v177) =================
+     Cada aparelho guarda uma "marca" (assinatura) de cada produto, foto, nota, boleto e lista.
+     De tempos em tempos compara: o que mudou vai para a nuvem num arquivo pequeno (delta/…).
+     O outro aparelho confere a pasta delta/ e junta só o que é novo, sem apagar nada. */
+  var KA = "sx_nuvem_auto_v1", KDEV = "sx_nuvem_aparelho_v1";
+  var CFG = { tick: 15000, calma: 25000, receber: 60000, notasCada: 2, guardaDias: 7, maxArq: 8000000, maxDeltas: 600 };
+  function aparelho() { var d = localStorage.getItem(KDEV); if (!d) { d = Math.random().toString(36).slice(2, 10); try { localStorage.setItem(KDEV, d); } catch (e) {} } return d; }
+  function autoEstado() { return lerLS(KA, { on: false }); }
+  function autoGravar(st) { gravarLS(KA, st); }
+  function hash(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + "." + s.length.toString(36); }
+  function semImagem(k, v) { return k === "imagem" ? undefined : v; }
+  function sigFoto(p) { var im = typeof p.imagem === "string" ? p.imagem : ""; return im.length + ":" + im.slice(-48); }
+  function sigP(p) { var im = typeof p.imagem === "string" ? p.imagem : ""; return hash(JSON.stringify(p, semImagem) + "|" + im.length + "|" + im.slice(0, 64) + im.slice(-64)); }
+  /* base fica no IndexedDB próprio (o localStorage pode estar cheio) */
+  function abreBase() { return new Promise(function (ok, no) { var r = indexedDB.open("sodre_nuvem", 1); r.onupgradeneeded = function () { r.result.createObjectStore("kv"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  async function baseLer() { var d = await abreBase(); try { return (await rq(d.transaction("kv", "readonly").objectStore("kv").get("base"))) || null; } finally { d.close(); } }
+  async function baseGravar(b) { var d = await abreBase(); try { var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(b, "base"); await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); } finally { d.close(); } }
+  var BASE = null;
+  async function base() { if (!BASE) BASE = await baseLer(); return BASE; }
+
+  function chavesExtras() { var ks = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("sodre_catalogo_v21_") === 0 && !NAO_EXTRAS[k]) ks.push(k); } } catch (e) {} EXTRAS_LS.forEach(function (k) { if (localStorage.getItem(k) != null) ks.push(k); }); return ks; }
+  function sigsProdutos() { var o = {}, db = window.db || []; for (var i = 0; i < db.length; i++) { var p = db[i]; if (p && p.id != null && p.id !== "") o[String(p.id)] = sigP(p); } return o; }
+  function sigsExtras() { var o = {}; chavesExtras().forEach(function (k) { o[k] = hash(localStorage.getItem(k) || ""); }); return o; }
+  async function sigsNotas() {
+    var o = { n: {}, b: {} };
+    var d = await abreNotas();
+    try {
+      var metas = await rq(d.transaction("meta", "readonly").objectStore("meta").getAll());
+      var keys = (await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys())).map(String);
+      metas.forEach(function (m) { if (!m || !m.id) return; var ks = keys.filter(function (k) { return k === m.id || k.indexOf(m.id + "#") === 0; }).sort(); o.n[m.id] = hash(JSON.stringify(m) + "|" + ks.join(",")); });
+    } finally { d.close(); }
+    var A = window.__agendaDados;
+    if (A) { try { A.limparCache && A.limparCache(); } catch (e) {} (await A.todos()).forEach(function (b) { if (b && b.id) o.b[b.id] = hash(JSON.stringify(b)); }); }
+    return o;
+  }
+  async function sigsTudo() { var n = await sigsNotas(); var f = {}; (window.db || []).forEach(function (p) { if (p && p.id != null) f[String(p.id)] = sigFoto(p); }); return { p: sigsProdutos(), f: f, x: sigsExtras(), n: n.n, b: n.b, em: Date.now() }; }
+  async function baseTudo() { var st = autoEstado(); if (!st.on) return; await esperaCatalogo(); BASE = await sigsTudo(); await baseGravar(BASE); }
+
+  /* --- avisos --- */
+  function chip(txt) { var c = $("nvChip"); if (!txt) { if (c) c.remove(); return; } if (!c) { c = document.createElement("div"); c.id = "nvChip"; c.style.cssText = "position:fixed;right:12px;bottom:86px;z-index:2147483646;background:#0b2a17;border:1px solid #35d07f;color:#b8ffd5;border-radius:20px;padding:6px 11px;font:700 12.5px system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 14px #0008"; document.body.appendChild(c); } c.textContent = txt; }
+  function aviso(titulo, txt) {
+    var d = $("nvAviso"); if (d) d.remove();
+    d = document.createElement("div"); d.id = "nvAviso";
+    d.style.cssText = "position:fixed;left:12px;right:12px;top:12px;z-index:2147483646;background:#07193a;border:1px solid #4a8cff;color:#e9edef;border-radius:14px;padding:12px 14px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #000c;display:flex;gap:10px;align-items:center";
+    d.innerHTML = '<span style="font-size:22px">☁️</span><div><b>' + esc(titulo) + '</b><br><small style="color:#cfe0ff">' + esc(txt) + "</small></div>";
+    d.onclick = function () { d.remove(); };
+    document.body.appendChild(d); setTimeout(function () { if (d.isConnected) d.remove(); }, 7000);
+  }
+  function plural(n, um, varios) { return n + " " + (n === 1 ? um : varios); }
+  function resumoTxt(r) { var p = []; if (r.p) p.push(plural(r.p, "produto", "produtos")); if (r.f) p.push(plural(r.f, "foto", "fotos")); if (r.n) p.push(plural(r.n, "nota", "notas")); if (r.b) p.push(plural(r.b, "boleto", "boletos")); if (r.x) p.push(plural(r.x, "lista", "listas") + " (estoque/pedidos)"); return p.join(", ") || "nada"; }
+  function haQuanto(t) { if (!t) return "nunca"; var s = Math.round((Date.now() - t) / 1000); if (s < 60) return "agora há pouco"; var m = Math.round(s / 60); if (m < 60) return "há " + m + " min"; var h = Math.round(m / 60); if (h < 24) return "há " + h + " h"; return quando(t); }
+
+  /* --- enviar o que mudou --- */
+  var ultDiff = "", ultMud = 0, nTick = 0, sigNotasCache = null, rodando = false, proxReceber = 0, proxLimpeza = 0;
+  async function lerNotasDe(ids) {
+    var out = [], d = await abreNotas();
+    try {
+      var keys = (await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys())).map(String);
+      for (var i = 0; i < ids.length; i++) {
+        var m = await rq(d.transaction("meta", "readonly").objectStore("meta").get(ids[i])); if (!m) continue;
+        var arq = {}; var ks = keys.filter(function (k) { return k === m.id || k.indexOf(m.id + "#") === 0; });
+        for (var k = 0; k < ks.length; k++) arq[ks[k]] = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(ks[k]));
+        out.push({ meta: m, arquivos: arq });
+      }
+    } finally { d.close(); }
+    return out;
+  }
+  async function lerBoletosDe(ids) {
+    var A = window.__agendaDados, out = []; if (!A || !ids.length) return out;
+    var todos = await A.todos(), mapa = {}; todos.forEach(function (b) { if (b && b.id) mapa[b.id] = b; });
+    for (var i = 0; i < ids.length; i++) { var b = mapa[ids[i]]; if (!b) continue; var ar = {}; var ks = [b.arqBoleto, b.arqComprovante]; for (var q = 0; q < ks.length; q++) { if (!ks[q]) continue; var v = await A.arquivo(ks[q]); if (v) ar[ks[q]] = v; } out.push({ boleto: b, arquivos: ar }); }
+    return out;
+  }
+  function difer(atual, antigo) { var r = []; Object.keys(atual).forEach(function (k) { if (atual[k] !== (antigo || {})[k]) r.push(k); }); return r; }
+  async function enviarMudancas() {
+    var B = await base(); if (!B) return;
+    var sp = sigsProdutos(), sx = sigsExtras();
+    if (nTick % CFG.notasCada === 0 || !sigNotasCache) sigNotasCache = await sigsNotas();
+    var sn = sigNotasCache;
+    var dp = difer(sp, B.p), dx = difer(sx, B.x), dn = difer(sn.n, B.n), db_ = difer(sn.b, B.b);
+    var chave = dp.length + ":" + dx.length + ":" + dn.length + ":" + db_.length + ":" + hash(dp.map(function (k) { return k + sp[k]; }).join() + dx.map(function (k) { return k + sx[k]; }).join() + dn.join() + db_.join());
+    if (!dp.length && !dx.length && !dn.length && !db_.length) { ultDiff = ""; return; }
+    if (chave !== ultDiff) { ultDiff = chave; ultMud = Date.now(); return; }   /* ainda mexendo: espera acalmar */
+    if (Date.now() - ultMud < CFG.calma) return;
+    /* monta os arquivos */
+    var mapa = {}; (window.db || []).forEach(function (p) { if (p && p.id != null) mapa[String(p.id)] = p; });
+    var prods = dp.map(function (id) { return mapa[id]; }).filter(Boolean);
+    B.f = B.f || {}; var fotos = prods.filter(function (p) { return temFoto(p) && sigFoto(p) !== B.f[String(p.id)]; }).length;
+    var extras = {}; dx.forEach(function (k) { extras[k] = localStorage.getItem(k); });
+    var notas = await lerNotasDe(dn), bols = await lerBoletosDe(db_);
+    var itens = [];
+    prods.forEach(function (p) { itens.push({ t: "p", v: p }); });
+    notas.forEach(function (n) { itens.push({ t: "n", v: n }); });
+    bols.forEach(function (b) { itens.push({ t: "b", v: b }); });
+    var arquivos = [], cur = { produtos: [], notas: [], agenda: [], extras: extras }, tam = JSON.stringify(extras).length;
+    itens.forEach(function (it) {
+      var l = JSON.stringify(it.v).length;
+      if (tam + l > CFG.maxArq && (cur.produtos.length + cur.notas.length + cur.agenda.length)) { arquivos.push(cur); cur = { produtos: [], notas: [], agenda: [], extras: {} }; tam = 0; }
+      (it.t === "p" ? cur.produtos : it.t === "n" ? cur.notas : cur.agenda).push(it.v); tam += l;
+    });
+    arquivos.push(cur);
+    var resumo = { p: prods.length, f: fotos, n: notas.length, b: bols.length, x: dx.length }, total = 0, dev = aparelho();
+    chip("☁️ ⬆️ enviando " + resumoTxt(resumo) + "…");
+    try {
+      for (var i = 0; i < arquivos.length; i++) {
+        var tx = JSON.stringify({ tipo: "precificador_nuvem_delta", versao: 1, de: dev, em: Date.now(), parte: i + 1, partes: arquivos.length, produtos: arquivos[i].produtos, notas: arquivos[i].notas, agenda: arquivos[i].agenda, extras: arquivos[i].extras });
+        var nome = "delta/" + String(Date.now()).padStart(14, "0") + "_" + dev + "_" + (i + 1) + ".json";
+        await enviarArq(nome, tx); total += tx.length;
+      }
+    } finally { chip(""); }
+    dp.forEach(function (k) { B.p[k] = sp[k]; if (mapa[k]) B.f[k] = sigFoto(mapa[k]); }); dx.forEach(function (k) { B.x[k] = sx[k]; }); dn.forEach(function (k) { B.n[k] = sn.n[k]; }); db_.forEach(function (k) { B.b[k] = sn.b[k]; });
+    await baseGravar(B); ultDiff = "";
+    var st = autoEstado(); st.envio = { em: Date.now(), r: resumo, mb: total / 1048576 }; st.erro = ""; autoGravar(st);
+    atualizaCartao();
+  }
+
+  /* --- receber do outro aparelho --- */
+  function aplicarProdutos(lista, B, r) {
+    var db = window.db; if (!Array.isArray(db) || !lista.length) return;
+    var mapa = {}; db.forEach(function (p) { if (p && p.id != null) mapa[String(p.id)] = p; });
+    var gs = (typeof groups !== "undefined" && Array.isArray(groups)) ? groups : null;
+    lista.forEach(function (inc) {
+      if (!inc || inc.id == null) return; var id = String(inc.id), loc = mapa[id];
+      B.f = B.f || {};
+      if (!loc) { db.push(inc); mapa[id] = inc; B.p[id] = sigP(inc); B.f[id] = sigFoto(inc); r.p++; if (temFoto(inc)) r.f++; if (gs && inc.grupo && gs.indexOf(inc.grupo) < 0) gs.push(inc.grupo); return; }
+      var mexiAqui = sigP(loc) !== B.p[id];
+      var pega = !mexiAqui || (Number(inc.raw) || 0) >= (Number(loc.raw) || 0);
+      var tinhaFoto = temFoto(loc);
+      if (pega) {
+        var fotoLocal = tinhaFoto && !temFoto(inc) ? loc.imagem : null;   /* nunca troca produto com foto por versão sem foto */
+        Object.keys(loc).forEach(function (k) { delete loc[k]; }); Object.assign(loc, inc); if (fotoLocal) loc.imagem = fotoLocal;
+        /* se ficou com a foto daqui, a base fica igual à versão sem foto: assim a foto volta para o outro aparelho */
+        B.p[id] = fotoLocal ? sigP(inc) : sigP(loc); B.f[id] = sigFoto(inc);
+        if (gs && loc.grupo && gs.indexOf(loc.grupo) < 0) gs.push(loc.grupo);
+      } else if (temFoto(inc) && !tinhaFoto) { loc.imagem = inc.imagem; }
+      r.p++; if (!tinhaFoto && temFoto(loc)) r.f++;
+    });
+  }
+  async function aplicarNotas(notas, B, r) {
+    if (!notas.length) return;
+    var d = await abreNotas();
+    try {
+      for (var k = 0; k < notas.length; k++) {
+        var n = notas[k]; if (!n || !n.meta || !n.meta.id) continue;
+        var t = d.transaction(["meta", "blobs"], "readwrite"); t.objectStore("meta").put(n.meta);
+        Object.keys(n.arquivos || {}).forEach(function (key) { t.objectStore("blobs").put(n.arquivos[key], key); });
+        await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; });
+        r.n++; recebidosN[n.meta.id] = 1;
+      }
+    } finally { d.close(); }
+  }
+  async function aplicarBoletos(ag, r) {
+    if (!ag.length || !window.__agendaDados) return;
+    ag.forEach(function (it) { if (it && it.boleto && it.boleto.id) recebidosB[it.boleto.id] = 1; });
+    if (window.__agendaImportar) await window.__agendaImportar(ag);
+    else for (var a = 0; a < ag.length; a++) { var it = ag[a]; if (it && it.boleto && it.boleto.id) await window.__agendaDados.salvar(it.boleto, it.arquivos || {}); }
+    try { window.__agendaDados.limparCache && window.__agendaDados.limparCache(); } catch (e) {}
+    r.b += ag.length;
+  }
+  function aplicarExtras(ex, B, r) {
+    Object.keys(ex || {}).forEach(function (k) {
+      var v = ex[k]; if (v == null) return;
+      var aqui = localStorage.getItem(k);
+      if (aqui === v) return;
+      if (aqui == null || hash(aqui) === B.x[k]) { try { localStorage.setItem(k, v); } catch (e) {} }
+      else { var o = {}; o[k] = v; juntarExtras(JSON.stringify({ ls: o })); }   /* mexeu nos dois: junta */
+      var fim = localStorage.getItem(k); if (fim === v || aqui == null || hash(aqui) === B.x[k]) B.x[k] = hash(fim || "");
+      r.x++;
+    });
+  }
+  async function receber() {
+    var st = autoEstado(), B = await base(); if (!B) return;
+    var dev = aparelho(), lst = await listarDelta();
+    var vistos = st.vistos || {}, desde = st.desde || 0, novos = [];
+    lst.forEach(function (x) { var m = /^(\d{14})_([a-z0-9]+)_\d+\.json$/.exec(x.name || ""); if (!m) return; x.ts = +m[1]; x.dev = m[2]; if (x.dev !== dev && x.ts > desde && !vistos[x.name]) novos.push(x); });
+    novos.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    st.conferido = Date.now();
+    if (novos.length) {
+      chip("☁️ ⬇️ recebendo do outro aparelho…");
+      var r = { p: 0, f: 0, n: 0, b: 0, x: 0 }, mexeuDb = false, mexeuNotas = false;
+      try {
+        for (var i = 0; i < novos.length; i++) {
+          var j; try { j = JSON.parse(await baixarArq("delta/" + novos[i].name)); } catch (e) { if (e.nf) { vistos[novos[i].name] = Date.now(); continue; } throw e; }
+          if (!j || j.tipo !== "precificador_nuvem_delta") { vistos[novos[i].name] = Date.now(); continue; }
+          if (j.produtos && j.produtos.length) { aplicarProdutos(j.produtos, B, r); mexeuDb = true; }
+          aplicarExtras(j.extras, B, r);
+          if (j.notas && j.notas.length) { await aplicarNotas(j.notas, B, r); mexeuNotas = true; }
+          if (j.agenda && j.agenda.length) { await aplicarBoletos(j.agenda, r); mexeuNotas = true; }
+          vistos[novos[i].name] = Date.now();
+        }
+      } finally { chip(""); }
+      if (mexeuDb) { try { if (typeof save === "function") save(); } catch (e) {} try { if (typeof v21LastWrite !== "undefined" && v21LastWrite) await v21LastWrite; } catch (e) {} }
+      try { if (window.__refreshHomeCatalogSummary) window.__refreshHomeCatalogSummary(true); } catch (e) {}
+      /* o que chegou vira a nova base (para não mandar de volta) */
+      if (mexeuNotas) { sigNotasCache = await sigsNotas(); novosIds(sigNotasCache, B); }
+      await baseGravar(B);
+      st.receb = { em: Date.now(), r: r };
+      aviso("Atualizado da nuvem", resumoTxt(r) + " — do outro aparelho");
+    }
+    /* esquece os nomes que já sumiram da nuvem */
+    var ainda = {}; lst.forEach(function (x) { if (vistos[x.name]) ainda[x.name] = vistos[x.name]; }); st.vistos = ainda;
+    autoGravar(st); atualizaCartao();
+    if (Date.now() > proxLimpeza) { proxLimpeza = Date.now() + 3600000; limparVelhos(lst).catch(function () {}); }
+  }
+  var recebidosN = {}, recebidosB = {};
+  function novosIds(sn, B) { Object.keys(recebidosN).forEach(function (id) { if (sn.n[id]) B.n[id] = sn.n[id]; }); Object.keys(recebidosB).forEach(function (id) { if (sn.b[id]) B.b[id] = sn.b[id]; }); recebidosN = {}; recebidosB = {}; }
+  async function listarDelta() {
+    var r = await req("POST", function () { return "object/list/" + BUCKET; }, JSON.stringify({ prefix: (sessao().user.id) + "/delta", limit: 1000, offset: 0, sortBy: { column: "name", order: "desc" } }), "application/json");
+    var l = await r.json(); return Array.isArray(l) ? l.filter(function (x) { return x && x.id && x.name; }) : [];
+  }
+  async function limparVelhos(lst) {
+    var lim = Date.now() - CFG.guardaDias * 86400000, ord = lst.filter(function (x) { return /^\d{14}_/.test(x.name); }).sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+    var fora = ord.filter(function (x, i) { return +x.name.slice(0, 14) < lim || i >= CFG.maxDeltas; }).map(function (x) { return "delta/" + x.name; });
+    if (fora.length) await apagar(fora);
+  }
+
+  /* --- relógio --- */
+  async function tick(forcarReceber) {
+    var st = autoEstado();
+    if (!st.on || rodando || ocupado || !sessao() || document.hidden || navigator.onLine === false) return;
+    if (!Array.isArray(window.db) || !window.db.length) return;
+    rodando = true; nTick++;
+    try {
+      if (forcarReceber || Date.now() >= proxReceber) { proxReceber = Date.now() + CFG.receber; await receber(); }
+      await enviarMudancas();
+    } catch (e) {
+      var s2 = autoEstado(); s2.erro = traduz(e && e.message || e); autoGravar(s2); atualizaCartao();
+    } finally { rodando = false; }
+  }
+  setInterval(function () { tick(false); }, CFG.tick);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(true); });
+  setTimeout(function () { tick(true); }, 9000);
+
+  async function ligar(on) {
+    var st = autoEstado();
+    if (on) {
+      if (!confirm("🔄 Ligar a sincronização automática neste aparelho?\n\nAntes, os dois aparelhos precisam estar iguais: faça ⬆️ ENVIAR no principal e ⬇️ BAIXAR E JUNTAR no outro (uma vez só).\n\nDepois disso, o que você mexer vai sozinho.")) return;
+      st.on = true; st.desde = (lerLS(KU, {}).manEm) || Date.now(); st.vistos = st.vistos || {}; st.erro = ""; autoGravar(st);
+      BASE = null; await baseTudo(); proxReceber = 0; tick(true);
+    } else { st.on = false; autoGravar(st); }
+    atualizaCartao();
+  }
+  function cartaoHtml() {
+    var st = autoEstado();
+    var h = '<div class="nv-sw"><div><b>🔄 Sincronizar sozinho</b><br><small>Manda e recebe só o que mudou (produto, preço, foto, nota, boleto), uns 30 segundos depois de você mexer. Funciona com o app aberto e com internet.</small></div><button type="button" class="nv-tg' + (st.on ? " on" : "") + '" data-a="auto" aria-label="ligar ou desligar"><i></i></button></div>';
+    if (st.on) {
+      var velho = st.conferido && Date.now() - st.conferido > (CFG.guardaDias - 1) * 86400000;
+      h += '<div class="nv-log">' + (st.erro ? '<span style="color:#ffb46b;font-weight:800">● Ligado · problema: ' + esc(st.erro) + '</span>' : velho ? '<span style="color:#ffb46b;font-weight:800">● Ficou muitos dias sem conferir: faça ⬇️ BAIXAR E JUNTAR uma vez.</span>' : '<span class="nv-ok">● Ligado · tudo em dia</span>') +
+        "<br>⬆️ Enviado" + (st.envio ? " " + haQuanto(st.envio.em) + ": " + esc(resumoTxt(st.envio.r)) + " (" + st.envio.mb.toFixed(1).replace(".", ",") + " MB)" : ": nada ainda") +
+        "<br>⬇️ Recebido" + (st.receb ? " " + haQuanto(st.receb.em) + ": " + esc(resumoTxt(st.receb.r)) : ": nada ainda") +
+        "<br><small>Última conferência: " + haQuanto(st.conferido) + "</small></div>";
+    } else h += '<div class="nv-log"><span style="color:#9fb6cc">Desligado. Ligue nos dois aparelhos.</span></div>';
+    return h;
+  }
+  function atualizaCartao() { var c = $("nvAuto"); if (c) { c.innerHTML = cartaoHtml(); c.style.borderColor = autoEstado().on ? "#35d07f" : ""; } }
+  setInterval(function () { if ($("nvAuto")) atualizaCartao(); }, 10000);
+
+  /* chamadas pelos botões manuais */
+  async function depoisEnviar() { var u = lerLS(KU, {}); u.manEm = Date.now(); gravarLS(KU, u); if (autoEstado().on) { BASE = null; await baseTudo(); } }
+  async function depoisBaixar(man, sigsNuvem, notasIds, bolIds, extrasNuvem) {
+    var u = lerLS(KU, {}); u.manEm = man.enviadoEm || Date.now(); gravarLS(KU, u);
+    var st = autoEstado(); if (!st.on) return;
+    if ((man.enviadoEm || 0) > (st.desde || 0)) { st.desde = man.enviadoEm; autoGravar(st); }
+    var B = await base(); if (!B) { await baseTudo(); return; }
+    var sp = sigsProdutos(); B.f = B.f || {}; var mp = {}; (window.db || []).forEach(function (p) { if (p && p.id != null) mp[String(p.id)] = p; });
+    Object.keys(sigsNuvem).forEach(function (id) { if (sp[id] && sp[id] === sigsNuvem[id]) { B.p[id] = sp[id]; B.f[id] = sigFoto(mp[id]); } });
+    var sx = sigsExtras(); Object.keys(extrasNuvem || {}).forEach(function (k) { if (localStorage.getItem(k) === extrasNuvem[k]) B.x[k] = sx[k]; });
+    var sn = await sigsNotas(); notasIds.forEach(function (id) { if (sn.n[id]) B.n[id] = sn.n[id]; }); bolIds.forEach(function (id) { if (sn.b[id]) B.b[id] = sn.b[id]; });
+    await baseGravar(B);
   }
 
   /* ---------- botão no Menu (aba SEGURANÇA) ---------- */
@@ -30536,7 +30814,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   var n0 = 0; (function t() { instalar(); if (!$("nuvemMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
 
-  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _pacotesProdutos: pacotesProdutos };
+  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _pacotesProdutos: pacotesProdutos, _auto: { tick: function (f) { return tick(f); }, CFG: CFG, ligar: ligar, base: function () { return BASE; }, estado: autoEstado } };
 })();
 </script>
 
