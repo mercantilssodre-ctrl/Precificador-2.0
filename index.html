@@ -29771,12 +29771,12 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
 /* v164: Menu com visual moderno — mesmo tamanho e lugar; só o visual e a ordem mudam */
 (function () {
   var SEC = [
-    ["COMPRAS E NOTAS", "v", ["Inclusão em lote", "bxMenuBtn", "pcMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
+    ["COMPRAS E NOTAS", "v", ["Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
     ["SEGURANÇA", "a", ["Backup", "bkLemMenuBtn", "protMenuBtn", "fnMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
-  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", pcMenuBtn: "📥", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️" };
+  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️" };
   var css = document.createElement("style"); css.id = "menu-moderno-css";
   css.textContent =
     "#navMore.mm{max-height:592px!important;background:linear-gradient(165deg,rgba(17,27,50,.97),rgba(4,8,16,.98))!important;border:1px solid #2b3f66!important;box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 0 1px rgba(96,165,250,.08) inset!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-y:auto!important;align-content:start;scrollbar-width:none}" +
@@ -29948,7 +29948,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   if (window.__v170) return; window.__v170 = true;
   function $(i) { return document.getElementById(i); }
   var TABS = [
-    ["COMPRAS E NOTAS", "Compras", [["bxMenuBtn", "🧾", "Boletos"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
+    ["COMPRAS E NOTAS", "Compras", [["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
     ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["bkLemMenuBtn", "⏰", "Lembrete de backup"], ["protMenuBtn", "🛡️", "Cópias"]]]
   ];
@@ -31098,6 +31098,298 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     agendaSalvou: function () { ultDiff = ""; setTimeout(function () { tick(false); }, 1500); },
     dados: function () { return Promise.reject(new Error("Este arquivo está guardado no Google Drive. Abra pelo botão 📂 DRIVE do boleto.")); },
     falha: function (e) { alert((e && e.message) || String(e)); } };
+})();
+</script>
+
+<script id="caixa-entrada-v180">
+/* ===== v180 — 📥 CAIXA DE ENTRADA DO CLAUDE
+   O Claude coloca na nuvem (tabela caixa_entrada do Supabase) os mesmos arquivos que mandava para o
+   📄 RESTAURAR NOTAS FISCAIS: nota completa, pedido a chegar, pagos/boletos (precificador_notas).
+   O app busca sozinho (app aberto + entrou na ☁️ Nuvem) e aplica pelo MESMO caminho do RESTAURAR.
+   - Nota com produto NOVO, preço muito diferente (>25%), total que não bate ou pedido a chegar do grupo:
+     NÃO entra sozinha; fica "⏳ espera você" e o dono abre pela caixa e confere/salva.
+   - Só aplica com o app parado (sem tela aberta, sem lote digitado, 15 s sem toque).
+   - Cada item é aplicado uma vez só (marca no aparelho e na nuvem). Nada é apagado.
+   O botão 📄 RESTAURAR NOTAS FISCAIS continua igual. ===== */
+(function () {
+  "use strict";
+  if (window.__caixaClaude) return;
+  var SB = "https://zbospczbswoxrnyxqjzr.supabase.co", PUB = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP";
+  var KS = "sx_nuvem_sessao_v1", KF = "sx_caixa_feitos_v1", KR = "sx_caixa_dono_ok_v1";
+  var POLL = 45000, PARADO = 15000;
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function R(n) { return "R$ " + Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function lerLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function gravarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  function DB() { return Array.isArray(window.db) ? window.db : []; }
+  function hora(t) { try { var d = new Date(t); return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+
+  /* ---------- login: usa a mesma entrada da ☁️ Nuvem ---------- */
+  function sessao() { return lerLS(KS, null); }
+  async function token() {
+    var s = sessao(); if (!s || !s.access_token) throw new Error("sem_login");
+    if ((s.expires_at || 0) - 90 > Date.now() / 1000) return s;
+    var r = await fetch(SB + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.access_token) throw new Error("sem_login");
+    var n = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user && j.user.id, email: j.user && j.user.email } };
+    gravarLS(KS, n); return n;
+  }
+  async function api(metodo, caminho, corpo, extra) {
+    var s = await token(), h = { apikey: PUB, Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" };
+    Object.keys(extra || {}).forEach(function (k) { h[k] = extra[k]; });
+    var r = await fetch(SB + "/rest/v1/" + caminho, { method: metodo, headers: h, body: corpo == null ? undefined : JSON.stringify(corpo) });
+    var tx = ""; try { tx = await r.text(); } catch (e) {}
+    if (!r.ok) { var e = new Error("nuvem " + r.status + " " + tx.slice(0, 160)); e.status = r.status; throw e; }
+    try { return tx ? JSON.parse(tx) : null; } catch (e) { return null; }
+  }
+  async function registrar() {
+    var s = sessao(), ok = lerLS(KR, ""); if (s && s.user && ok === s.user.id) return;
+    await api("POST", "rpc/caixa_registrar", {});
+    if (s && s.user) gravarLS(KR, s.user.id);
+  }
+  async function listar(n) { await registrar(); return (await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,resultado,aplicado_em&order=id.desc&limit=" + (n || 40))) || []; }
+  async function pendentes() { await registrar(); return (await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,dados&status=eq.novo&order=id.asc&limit=10")) || []; }
+  async function dados(id) { var r = await api("GET", "caixa_entrada?select=id,tipo,titulo,valor,status,dados&id=eq." + id); return r && r[0]; }
+  async function marcarNuvem(id, status, resultado) {
+    await api("PATCH", "caixa_entrada?id=eq." + id, { status: status, resultado: String(resultado || "").slice(0, 300), aplicado_em: new Date().toISOString() }, { Prefer: "return=minimal" });
+  }
+  function feitos() { return lerLS(KF, {}); }
+  function marcarLocal(id, st, res) { var f = feitos(); f[id] = { st: st, res: res || "", em: Date.now(), nuvem: false }; gravarLS(KF, f); }
+  async function sincMarcas() {
+    var f = feitos(), mud = false;
+    for (var id in f) { if (f[id].nuvem) continue; try { await marcarNuvem(id, f[id].st, f[id].res); f[id].nuvem = true; mud = true; } catch (e) { if (e.status === 404) { f[id].nuvem = true; mud = true; } } }
+    if (mud) gravarLS(KF, f);
+  }
+
+  /* ---------- quando o app está parado ---------- */
+  var ultimoToque = Date.now();
+  ["pointerdown", "keydown", "input", "touchstart"].forEach(function (ev) { document.addEventListener(ev, function () { ultimoToque = Date.now(); }, true); });
+  function telaAberta() {
+    if ($("ncSh") || $("lcSh") || $("cxSh") || $("pcSh")) return true;
+    var bt = $("batch"); if (bt && String(bt.value || "").trim()) return true;
+    var abertos = document.querySelectorAll('[role="dialog"], .modal.open, .modal.show');
+    for (var i = 0; i < abertos.length; i++) { if (abertos[i].offsetParent !== null) return true; }
+    /* qualquer painel por cima da tela (aviso, conferência, backup…) */
+    var ks = document.body ? document.body.children : [], hv = window.innerHeight || 600;
+    for (var k = 0; k < ks.length; k++) {
+      var el = ks[k]; if (el.id === "cxToast" || el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
+      var cs = getComputedStyle(el); if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+      if (el.offsetHeight > hv * 0.3 && (parseInt(cs.zIndex, 10) || 0) >= 50) return true;
+    }
+    return false;
+  }
+  function parado() { return document.visibilityState === "visible" && Date.now() - ultimoToque > PARADO && !telaAberta(); }
+
+  /* ---------- análise da nota (o mesmo critério da conferência) ---------- */
+  function grupoExiste(g) {
+    if (DB().some(function (r) { return r && r.grupo === g; })) return true;
+    try { var gs = JSON.parse(localStorage.getItem("sodre_catalogo_v21_groups") || "[]"); if (Array.isArray(gs) && gs.some(function (x) { return (x && (x.nome || x.name || x)) === g; })) return true; } catch (e) {}
+    return false;
+  }
+  function jaLancada(L) {
+    try { var f = JSON.parse(localStorage.getItem("sx_nota_completa_v1") || "{}"); if (f[L.id]) return true; } catch (e) {}
+    var n = String(L.notaNum || "").replace(/\D/g, ""); if (!n) return false;
+    return DB().some(function (x) { return x && x.grupo === L.grupo && String(x.notaNum || "").replace(/\D/g, "") === n; });
+  }
+  function motivos(L) {
+    var out = [], d = DB();
+    if (!grupoExiste(L.grupo)) return ["o grupo \"" + L.grupo + "\" não existe neste aparelho"];
+    if (jaLancada(L)) return [];
+    var novos = [], caros = [];
+    (L.itens || []).forEach(function (it) {
+      var k = norm(it.nome), m = null;
+      d.forEach(function (r) { if (r && r.grupo === L.grupo && norm(r.nome) === k && (!m || (Number(r.raw) || 0) > (Number(m.raw) || 0))) m = r; });
+      if (!m) { novos.push(it.nome); return; }
+      var u0 = Number(m.qtd) > 0 ? Number(m.total) / Number(m.qtd) : 0, u1 = it.qtd > 0 ? it.total / it.qtd : 0;
+      if (u0 > 0 && Math.abs(u1 / u0 - 1) > 0.25) caros.push(it.nome + " (" + (u1 > u0 ? "+" : "") + Math.round((u1 / u0 - 1) * 100) + "%)");
+    });
+    if (novos.length) out.push(novos.length + (novos.length === 1 ? " produto novo: " : " produtos novos: ") + novos.join(", "));
+    if (caros.length) out.push("preço muito diferente: " + caros.join(", "));
+    var soma = (L.itens || []).reduce(function (s, x) { return s + Number(x.total || 0); }, 0);
+    if (L.total && Math.abs(soma - Number(L.total)) >= 0.05) out.push("soma dos itens " + R(soma) + " diferente do total " + R(L.total));
+    try { if (window.__pedidoChegar && window.__pedidoChegar.lista().some(function (p) { return p.status === "chegar" && p.grupo === L.grupo; })) out.push("tem pedido a chegar deste grupo para conferir"); } catch (e) {}
+    return out;
+  }
+
+  /* ---------- aplicar ---------- */
+  async function aplicarNota(j, auto) {
+    var L = j.lancamento || {}, grupoAntes = null;
+    try { grupoAntes = window.currentGroup || localStorage.getItem("sodre_catalogo_v21_active"); } catch (e) {}
+    var res = { st: "erro", txt: "" }, vigia = null;
+    if (auto) {
+      vigia = setInterval(function () {
+        var sh = $("ncSh"); if (!sh) return;
+        var sim = sh.querySelector('[data-nc="sim"]'); if (sim) { sim.click(); return; }
+        var fim = sh.querySelector(".fim"); var x = sh.querySelector('[data-nc="x"]');
+        if (fim && x) { res.st = /\ber\b/.test(fim.className) ? "erro" : "aplicado"; res.txt = (fim.innerText || "").replace(/\s+/g, " ").trim(); x.click(); }
+      }, 200);
+    }
+    try { await window.__notaCompletaProcessar(j); } finally { if (vigia) clearInterval(vigia); }
+    if (auto) { for (var w = 0; w < 12; w++) { var lr = $("lrPainel"); if (lr) lr.remove(); await espera(500); } } /* o resumo do lote aparece depois; o aviso da caixa já mostra */
+    if (!auto) res = { st: jaLancada(L) ? "aplicado" : "espera", txt: jaLancada(L) ? "lançada por você" : "ainda não salva" };
+    else if (res.st !== "erro" || !res.txt) res = { st: jaLancada(L) ? "aplicado" : "erro", txt: res.txt || "" };
+    try { if (auto && grupoAntes && typeof window.switchGroup === "function" && grupoAntes !== L.grupo) window.switchGroup(grupoAntes); } catch (e) {}
+    return res;
+  }
+  async function aplicar(item, auto) {
+    var j = item.dados || {};
+    if (typeof j === "string") { try { j = JSON.parse(j); } catch (e) { j = {}; } }
+    if (j.tipo === "precificador_nota_completa") {
+      if (auto) { var m = motivos(j.lancamento || {}); if (m.length) return { st: "espera", txt: m.join(" · ") }; }
+      return await aplicarNota(j, auto);
+    }
+    if (j.tipo === "precificador_pedido") {
+      if (!window.__pedidoChegar) return { st: "erro", txt: "tela de pedidos não carregou" };
+      window.__pedidoChegar.importar(j); await espera(1500);
+      if (auto) { var ps = $("pcSh"), px = ps && ps.querySelector('[data-pc="x"]'); if (px) px.click(); }
+      return { st: "aplicado", txt: "pedido guardado como 🟡 A CHEGAR (preço e estoque não mudam)" };
+    }
+    if (j.tipo === "precificador_notas") {
+      if (!window.__notasBackup) return { st: "erro", txt: "restaurar notas não carregou" };
+      var f = new File([JSON.stringify(j)], "caixa-" + item.id + ".json", { type: "application/json" });
+      await window.__notasBackup.restaurar([f]);
+      if (auto) { await espera(800); var np = $("ntBkPanel"); if (np) np.remove(); }
+      return { st: "aplicado", txt: "boleto/pagamento atualizado em Boletos" };
+    }
+    return { st: "erro", txt: "tipo de arquivo desconhecido" };
+  }
+
+  /* ---------- aviso ---------- */
+  var css = document.createElement("style");
+  css.textContent = "#cxToast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:2147483646;max-width:520px;margin:0 auto;background:#0f2a1c;border:2px solid #22c55e;border-radius:18px;padding:14px;color:#e8edf5;box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:inherit}" +
+    "#cxToast.w{background:#1f1503;border-color:#f59e0b}#cxToast h3{margin:2px 0 6px;font-size:18px}#cxToast .tx{font-size:14.5px;line-height:1.5}#cxToast .bt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}" +
+    "#cxToast button,#cxSh button{padding:13px 8px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:900;font-size:15px;font-family:inherit}#cxToast button.ok,#cxSh button.ok{background:#22c55e;border-color:#22c55e;color:#04150b}#cxSh button.az{background:#1d4ed8;border-color:#1d4ed8;color:#fff}" +
+    "#cxSh{position:fixed;inset:0;z-index:2147483645;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;font-family:inherit}" +
+    "#cxSh .cx{width:100%;max-width:560px;max-height:90vh;overflow:auto;background:#0b111c;color:#e8edf5;border-radius:18px 18px 0 0;border:1.5px solid #22c55e;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 14px)}" +
+    "#cxSh h3{margin:0 0 2px;font-size:19px}#cxSh .sb{font-size:13px;color:#94a3b8}#cxSh .it{display:flex;justify-content:space-between;gap:8px;background:#0d1420;border:1px solid #1e293b;border-radius:10px;padding:10px;margin-top:8px;font-size:14px}" +
+    "#cxSh .it.w{border-color:#f59e0b;background:#1f1503}#cxSh .st{white-space:nowrap;font-weight:900;font-size:13px;text-align:right}#cxSh .ok2{color:#4ade80}#cxSh .es{color:#facc15}#cxSh .er{color:#f87171}#cxSh .nv{color:#93c5fd}" +
+    "#cxSh .rs{font-size:12.5px;color:#cbd5e1;margin-top:4px}#cxSh .bts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}#cxSh .one{grid-column:1/3}#cxSh .lan{margin-top:8px;width:100%}";
+  document.head.appendChild(css);
+  function toast(titulo, texto, aviso) {
+    var o = $("cxToast"); if (o) o.remove();
+    o = document.createElement("div"); o.id = "cxToast"; if (aviso) o.className = "w";
+    o.innerHTML = '<div style="font-size:24px">' + (aviso ? "⏳" : "📥") + "</div><h3>" + esc(titulo) + '</h3><div class="tx">' + texto + '</div><div class="bt"><button type="button" class="ok" data-cx="ver">📥 VER CAIXA</button><button type="button" data-cx="x">FECHAR</button></div>';
+    document.body.appendChild(o);
+    o.addEventListener("click", function (e) { var b = e.target.closest("[data-cx]"); if (!b) return; o.remove(); if (b.getAttribute("data-cx") === "ver") abrir(); });
+    setTimeout(function () { if (o.isConnected) o.remove(); }, 60000);
+  }
+
+  function curto(it, r) {
+    if (it.tipo === "precificador_pedido") return "Guardado em Pedidos a chegar";
+    if (it.tipo === "precificador_notas") return "Atualizado em Boletos";
+    if (/já foi lançada/i.test(r.txt)) return "Já estava lançada · nada duplicado";
+    var m = /(\d+) produtos?/.exec(r.txt), v = /vence ([0-9\/]+)/.exec(r.txt);
+    return "Lançada" + (m ? " · " + m[1] + (m[1] === "1" ? " produto" : " produtos") : "") + (v ? " · boleto vence " + v[1] : "");
+  }
+  /* ---------- buscar ---------- */
+  var ocupado = false, ultimaContagem = 0;
+  async function buscar(forcar) {
+    if (ocupado) return { ok: false, txt: "já estou buscando" };
+    if (!sessao()) return { ok: false, txt: "sem_login" };
+    ocupado = true;
+    try {
+      await sincMarcas();
+      var lst = await pendentes(), f = feitos(), feitosAgora = [], esperando = [];
+      for (var i = 0; i < lst.length; i++) {
+        var it = lst[i];
+        if (f[it.id]) continue;
+        if (!forcar && !parado()) break;
+        if (forcar && telaAberta()) break;
+        var r; try { r = await aplicar(it, true); } catch (e) { r = { st: "erro", txt: (e && e.message) || String(e) }; }
+        marcarLocal(it.id, r.st, r.txt);
+        if (r.st === "espera") esperando.push(it); else feitosAgora.push({ it: it, r: r });
+        await espera(600);
+      }
+      await sincMarcas();
+      var ok = feitosAgora.filter(function (x) { return x.r.st === "aplicado"; }), erros = feitosAgora.filter(function (x) { return x.r.st === "erro"; });
+      var partes = [];
+      if (ok.length) partes.push(ok.map(function (x) { return "✅ " + (NOMES[x.it.tipo] || "") + " <b>" + esc(x.it.titulo || "Nota") + "</b> · " + R(x.it.valor) + "<br><small>" + esc(curto(x.it, x.r)) + "</small>"; }).join("<br>"));
+      if (esperando.length) partes.push("⏳ <b>Espera sua confirmação:</b><br>" + esperando.map(function (x) { return "• " + esc(x.titulo || "Nota") + " · " + R(x.valor); }).join("<br>"));
+      if (erros.length) partes.push("⚠️ <b>Não entrou:</b><br>" + erros.map(function (x) { return "• " + esc(x.it.titulo || "Nota") + " · " + R(x.it.valor); }).join("<br>"));
+      if (partes.length) {
+        var aviso = esperando.length || erros.length, tot = ok.length + esperando.length + erros.length;
+        toast(aviso && !ok.length ? "Nota precisa da sua confirmação" : (tot === 1 ? "Chegou do Claude" : "Chegaram " + tot + " itens do Claude"), partes.join("<br><br>") + (aviso ? "<br><small>Toque em 📥 VER CAIXA para conferir e lançar.</small>" : ""), aviso);
+      }
+      await contar();
+      return { ok: true, n: feitosAgora.length, esperando: esperando.length };
+    } catch (e) {
+      return { ok: false, txt: (e && e.message) || String(e) };
+    } finally { ocupado = false; }
+  }
+  async function contar() {
+    try { var r = await api("GET", "caixa_entrada?select=id&status=in.(novo,espera)"); ultimaContagem = (r || []).length; } catch (e) {}
+    badge();
+  }
+
+  /* ---------- tela da caixa ---------- */
+  function folha(html, botoes) {
+    return new Promise(function (ok) {
+      var o = $("cxSh"); if (o) o.remove();
+      o = document.createElement("div"); o.id = "cxSh";
+      o.innerHTML = '<div class="cx">' + html + '<div class="bts">' + botoes.map(function (b) { return '<button type="button" data-cx="' + b[0] + '" class="' + (b[2] || "") + '">' + b[1] + "</button>"; }).join("") + "</div></div>";
+      document.body.appendChild(o);
+      o.addEventListener("click", function (e) { var b = e.target.closest("[data-cx]"); if (!b) return; o.remove(); ok(b.getAttribute("data-cx")); });
+    });
+  }
+  var NOMES = { precificador_nota_completa: "🧾", precificador_pedido: "📦", precificador_notas: "💳" };
+  function linha(x) {
+    var st = x.status, cls = st === "aplicado" ? "ok2" : st === "espera" ? "es" : st === "erro" ? "er" : "nv",
+      txt = st === "aplicado" ? "✅ lançada" : st === "espera" ? "⏳ espera você" : st === "erro" ? "⚠️ não entrou" : "📨 chegando";
+    if (st === "aplicado" && x.tipo === "precificador_pedido") txt = "✅ guardado";
+    if (st === "aplicado" && x.tipo === "precificador_notas") txt = "✅ atualizado";
+    return '<div class="it' + (st === "espera" || st === "erro" ? " w" : "") + '"><div>' + (NOMES[x.tipo] || "📄") + " <b>" + esc(x.titulo || "Arquivo") + "</b><br><span class=\"sb\">" + R(x.valor) + " · " + esc(hora(x.criado)) + "</span>" +
+      (x.resultado && st !== "aplicado" ? '<div class="rs">' + esc(x.resultado) + "</div>" : "") +
+      (st === "espera" || st === "erro" ? '<button type="button" class="ok lan" data-cx="lan:' + x.id + '">📄 VER E LANÇAR</button>' : "") +
+      '</div><div class="st ' + cls + '">' + txt + "</div></div>";
+  }
+  async function abrir() {
+    if (!sessao()) {
+      var r0 = await folha('<h3>📥 Caixa de entrada do Claude</h3><div class="sb" style="margin-top:6px;font-size:14px">Para receber as notas sozinho, entre na <b>☁️ Nuvem</b> com seu e-mail (Menu → Nuvem).</div>', [["nuvem", "☁️ ABRIR NUVEM", "ok"], ["x", "FECHAR"]]);
+      if (r0 === "nuvem" && window.__nuvem) window.__nuvem.abrir(); return;
+    }
+    var lst = [], erro = "";
+    folha('<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Buscando…</div>', [["x", "FECHAR", "one"]]);
+    try { lst = await listar(40); } catch (e) { erro = (e && e.message) || String(e); }
+    if (!$("cxSh")) return;
+    var f = feitos();
+    lst.forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } });
+    var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' +
+      (erro ? '<div class="it w"><div>⚠️ Não consegui falar com a nuvem.<div class="rs">' + esc(/caixa_entrada|42P01|PGRST/.test(erro) ? "A caixa de entrada ainda não foi criada no Supabase." : erro) + "</div></div></div>" : "") +
+      (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + lst.map(linha).join("");
+    var r = await folha(html, [["buscar", "🔄 BUSCAR AGORA", "az"], ["x", "FECHAR"]]);
+    if (r === "buscar") { var b = await buscar(true); if (!b.ok && b.txt !== "sem_login") await folha('<h3>⚠️ Não consegui buscar</h3><div class="sb">' + esc(b.txt) + "</div>", [["x", "FECHAR", "one"]]); else if (b.ok && !b.n && !b.esperando) toast("Caixa em dia", "Nenhuma novidade agora."); abrir(); return; }
+    if (r && r.indexOf("lan:") === 0) await lancarManual(r.slice(4));
+  }
+  async function lancarManual(id) {
+    var it; try { it = await dados(id); } catch (e) { await folha('<h3>⚠️ Não consegui abrir</h3><div class="sb">' + esc(e.message) + "</div>", [["x", "FECHAR", "one"]]); return; }
+    if (!it) return;
+    var r; try { r = await aplicar(it, false); } catch (e) { r = { st: "erro", txt: (e && e.message) || String(e) }; }
+    if (r.st === "espera") return; /* cancelou: continua esperando */
+    marcarLocal(it.id, r.st, r.txt); await sincMarcas(); await contar();
+  }
+
+  /* ---------- botão no Menu ---------- */
+  function badge() { var b = $("cxMenuBtn"); if (!b) return; var s = b.querySelector("span"); if (s) s.textContent = "Caixa de entrada do Claude" + (ultimaContagem ? " (" + ultimaContagem + ")" : ""); }
+  function instalar() {
+    var m = $("navMore"); if (!m) return false; if ($("cxMenuBtn")) return true;
+    var b = document.createElement("button"); b.type = "button"; b.id = "cxMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Caixa de entrada do Claude</span>';
+    b.addEventListener("click", function () { try { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else m.classList.remove("open"); } catch (e) {} abrir(); });
+    m.appendChild(b); badge(); return true;
+  }
+  instalar(); setInterval(function () { if (!$("cxMenuBtn")) instalar(); }, 2000);
+
+  /* ---------- relógio: busca sozinho ---------- */
+  function vez() { if (document.visibilityState === "visible" && sessao() && navigator.onLine !== false) buscar(false); }
+  setTimeout(vez, 8000);
+  setInterval(vez, POLL);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(vez, 3000); });
+
+  window.__caixaClaude = { abrir: abrir, buscar: buscar, motivos: motivos, _aplicar: aplicar };
 })();
 </script>
 
