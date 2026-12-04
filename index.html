@@ -30221,6 +30221,8 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     "#nvTela button.nv-b{display:block;width:100%;padding:14px;margin-top:9px;border-radius:12px;border:1px solid #2a3942;background:#0a0f12;color:#e9edef;font-weight:900;font-size:15px;font-family:inherit}" +
     "#nvTela button.nv-up{border-color:#35d07f;background:#0b2a17;color:#b8ffd5}#nvTela button.nv-dn{border-color:#4a8cff;background:#07193a;color:#cfe0ff}#nvTela button.nv-s{color:#ff9e9e;border-color:#5a2a2a}" +
     "#nvTela .nv-msg{margin-top:8px;color:#ffd666;font-size:13.5px;min-height:1em}" +
+    "#nvTela .nv-bar{height:14px;background:#1b2730;border-radius:8px;overflow:hidden;margin:10px 0 6px;display:flex}#nvTela .nv-bar i{display:block;height:100%}" +
+    "#nvTela .nv-lin{display:flex;justify-content:space-between;font-size:13.5px;margin-top:5px}#nvTela .nv-lin span{color:#cfd8e0}#nvTela .nv-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}" +
     "#nvPainel{position:fixed;left:10px;right:10px;bottom:10px;z-index:2147483647;background:#070b0d;color:#e9edef;border:1px solid #4a8cff;border-radius:14px;padding:14px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #000c}" +
     "#nvPainel .bar{height:8px;background:#2a3942;border-radius:6px;margin-top:10px;overflow:hidden}#nvPainel .bar i{display:block;height:100%;background:#4a8cff}";
   document.head.appendChild(css);
@@ -30250,6 +30252,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<div class="nv-msg" id="nvMsg">' + esc(msg || "") + '</div></div>';
     } else {
       h += '<div class="nv-c">✅ Conectado como <b>' + esc(s.user.email || "") + '</b><br><small>Último envio deste aparelho: ' + quando(u.envio) + '<br>Último recebimento neste aparelho: ' + quando(u.baixa) + '</small></div>' +
+        '<div class="nv-c" id="nvEspaco"><b>📊 Espaço na nuvem</b><br><small>Calculando…</small></div>' +
         '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda tudo deste aparelho: produtos, fotos, estoque, pedidos a chegar, notas e boletos. Substitui o que estava na nuvem.</small>' +
         '<button type="button" class="nv-b nv-up" data-a="enviar">⬆️ ENVIAR PARA A NUVEM</button></div>' +
         '<div class="nv-c"><b>⬇️ Baixar da nuvem</b><br><small>Traz o que está na nuvem e JUNTA com este aparelho, sem apagar nada. Antes, o app faz uma cópia de proteção.</small>' +
@@ -30258,6 +30261,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<button type="button" class="nv-b nv-s" data-a="sair">SAIR DA CONTA NESTE APARELHO</button>';
     }
     w.innerHTML = h;
+    if (s) espaco();
     w.onclick = function (e) {
       var b = e.target.closest("[data-a]"); if (!b) return;
       var a = b.getAttribute("data-a");
@@ -30278,6 +30282,34 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     };
   }
 
+
+  /* ---------- espaço usado na nuvem ---------- */
+  var LIMITE = 1073741824, LIMITE_ENVIO = 500 * 1048576;
+  function MB(b) { var m = b / 1048576; return (m >= 100 ? Math.round(m) : m.toFixed(1)).toString().replace(".", ",") + " MB"; }
+  async function espaco() {
+    var box = $("nvEspaco"); if (!box) return;
+    try {
+      var man;
+      try { man = JSON.parse(await baixarArq("manifesto.json")); } catch (e) { if (e.nf) { box.innerHTML = "<b>📊 Espaço na nuvem</b><br><small>Nada enviado ainda. Livre: 1 GB.</small>"; return; } throw e; }
+      var t = man.tamanhos;
+      if (!t) {
+        /* envio antigo, sem tamanhos: soma os arquivos da pasta */
+        var lista = await listar(man.pasta), tot = 0; lista.forEach(function (x) { tot += (x.metadata && x.metadata.size) || 0; });
+        var fot = man.fotos ? tot * 0.85 : 0; t = { fotos: fot, dados: tot * 0.03, notas: tot - fot - tot * 0.03 };
+      }
+      var usado = (t.fotos || 0) + (t.dados || 0) + (t.notas || 0), pct = function (b) { return Math.max(b > 0 ? 0.6 : 0, b / LIMITE * 100).toFixed(1) + "%"; };
+      var porFoto = man.fotos ? (t.fotos || 0) / man.fotos : 35000, cabem = Math.max(0, Math.floor((LIMITE_ENVIO - usado) / (porFoto || 35000)));
+      var cor = usado > 400 * 1048576 ? "#ff6b6b" : usado > 300 * 1048576 ? "#ffd666" : "#35d07f";
+      box.innerHTML = "<b>📊 Espaço na nuvem</b><div style='font-size:22px;font-weight:900;margin-top:6px;color:" + cor + "'>" + MB(usado) + " <small style='font-size:14px;color:#9fb6cc;font-weight:700'>de 1 GB usados</small></div>" +
+        "<div class='nv-bar'><i style='width:" + pct(t.fotos) + ";background:#35d07f'></i><i style='width:" + pct(t.notas) + ";background:#4a8cff'></i><i style='width:" + pct(t.dados) + ";background:#ffc83d'></i></div>" +
+        "<div class='nv-lin'><span><i class='nv-dot' style='background:#35d07f'></i>📷 Fotos (" + (man.fotos || 0).toLocaleString("pt-BR") + ")</span><b>" + MB(t.fotos || 0) + "</b></div>" +
+        "<div class='nv-lin'><span><i class='nv-dot' style='background:#4a8cff'></i>📄 Notas e boletos (" + (man.notas || 0) + " · " + (man.boletos || 0) + ")</span><b>" + MB(t.notas || 0) + "</b></div>" +
+        "<div class='nv-lin'><span><i class='nv-dot' style='background:#ffc83d'></i>📦 Dados (" + (man.produtos || 0).toLocaleString("pt-BR") + " produtos)</span><b>" + MB(t.dados || 0) + "</b></div>" +
+        "<div class='nv-lin' style='margin-top:9px'><span>Livre</span><b>" + MB(Math.max(0, LIMITE - usado)) + "</b></div>" +
+        "<small style='display:block;margin-top:8px'>" + (usado > 400 * 1048576 ? "⚠️ Perto do limite: o envio precisa de espaço para 2 cópias por alguns segundos. Me avise para liberarmos espaço." : "Ainda cabem cerca de <b>" + cabem.toLocaleString("pt-BR") + " fotos</b>. Último envio: " + quando(man.enviadoEm) + ".") + "</small>";
+    } catch (e) { box.innerHTML = "<b>📊 Espaço na nuvem</b><br><small>Não consegui ver agora (" + esc(traduz(e.message)) + ").</small>"; }
+  }
+
   /* ---------- montar os arquivos ---------- */
   async function esperaCatalogo() {
     if (typeof v21Ready !== "undefined" && !v21Ready) throw new Error("O catálogo ainda não terminou de carregar. Espere um pouco e tente de novo.");
@@ -30292,14 +30324,14 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     try { base.sodre_catalogo_v21_wa_mappings = typeof waMappings !== "undefined" ? waMappings : {}; } catch (e) {}
     try { base.sodre_catalogo_v21_brand_image = typeof brandImage !== "undefined" ? brandImage : (window.brandImage || ""); } catch (e) {}
     try { base.sodre_catalogo_v21_suggested_margin = String(suggestedMargin); } catch (e) {}
-    var partes = [], cur = [], tam = 0, fotos = 0;
+    var partes = [], cur = [], tam = 0, fotos = 0, bFotos = 0;
     for (var i = 0; i < db.length; i++) {
-      var p = db[i]; if (!p) continue; var l = JSON.stringify(p).length; if (typeof p.imagem === "string" && p.imagem) fotos++;
+      var p = db[i]; if (!p) continue; var l = JSON.stringify(p).length; if (typeof p.imagem === "string" && p.imagem) { fotos++; bFotos += p.imagem.length; }
       if (cur.length && tam + l > CH_PROD) { partes.push(cur); cur = []; tam = 0; }
       cur.push(p); tam += l;
     }
     if (cur.length) partes.push(cur);
-    return { fotos: fotos, itens: db.length, textos: partes.map(function (lista, i) {
+    return { fotos: fotos, bFotos: bFotos, itens: db.length, textos: partes.map(function (lista, i) {
       var st = i === 0 ? Object.assign({}, base) : {}; st.sodre_catalogo_v21_db = lista;
       return JSON.stringify({ tipo: "precificador_sincronizacao", versao: "V46", exportadoEm: new Date().toISOString(), dispositivo: "Precificador Mercantil Sodre (nuvem)", nuvem: { parte: i + 1, de: partes.length }, storage: st });
     }) };
@@ -30365,12 +30397,12 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var prod = pacotesProdutos(), extras = pacoteExtras();
       painel("<b>☁️ Preparando o envio…</b><br><small>Lendo as notas e os boletos.</small>", 3);
       var nt = await pacotesNotas();
-      var pasta = "v/" + Date.now(), arquivos = [], total = prod.textos.length + nt.textos.length + 1, feito = 0, mb = 0;
+      var bProd = 0, bNotas = 0, pasta = "v/" + Date.now(), arquivos = [], total = prod.textos.length + nt.textos.length + 1, feito = 0, mb = 0;
       function passo(txt) { painel("<b>☁️ Enviando para a nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 5 + feito / total * 90); }
-      for (var i = 0; i < prod.textos.length; i++) { var n1 = pasta + "/produtos_" + pad(i + 1) + ".json"; passo("Produtos e fotos"); await enviarArq(n1, prod.textos[i]); mb += prod.textos[i].length; arquivos.push({ nome: n1, tipo: "produtos" }); feito++; prod.textos[i] = null; }
+      for (var i = 0; i < prod.textos.length; i++) { var n1 = pasta + "/produtos_" + pad(i + 1) + ".json"; passo("Produtos e fotos"); await enviarArq(n1, prod.textos[i]); mb += prod.textos[i].length; bProd += prod.textos[i].length; arquivos.push({ nome: n1, tipo: "produtos" }); feito++; prod.textos[i] = null; }
       passo("Estoque, pedidos e listas"); var n2 = pasta + "/extras.json"; await enviarArq(n2, extras); mb += extras.length; arquivos.push({ nome: n2, tipo: "extras" }); feito++;
-      for (var j = 0; j < nt.textos.length; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); await enviarArq(n3, nt.textos[j]); mb += nt.textos[j].length; arquivos.push({ nome: n3, tipo: "notas" }); feito++; nt.textos[j] = null; }
-      var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos };
+      for (var j = 0; j < nt.textos.length; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); await enviarArq(n3, nt.textos[j]); mb += nt.textos[j].length; bNotas += nt.textos[j].length; arquivos.push({ nome: n3, tipo: "notas" }); feito++; nt.textos[j] = null; }
+      var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, tamanhos: { fotos: prod.bFotos, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
       painel("<b>☁️ Finalizando…</b>", 97);
       await enviarArq("manifesto.json", JSON.stringify(man));
       /* apaga envios antigos (só depois que o novo está completo) */
