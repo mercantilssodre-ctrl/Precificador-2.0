@@ -30428,6 +30428,25 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       catch (e) { fim = true; clearTimeout(tm); window.alert = al; no(e); }
     });
   }
+  /* produto que ficou sem foto aqui recebe a foto do mesmo produto que veio da nuvem (por id, código global ou nome) */
+  function nomeK(v) { var t = String(v || "").trim(); try { if (typeof sodreDetKey === "function") return sodreDetKey(t); } catch (e) {} try { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim().replace(/\s+/g, " "); } catch (e) { return t.toUpperCase(); } }
+  function temFoto(p) { return p && typeof p.imagem === "string" && p.imagem.length > 30; }
+  function preencherFotos(lista) {
+    var porId = {}, porG = {}, porN = {}, n = 0, db = window.db;
+    if (!Array.isArray(lista) || !Array.isArray(db)) return 0;
+    lista.forEach(function (p) {
+      if (!temFoto(p)) return;
+      if (p.id != null && p.id !== "") porId[String(p.id)] = p.imagem;
+      if (p.produtoGlobalId) porG[String(p.produtoGlobalId).trim()] = p.imagem;
+      var k = nomeK(p.nome); if (k && !porN[k]) porN[k] = p.imagem;
+    });
+    db.forEach(function (p) {
+      if (!p || typeof p !== "object" || temFoto(p)) return;
+      var img = (p.id != null && porId[String(p.id)]) || (p.produtoGlobalId && porG[String(p.produtoGlobalId).trim()]) || porN[nomeK(p.nome)];
+      if (img) { p.imagem = img; n++; }
+    });
+    return n;
+  }
   function juntarExtras(texto) {
     var j = JSON.parse(texto), ls = (j && j.ls) || {}, n = 0;
     Object.keys(ls).forEach(function (k) {
@@ -30469,13 +30488,15 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (tela) tela.remove();
       painel("<b>☁️ Fazendo a cópia de proteção…</b>", 1);
       try { if (window.__protecaoCopiar) await window.__protecaoCopiar("extra", "antes de baixar da nuvem"); } catch (e) {}
-      var lista = man.arquivos || [], total = lista.length, feito = 0, resumo = [], notasTx = [];
+      var fotosPostas = 0, lista = man.arquivos || [], total = lista.length, feito = 0, resumo = [], notasTx = [];
       function passo(txt) { painel("<b>☁️ Baixando da nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 3 + feito / total * 90); }
       for (var i = 0; i < lista.length; i++) {
         var a = lista[i];
         if (a.tipo === "produtos") {
           passo("Produtos e fotos"); var tx = await baixarArq(a.nome);
+          var listaNv = null; try { listaNv = JSON.parse(tx).storage.sodre_catalogo_v21_db; } catch (e) {}
           var m = await importarProdutos(tx); tx = null;
+          fotosPostas += preencherFotos(listaNv); listaNv = null;
           var mm = /(\d+) novo\(s\) juntado\(s\), (\d+) atualizado/.exec(m);
           if (mm) resumo.push([+mm[1], +mm[2]]); else if (!/importado|concluída/i.test(m)) throw new Error("Os produtos não foram juntados: " + m);
         } else if (a.tipo === "extras") {
@@ -30493,11 +30514,12 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         var np = $("ntBkPanel"); txtNotas = r === "demora" ? "As notas ainda estavam sendo juntadas (demorou mais de 4 minutos)." : (np ? np.querySelector("small") ? np.querySelector("small").textContent : np.textContent : "");
         if (np) np.remove();
       }
+      if (fotosPostas) { try { if (typeof save === "function") save(); else if (typeof v21Write === "function") v21Write(); } catch (e) {} try { if (typeof v21LastWrite !== "undefined" && v21LastWrite) await v21LastWrite; } catch (e) {} }
       var novos = 0, atual = 0; resumo.forEach(function (x) { novos += x[0]; atual += x[1]; });
       var u = lerLS(KU, {}); u.baixa = Date.now(); gravarLS(KU, u);
       try { if (typeof render === "function") render(); } catch (e) {}
       try { if (window.__refreshHomeCatalogSummary) window.__refreshHomeCatalogSummary(true); } catch (e) {}
-      painel("<b>✅ Nuvem juntada neste aparelho</b><br><small>Produtos: " + novos + " novo(s), " + atual + " atualizado(s); os iguais foram ignorados." + (resumo.extras ? "<br>Estoque, pedidos e listas: " + resumo.extras + " parte(s) juntada(s)." : "") + (txtNotas ? "<br>Notas: " + esc(txtNotas) : "") + "<br>Nada que já estava aqui foi apagado.</small>", null, true);
+      painel("<b>✅ Nuvem juntada neste aparelho</b><br><small>Produtos: " + novos + " novo(s), " + atual + " atualizado(s); os iguais foram ignorados." + (fotosPostas ? "<br>📷 " + fotosPostas + " produto(s) que estavam sem foto aqui receberam a foto da nuvem." : "") + (resumo.extras ? "<br>Estoque, pedidos e listas: " + resumo.extras + " parte(s) juntada(s)." : "") + (txtNotas ? "<br>Notas: " + esc(txtNotas) : "") + "<br>Nada que já estava aqui foi apagado.</small>", null, true);
     } catch (e) {
       painel("<b>❌ Não consegui baixar tudo</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>O que já tinha neste aparelho continua aqui (tem cópia de proteção em 🛡️ Cópias).</small>", null, true);
     } finally { ocupado = false; }
