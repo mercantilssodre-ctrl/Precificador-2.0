@@ -30302,16 +30302,18 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         var lista = await listar(man.pasta), tot = 0; lista.forEach(function (x) { tot += (x.metadata && x.metadata.size) || 0; });
         var fot = man.fotos ? tot * 0.85 : 0; t = { fotos: fot, dados: tot * 0.03, notas: tot - fot - tot * 0.03 };
       }
-      var usado = (t.fotos || 0) + (t.dados || 0) + (t.notas || 0), pct = function (b) { return Math.max(b > 0 ? 0.6 : 0, b / LIMITE * 100).toFixed(1) + "%"; };
-      var porFoto = man.fotos ? (t.fotos || 0) / man.fotos : 35000, cabem = Math.max(0, Math.floor((LIMITE_ENVIO - usado) / (porFoto || 35000)));
-      var cor = usado > 400 * 1048576 ? "#ff6b6b" : usado > 300 * 1048576 ? "#ffd666" : "#35d07f";
+      var atual = (t.fotos || 0) + (t.dados || 0) + (t.notas || 0), ant = man.anterior || 0, usado = atual + ant, pct = function (b) { return Math.max(b > 0 ? 0.6 : 0, b / LIMITE * 100).toFixed(1) + "%"; };
+      var porFoto = man.fotos ? (t.fotos || 0) / man.fotos : 35000, cabem = Math.max(0, Math.floor((LIMITE * 0.95 / 3 - atual) / (porFoto || 35000)));
+      /* no próximo envio ficam 3 cópias por alguns minutos: a atual, a anterior e a nova */
+      var pico = atual * 3, cor = pico > LIMITE * 0.85 ? "#ff6b6b" : pico > LIMITE * 0.6 ? "#ffd666" : "#35d07f";
       box.innerHTML = "<b>📊 Espaço na nuvem</b><div style='font-size:22px;font-weight:900;margin-top:6px;color:" + cor + "'>" + MB(usado) + " <small style='font-size:14px;color:#9fb6cc;font-weight:700'>de 1 GB usados</small></div>" +
-        "<div class='nv-bar'><i style='width:" + pct(t.fotos) + ";background:#35d07f'></i><i style='width:" + pct(t.notas) + ";background:#4a8cff'></i><i style='width:" + pct(t.dados) + ";background:#ffc83d'></i></div>" +
+        "<div class='nv-bar'><i style='width:" + pct(t.fotos) + ";background:#35d07f'></i><i style='width:" + pct(t.notas) + ";background:#4a8cff'></i><i style='width:" + pct(t.dados) + ";background:#ffc83d'></i>" + (ant ? "<i style='width:" + pct(ant) + ";background:#5b6b78'></i>" : "") + "</div>" +
         "<div class='nv-lin'><span><i class='nv-dot' style='background:#35d07f'></i>📷 Fotos (" + (man.fotos || 0).toLocaleString("pt-BR") + ")</span><b>" + MB(t.fotos || 0) + "</b></div>" +
         "<div class='nv-lin'><span><i class='nv-dot' style='background:#4a8cff'></i>📄 Notas e boletos (" + (man.notas || 0) + " · " + (man.boletos || 0) + ")</span><b>" + MB(t.notas || 0) + "</b></div>" +
         "<div class='nv-lin'><span><i class='nv-dot' style='background:#ffc83d'></i>📦 Dados (" + (man.produtos || 0).toLocaleString("pt-BR") + " produtos)</span><b>" + MB(t.dados || 0) + "</b></div>" +
+        (ant ? "<div class='nv-lin'><span><i class='nv-dot' style='background:#5b6b78'></i>🛟 Cópia anterior (segurança)</span><b>" + MB(ant) + "</b></div>" : "") +
         "<div class='nv-lin' style='margin-top:9px'><span>Livre</span><b>" + MB(Math.max(0, LIMITE - usado)) + "</b></div>" +
-        "<small style='display:block;margin-top:8px'>" + (usado > 400 * 1048576 ? "⚠️ Perto do limite: o envio precisa de espaço para 2 cópias por alguns segundos. Me avise para liberarmos espaço." : "Ainda cabem cerca de <b>" + cabem.toLocaleString("pt-BR") + " fotos</b>. Último envio: " + quando(man.enviadoEm) + ".") + "</small>";
+        "<small style='display:block;margin-top:8px'>" + (pico > LIMITE * 0.85 ? "⚠️ Perto do limite: o envio precisa de espaço para mais uma cópia por alguns minutos. Me avise para liberarmos espaço." : "Ainda cabem cerca de <b>" + cabem.toLocaleString("pt-BR") + " fotos</b>. Último envio: " + quando(man.enviadoEm) + ".") + "</small>";
     } catch (e) { box.innerHTML = "<b>📊 Espaço na nuvem</b><br><small>Não consegui ver agora (" + esc(traduz(e.message)) + ").</small>"; }
   }
 
@@ -30472,11 +30474,13 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       for (var j = 0; j < nt.textos.length; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); await enviarArq(n3, nt.textos[j]); mb += nt.textos[j].length; bNotas += nt.textos[j].length; arquivos.push({ nome: n3, tipo: "notas" }); feito++; nt.textos[j] = null; }
       for (var q = 0; q < pd.textos.length; q++) { var n4 = pasta + "/cofre_" + pad(q + 1) + ".json"; passo("Pasta de imagens e pedidos a chegar"); await enviarArq(n4, pd.textos[q]); mb += pd.textos[q].length; arquivos.push({ nome: n4, tipo: "cofre" }); feito++; pd.textos[q] = null; }
       var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, fotosCofres: pd.fotos, tamanhos: { fotos: prod.bFotos + pd.bytes, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
+      try { var antigo = JSON.parse(await baixarArq("manifesto.json")); var ta = antigo.tamanhos; if (ta) man.anterior = (ta.fotos || 0) + (ta.dados || 0) + (ta.notas || 0); } catch (e) {}
       painel("<b>☁️ Finalizando…</b>", 97);
       await enviarArq("manifesto.json", JSON.stringify(man));
       /* apaga envios antigos (só depois que o novo está completo) */
       try {
-        var velhas = (await listar("v")).filter(function (x) { return x && x.name && "v/" + x.name !== pasta; });
+        /* guarda a cópia anterior (quem estiver baixando agora termina sem erro); apaga as mais velhas */
+        var velhas = (await listar("v")).filter(function (x) { return x && x.name && "v/" + x.name !== pasta; }).sort(function (a, b) { return a.name < b.name ? 1 : -1; }).slice(1);
         for (var v = 0; v < velhas.length; v++) { var dentro = await listar("v/" + velhas[v].name); await apagar(dentro.filter(function (x) { return x && x.id; }).map(function (x) { return "v/" + velhas[v].name + "/" + x.name; })); }
       } catch (e) {}
       var u = lerLS(KU, {}); u.envio = Date.now(); gravarLS(KU, u);
@@ -30561,23 +30565,42 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var sigsNuvem = {}, extrasNuvem = {}, notasIds = [], bolIds = [], cofNuvem = {}, stNuvem = null;
       var fotosPostas = 0, lista = man.arquivos || [], total = lista.length, feito = 0, resumo = [], notasTx = [];
       function passo(txt) { painel("<b>☁️ Baixando da nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 3 + feito / total * 90); }
+      /* arquivo sumiu no meio: o outro aparelho fez um envio novo e apagou o antigo → recomeça com o envio novo */
+      async function pega(nome) {
+        try { return await baixarArq(nome); } catch (e) {
+          if (!e.nf) throw e;
+          var m2 = null; try { m2 = JSON.parse(await baixarArq("manifesto.json")); } catch (e2) {}
+          if (m2 && m2.pasta && m2.pasta !== man.pasta) { var e3 = new Error("envio novo"); e3.novo = m2; throw e3; }
+          throw new Error("Um arquivo da nuvem sumiu. Faça ⬆️ ENVIAR de novo no aparelho principal, espere aparecer ✅ Enviado e depois baixe aqui.");
+        }
+      }
+      var recomecos = 0;
       for (var i = 0; i < lista.length; i++) {
         var a = lista[i];
+        try {
         if (a.tipo === "produtos") {
-          passo("Produtos e fotos"); var tx = await baixarArq(a.nome);
+          passo("Produtos e fotos"); var tx = await pega(a.nome);
           var listaNv = null; try { var jx = JSON.parse(tx); listaNv = jx.storage.sodre_catalogo_v21_db; if (!stNuvem && jx.storage.sodre_catalogo_v21_groups) { stNuvem = Object.assign({}, jx.storage); delete stNuvem.sodre_catalogo_v21_db; } jx = null; } catch (e) {}
           var m = await importarProdutos(tx); tx = null;
           fotosPostas += preencherFotos(listaNv); (listaNv || []).forEach(function (p) { if (p && p.id != null) sigsNuvem[String(p.id)] = sigP(p); }); listaNv = null;
           var mm = /(\d+) novo\(s\) juntado\(s\), (\d+) atualizado/.exec(m);
           if (mm) resumo.push([+mm[1], +mm[2]]); else if (!/importado|concluída/i.test(m)) throw new Error("Os produtos não foram juntados: " + m);
         } else if (a.tipo === "extras") {
-          passo("Estoque, pedidos e listas"); var txE = await baixarArq(a.nome); try { extrasNuvem = JSON.parse(txE).ls || {}; } catch (e) {} var ne = juntarExtras(txE); resumo.extras = ne;
+          passo("Estoque, pedidos e listas"); var txE = await pega(a.nome); try { extrasNuvem = JSON.parse(txE).ls || {}; } catch (e) {} var ne = juntarExtras(txE); resumo.extras = ne;
         } else if (a.tipo === "cofre") {
-          passo("Pasta de imagens e pedidos a chegar"); var jp = JSON.parse(await baixarArq(a.nome)), porC = {};
+          passo("Pasta de imagens e pedidos a chegar"); var jp = JSON.parse(await pega(a.nome)), porC = {};
           (jp.itens || []).forEach(function (x) { if (!x || !COFRE[x[0]]) return; (porC[x[0]] = porC[x[0]] || []).push([x[1], x[2]]); cofNuvem[x[0] + "|" + String(x[1])] = sigV(x[2]); }); jp = null;
           for (var cid in porC) resumo.ped = (resumo.ped || 0) + await cofreGravar(COFRE[cid], porC[cid], true);
         } else if (a.tipo === "notas") {
-          passo("Notas e boletos"); var txN = await baixarArq(a.nome); try { var jn = JSON.parse(txN); (jn.notas || []).forEach(function (n) { if (n && n.meta && n.meta.id) notasIds.push(n.meta.id); }); (jn.agenda || []).forEach(function (b) { if (b && b.boleto && b.boleto.id) bolIds.push(b.boleto.id); }); jn = null; } catch (e) {} notasTx.push(txN); txN = null;
+          passo("Notas e boletos"); var txN = await pega(a.nome); try { var jn = JSON.parse(txN); (jn.notas || []).forEach(function (n) { if (n && n.meta && n.meta.id) notasIds.push(n.meta.id); }); (jn.agenda || []).forEach(function (b) { if (b && b.boleto && b.boleto.id) bolIds.push(b.boleto.id); }); jn = null; } catch (e) {} notasTx.push(txN); txN = null;
+        }
+        } catch (eR) {
+          if (eR.novo && recomecos++ < 3) {
+            man = eR.novo; lista = man.arquivos || []; total = lista.length; feito = 0; i = -1; notasTx = []; resumo = []; sigsNuvem = {}; extrasNuvem = {}; notasIds = []; bolIds = []; cofNuvem = {}; stNuvem = null;
+            painel("<b>☁️ O outro aparelho acabou de enviar uma versão nova</b><br><small>Recomeçando com ela…</small>", 3); await sleep(800);
+            continue;
+          }
+          throw eR;
         }
         feito++;
       }
