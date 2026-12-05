@@ -30216,13 +30216,16 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       try {
         var s = await token(), h = { apikey: PUB, Authorization: "Bearer " + s.access_token };
         if (tipo) h["Content-Type"] = tipo; if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
-        var r = await fetch(SB + "/storage/v1/" + url(s), { method: metodo, headers: h, body: corpo });
-        if (r.ok) return r;
+        /* v182: pedido parado (sinal fraco) vira erro e tenta de novo, em vez de ficar esperando para sempre */
+        var ac = typeof AbortController === "function" ? new AbortController() : null, tmo = ac ? setTimeout(function () { ac.abort(); }, 120000) : null;
+        var r = await fetch(SB + "/storage/v1/" + url(s), { method: metodo, headers: h, body: corpo, signal: ac ? ac.signal : undefined });
+        if (r.ok) { if (metodo === "GET") { var txt = await r.text(); clearTimeout(tmo); return { ok: true, status: r.status, text: function () { return Promise.resolve(txt); }, json: function () { return Promise.resolve(JSON.parse(txt)); } }; } clearTimeout(tmo); return r; }
+        clearTimeout(tmo);
         var tx = ""; try { tx = await r.text(); } catch (e) {}
         if (r.status === 404 || /not.?found/i.test(tx)) { var e404 = new Error("não encontrado"); e404.nf = true; throw e404; }
         ultimo = new Error("servidor respondeu " + r.status + (tx ? ": " + tx.slice(0, 160) : ""));
         if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 413) throw ultimo;
-      } catch (e) { if (e.nf) throw e; ultimo = e; if (/403|401|413|entre/i.test(e.message)) throw e; }
+      } catch (e) { if (e.nf) throw e; ultimo = (e && e.name === "AbortError") ? new Error("A internet está lenta: o download parou. Vou tentar de novo.") : e; if (/403|401|413|entre/i.test(ultimo.message)) throw ultimo; }
       await sleep(1500 * (t + 1));
     }
     throw ultimo;
@@ -30986,11 +30989,27 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     novos.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     st.conferido = Date.now();
     if (novos.length) {
-      chip("☁️ ⬇️ recebendo do outro aparelho…");
-      var r = { p: 0, f: 0, n: 0, b: 0, x: 0, e: 0, g: 0, a: 0 }, mexeuDb = false, mexeuNotas = false;
+      chip("☁️ ⬇️ recebendo do outro aparelho…" + (novos.length > 1 ? " 1 de " + novos.length : ""));
+      var r = { p: 0, f: 0, n: 0, b: 0, x: 0, e: 0, g: 0, a: 0 }, mexeuDb = false, mexeuNotas = false, falha = null;
+      /* v182: grava a cada arquivo — se o celular bloquear ou o app fechar no meio, continua de onde parou */
+      async function guardaProgresso() {
+        if (mexeuDb) { try { if (typeof save === "function") save(); } catch (e) {} try { if (typeof v21LastWrite !== "undefined" && v21LastWrite) await v21LastWrite; } catch (e) {} }
+        if (mexeuNotas) { sigNotasCache = await sigsNotas(); novosIds(sigNotasCache, B); }
+        await baseGravar(B);
+        var sp = autoEstado(); sp.vistos = vistos; sp.conferido = st.conferido; autoGravar(sp);
+        mexeuDb = mexeuNotas = false;
+      }
+      var falhas = lerLS(KA + "_falhas", {});
       try {
         for (var i = 0; i < novos.length; i++) {
-          var j; try { j = JSON.parse(await baixarArq("delta/" + novos[i].name)); } catch (e) { if (e.nf) { vistos[novos[i].name] = Date.now(); continue; } throw e; }
+          if (i) chip("☁️ ⬇️ recebendo do outro aparelho… " + (i + 1) + " de " + novos.length);
+          var j; try { j = JSON.parse(await baixarArq("delta/" + novos[i].name)); } catch (e) {
+            if (e.nf) { vistos[novos[i].name] = Date.now(); continue; }
+            /* arquivo que falha 3 vezes não trava o resto */
+            falhas[novos[i].name] = (falhas[novos[i].name] || 0) + 1; gravarLS(KA + "_falhas", falhas);
+            if (falhas[novos[i].name] >= 3) { vistos[novos[i].name] = Date.now(); continue; }
+            falha = e; break;
+          }
           if (!j || j.tipo !== "precificador_nuvem_delta") { vistos[novos[i].name] = Date.now(); continue; }
           if (j.produtos && j.produtos.length) { aplicarProdutos(j.produtos, B, r); mexeuDb = true; }
           var x0 = r.x; aplicarExtras(j.extras, B, r); if (r.x !== x0) mexeuDb = true;   /* estoque e sacolas também ficam no catálogo gravado */
@@ -31000,16 +31019,14 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
           if (j.cofres && j.cofres.length) await aplicarCofres(j.cofres, B, r);
           if (j.pedidos && j.pedidos.length) await aplicarCofres(j.pedidos.map(function (x) { return ["ped", x[0], x[1]]; }), B, r);
           var ra = await aplicarApagados(j.apagar, B, r); if (ra.db) mexeuDb = true; if (ra.notas) mexeuNotas = true;
-          vistos[novos[i].name] = Date.now();
+          vistos[novos[i].name] = Date.now(); delete falhas[novos[i].name];
+          await guardaProgresso();   /* o que chegou vira a nova base (para não mandar de volta) */
         }
       } finally { chip(""); }
-      if (mexeuDb) { try { if (typeof save === "function") save(); } catch (e) {} try { if (typeof v21LastWrite !== "undefined" && v21LastWrite) await v21LastWrite; } catch (e) {} }
+      await guardaProgresso(); gravarLS(KA + "_falhas", falhas);
       try { if (window.__refreshHomeCatalogSummary) window.__refreshHomeCatalogSummary(true); } catch (e) {}
-      /* o que chegou vira a nova base (para não mandar de volta) */
-      if (mexeuNotas) { sigNotasCache = await sigsNotas(); novosIds(sigNotasCache, B); }
-      await baseGravar(B);
-      st.receb = { em: Date.now(), r: r };
-      aviso("Atualizado da nuvem", resumoTxt(r) + " — do outro aparelho");
+      if (r.p || r.f || r.n || r.b || r.x || r.e || r.g || r.a) { st.receb = { em: Date.now(), r: r }; aviso("Atualizado da nuvem", resumoTxt(r) + " — do outro aparelho"); }
+      if (falha) { st.vistos = vistos; var sf = autoEstado(); sf.vistos = vistos; autoGravar(sf); throw falha; }
     }
     var ainda = {}; lst.forEach(function (x) { if (vistos[x.name]) ainda[x.name] = vistos[x.name]; }); st.vistos = ainda;
     var st2 = autoEstado(); st.okApagar = st2.okApagar; st.apagarPendente = st2.apagarPendente; st.envio = st2.envio || st.envio;
