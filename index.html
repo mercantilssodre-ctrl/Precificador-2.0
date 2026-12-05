@@ -29081,6 +29081,24 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (!p || !p.dados) return null;
     try { var m = /^data:([^;]+);base64,(.*)$/.exec(p.dados), bin = atob(m[2]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], p.nome || "nota.pdf", { type: m[1] || "application/pdf" }); } catch (e) { return null; }
   }
+  /* v181: grava o código de barras (EAN) de cada item da nota no produto */
+  function gtinOk(c) { c = String(c || "").replace(/\D/g, ""); if (!/^(\d{8}|\d{12,14})$/.test(c) || /^0+$/.test(c)) return ""; var n = c.length, s = 0; for (var i = 0; i < n - 1; i++) s += Number(c.charAt(n - 2 - i)) * (i % 2 === 0 ? 3 : 1); return (10 - s % 10) % 10 === Number(c.charAt(n - 1)) ? c : ""; }
+  function gravarEans(L) {
+    var d = DB(), n = 0;
+    (L.itens || []).forEach(function (it) {
+      var c = gtinOk(it.ean || it.codigo || it.gtin); if (!c) return;
+      var k = norm(it.nome), achou = false;
+      d.forEach(function (r) {
+        if (!r || r.grupo !== L.grupo || norm(r.nome) !== k) return;
+        var tem = String(r.codigo || "") === c || (Array.isArray(r.codigos) && r.codigos.indexOf(c) >= 0); if (tem) return;
+        if (!r.codigo) r.codigo = c; else { r.codigos = Array.isArray(r.codigos) ? r.codigos.slice() : []; r.codigos.push(c); }
+        achou = true;
+      });
+      if (achou) n++;
+    });
+    if (n) { try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
+    return n;
+  }
   async function lancar(L, ag) {
     if (typeof window.switchGroup === "function") window.switchGroup(L.grupo);
     await espera(400);
@@ -29097,8 +29115,9 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var novos = [];
     for (var i = 0; i < 40; i++) { await espera(250); novos = DB().filter(function (r) { return r && !antes[String(r.id)]; }); if (novos.length >= (L.itens || []).length) break; }
     for (var j = 0; j < 30 && f; j++) { await espera(250); if (novos.every(function (r) { return r.notaId; })) break; }
+    var nc = 0; try { nc = gravarEans(L); } catch (e) {}
     var nb = 0; if (ag.length && window.__agendaImportar) { var ri = await window.__agendaImportar(ag); nb = ri.novos + ri.atualizados + ri.juntados; try { if (window.__agendaDados && window.__agendaDados.limparCache) window.__agendaDados.limparCache(); } catch (e) {} try { if (window.__bxTela) window.__bxTela.badge(); } catch (e) {} }
-    return { produtos: novos.length, nota: novos.some(function (r) { return r.notaId; }), boletos: nb };
+    return { produtos: novos.length, nota: novos.some(function (r) { return r.notaId; }), boletos: nb, codigos: nc };
   }
   async function processar(j) {
     var L = j.lancamento || {}, ag = Array.isArray(j.agenda) ? j.agenda : [];
@@ -29106,8 +29125,9 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (!grupoExiste(L.grupo)) { await folha('<div class="fim er"><h3>⛔ Grupo não encontrado</h3>O grupo <b>"' + esc(L.grupo) + '"</b> não existe neste aparelho.<br>Nada foi salvo. Me avise que eu corrijo o arquivo.</div>', [["x", "FECHAR", "one"]]); return; }
     var ja = jaLancada(L);
     if (ja) {
+      var ncj = 0; try { ncj = gravarEans(L); } catch (e) {}
       if (ag.length && window.__agendaImportar) { try { await window.__agendaImportar(ag); } catch (e) {} }
-      await folha('<div class="fim inf"><h3 style="color:#93c5fd">↩️ Esta nota já foi lançada</h3>NF ' + esc(L.notaNum) + " · " + esc(L.grupo) + "<br>Lançada em " + new Date(ja).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ".<br>Os produtos <b>não</b> foram lançados de novo. Nada foi duplicado." + (ag.length ? "<br>Boletos e links conferidos." : "") + "</div>", [["x", "FECHAR", "one"]]);
+      await folha('<div class="fim inf"><h3 style="color:#93c5fd">↩️ Esta nota já foi lançada</h3>NF ' + esc(L.notaNum) + " · " + esc(L.grupo) + "<br>Lançada em " + new Date(ja).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ".<br>Os produtos <b>não</b> foram lançados de novo. Nada foi duplicado." + (ag.length ? "<br>Boletos e links conferidos." : "") + (ncj ? "<br>🏷️ Código de barras salvo em " + ncj + (ncj === 1 ? " produto" : " produtos") + "." : "") + "</div>", [["x", "FECHAR", "one"]]);
       return;
     }
     var PC = null;
@@ -29119,7 +29139,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     marcar(L.id || ("nf" + L.notaNum + "|" + L.grupo));
     var recebeu = false; if (PC && PC.acao === "confirmar" && window.__pedidoChegar) { try { window.__pedidoChegar.recebido(PC.id, L, PC.difs); recebeu = true; } catch (e) {} }
     var lr = $("lrPainel"); if (lr) lr.remove();
-    await folha('<div class="fim ok"><h3 style="color:#4ade80">✅ Tudo salvo</h3>📦 ' + r.produtos + (r.produtos === 1 ? " produto" : " produtos") + " no grupo <b>" + esc(L.grupo) + "</b><br>" + (r.nota ? "📎 Nota " + esc(L.notaNum) + " anexada aos produtos<br>" : "") + (r.boletos ? "🧾 " + r.boletos + (r.boletos === 1 ? " boleto" : " boletos") + " em Boletos" + (ag[0] && (ag[0].boleto || ag[0]).vencimento ? " (vence " + esc(br((ag[0].boleto || ag[0]).vencimento)) + ")" : "") + "<br>🔗 Link do Drive ligado<br>🆕 Aparece em <b>Lançados recentes → Hoje</b><br>" : "") + (recebeu ? "📥 Pedido marcado como <b>🟢 RECEBIDO</b><br>" : "") + '<span style="color:#94a3b8;font-size:13px">Nada foi apagado.</span></div>', [["x", "FECHAR", "one"]]);
+    await folha('<div class="fim ok"><h3 style="color:#4ade80">✅ Tudo salvo</h3>📦 ' + r.produtos + (r.produtos === 1 ? " produto" : " produtos") + " no grupo <b>" + esc(L.grupo) + "</b><br>" + (r.nota ? "📎 Nota " + esc(L.notaNum) + " anexada aos produtos<br>" : "") + (r.boletos ? "🧾 " + r.boletos + (r.boletos === 1 ? " boleto" : " boletos") + " em Boletos" + (ag[0] && (ag[0].boleto || ag[0]).vencimento ? " (vence " + esc(br((ag[0].boleto || ag[0]).vencimento)) + ")" : "") + "<br>🔗 Link do Drive ligado<br>🆕 Aparece em <b>Lançados recentes → Hoje</b><br>" : "") + (r.codigos ? "🏷️ Código de barras salvo em " + r.codigos + (r.codigos === 1 ? " produto" : " produtos") + "<br>" : "") + (recebeu ? "📥 Pedido marcado como <b>🟢 RECEBIDO</b><br>" : "") + '<span style="color:#94a3b8;font-size:13px">Nada foi apagado.</span></div>', [["x", "FECHAR", "one"]]);
   }
   window.__notaCompletaProcessar = processar;
 
@@ -31281,9 +31301,10 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   function curto(it, r) {
     if (it.tipo === "precificador_pedido") return "Guardado em Pedidos a chegar";
     if (it.tipo === "precificador_notas") return "Atualizado em Boletos";
-    if (/já foi lançada/i.test(r.txt)) return "Já estava lançada · nada duplicado";
+    var cb = /código de barras salvo em (\d+)/i.exec(r.txt), cbt = cb ? " · 🏷️ código de barras em " + cb[1] + (cb[1] === "1" ? " produto" : " produtos") : "";
+    if (/já foi lançada/i.test(r.txt)) return "Já estava lançada · nada duplicado" + cbt;
     var m = /(\d+) produtos?/.exec(r.txt), v = /vence ([0-9\/]+)/.exec(r.txt);
-    return "Lançada" + (m ? " · " + m[1] + (m[1] === "1" ? " produto" : " produtos") : "") + (v ? " · boleto vence " + v[1] : "");
+    return "Lançada" + (m ? " · " + m[1] + (m[1] === "1" ? " produto" : " produtos") : "") + (v ? " · boleto vence " + v[1] : "") + cbt;
   }
   /* ---------- buscar ---------- */
   var ocupado = false, ultimaContagem = 0;
