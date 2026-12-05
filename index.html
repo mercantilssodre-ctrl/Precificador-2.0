@@ -3481,7 +3481,22 @@ html body #homeDashboard#homeDashboard #homeCatalogSummary .home-summary-stats.h
 #ti2 .ti2-nr{padding:7px 2px!important}
 #ti2 .ti2-lr img,#ti2 .ti2-ph{width:92px!important;height:92px!important;border-radius:13px!important}
 </style>
-<style id="perf-cv">#list .card.item{content-visibility:auto;contain-intrinsic-size:auto 1100px}</style></head>
+<style id="perf-cv">#list .card.item{content-visibility:auto;contain-intrinsic-size:auto 1100px}</style><style id="v187-pesquisa-larga">
+/* v187: Pesquisa global usa a largura toda (menos bordas e espaços) */
+#globalModal{padding-left:0!important;padding-right:0!important}
+#globalModal .global-box{padding:8px 6px!important;border-left:0!important;border-right:0!important;border-radius:0!important;margin:0!important;max-width:none!important;width:100%!important;box-sizing:border-box}
+#globalModal .global-results{padding:0!important}
+#globalModal .global-group{border-left:0!important;border-right:0!important}
+#globalModal .global-card{margin:6px 0 0!important;padding:8px!important}
+</style>
+<style id="v187-abas-largas">
+.container{padding-left:3px!important;padding-right:3px!important}
+html body .card,html body .card.top-primary-card{padding:9px 7px!important}
+#list .card.item{padding:8px 6px!important;border-left-width:3px!important;margin-bottom:8px!important}
+html body #groupImagePanel .group-hero,html body .group-hero{padding:6px 5px!important;border-left:0!important;border-right:0!important}
+.modalbox{padding-left:7px!important;padding-right:7px!important;max-width:none!important;box-sizing:border-box}
+</style>
+</head>
   <body>
     <script id="v52-memory-optimizer">
 (function(){
@@ -26601,6 +26616,7 @@ window.__boleto = __boleto;
   window.__abrirLembreteBackup = abrirPainel;
 
   function verificar() {
+    return; /* v187: o dono pediu para tirar o aviso de backup (a Nuvem guarda tudo) */
     if (window.__modoFunc && window.__modoFunc.on()) return;
     var c = ler(); if (!c.on) return;
     if (!Array.isArray(window.db) || !window.db.length) return;
@@ -26614,6 +26630,7 @@ window.__boleto = __boleto;
 
   function fechaMenu() { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = $("navMore"); if (m) m.classList.remove("open"); } }
   function instalar() {
+    return; /* v187: sem "Lembrete de backup" no Menu */
     var m = $("navMore"); if (!m || $("bkLemMenuBtn")) return;
     var b = document.createElement("button"); b.type = "button"; b.id = "bkLemMenuBtn"; b.setAttribute("role", "menuitem");
     b.innerHTML = '<span style="font-size:20px;width:24px;display:inline-block;text-align:center;line-height:1">💾</span><span>Lembrete de backup</span>';
@@ -27055,8 +27072,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     return '<div class="ti2-av">' +
       '<button type="button" data-av="et" class="' + (faltam ? "y" : "g") + '"><i>🏷️</i><b>' + (faltam || "✓") + "</b><em>Etiquetas</em></button>" +
       '<button type="button" data-av="rep" class="' + (rep ? "y" : "g") + '"><i>🔔</i><b>' + (rep || "✓") + "</b><em>Repor</em></button>" +
-      '<button type="button" data-av="val" class="' + (val ? "r" : "g") + '"><i>📅</i><b>' + (val || "✓") + "</b><em>Validade</em></button>" +
-      '<button type="button" data-av="bk" class="' + (bkHoje ? "g" : "r") + '"><i>💾</i><b>' + (bkHoje ? "✓" : "!") + "</b><em>" + bkTxt + "</em></button></div>";
+      '<button type="button" data-av="val" class="' + (val ? "r" : "g") + '"><i>📅</i><b>' + (val || "✓") + "</b><em>Validade</em></button></div>";
   }
   function varTxt(x) {
     var c = custo(x.r);
@@ -27301,17 +27317,24 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var custo = 0; try { custo = typeof displayCost === "function" ? Number(displayCost(r)) || 0 : 0; } catch (e) {}
     if (!custo) { var q = Number(r.qtd) || 0; custo = q > 0 ? (Number(r.total) || 0) / q : 0; }
     var m = 50; try { m = typeof productMargin === "function" ? Number(productMargin(r)) || 50 : (Number(r.margemSelecionada) || 50); } catch (e) {}
-    return custo * (1 + m / 100);
+    return redondo(custo * (1 + m / 100));
   }
+  /* preço redondo só no aparelho do funcionário: abaixo de R$ 3,00 sobe de 10 em 10 centavos; de R$ 3,00 para cima, para o próximo R$ 0,50 ou R$ 1,00 */
+  function redondo(v) { v = Number(v) || 0; if (v <= 0) return 0; var c = Math.round(v * 100); return c < 300 ? Math.ceil(c / 10) * 10 / 100 : Math.ceil(c / 50) * 50 / 100; }
+  window.__modoFunc.redondo = redondo;
   var IDX = null, IDXn = -1;
+  /* um produto = um resultado: compras do mesmo produto em grupos diferentes viram uma só (vale o preço da compra mais nova) */
+  function chaveP(r) { return r.produtoGlobalId ? "G\u0001" + r.produtoGlobalId : "N\u0001" + norm(r.nome); }
   function indice() {
     var d = Array.isArray(window.db) ? window.db : []; if (IDX && IDXn === d.length) return IDX;
-    var mp = new Map(), foto = new Map();
-    d.forEach(function (r) { if (!r || !r.nome) return; var k = String(r.grupo || "") + "\u0001" + norm(r.nome), o = mp.get(k); if (!o || (Number(r.raw) || 0) > (Number(o.raw) || 0)) mp.set(k, r); if (r.imagem && !foto.has(k)) foto.set(k, r.imagem); });
-    var L = []; mp.forEach(function (r, k) { var cs = [r.codigo].concat(Array.isArray(r.codigos) ? r.codigos : []).map(dig).filter(Boolean); L.push({ r: r, n: norm(r.nome), foto: r.imagem || foto.get(k) || "", cods: cs }); });
-    /* códigos de compras antigas do mesmo produto também valem */
-    var ck = {}; d.forEach(function (r) { if (!r || !r.nome) return; var k = String(r.grupo || "") + "\u0001" + norm(r.nome); [r.codigo].concat(Array.isArray(r.codigos) ? r.codigos : []).forEach(function (c) { c = dig(c); if (c) (ck[k] = ck[k] || {})[c] = 1; }); });
-    L.forEach(function (x) { var k = String(x.r.grupo || "") + "\u0001" + x.n; x.cods = Object.keys(ck[k] || {}); });
+    var mp = new Map(), foto = new Map(), ck = {};
+    d.forEach(function (r) {
+      if (!r || !r.nome) return; var k = chaveP(r), o = mp.get(k);
+      if (!o || (Number(r.raw) || 0) > (Number(o.raw) || 0)) mp.set(k, r);
+      if (r.imagem && !foto.has(k)) foto.set(k, r.imagem);
+      [r.codigo].concat(Array.isArray(r.codigos) ? r.codigos : []).forEach(function (c) { c = dig(c); if (c) (ck[k] = ck[k] || {})[c] = 1; });
+    });
+    var L = []; mp.forEach(function (r, k) { L.push({ key: k, r: r, n: norm(r.nome), foto: r.imagem || foto.get(k) || "", cods: Object.keys(ck[k] || {}) }); });
     IDX = L; IDXn = d.length; return L;
   }
   function busca(q) { var t = norm(q).split(" ").filter(Boolean); if (!t.length) return []; return indice().filter(function (x) { return t.every(function (w) { return x.n.indexOf(w) >= 0; }); }).sort(function (a, b) { return a.n.length - b.n.length; }).slice(0, 40); }
@@ -27425,7 +27448,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     setInterval(function () { if (document.hidden) return; var antes = estado; confereLugar().then(function () { if (estado !== antes) pinta(); }); }, 5 * 60000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) confereLugar().then(pinta); });
     /* preços novos da Nuvem: refaz a lista */
-    setInterval(function () { var d = Array.isArray(window.db) ? window.db.length : 0; if (d !== IDXn && $("fnTela") && estado === "dentro") { IDX = null; if (atual) { var k = atual.r.grupo + "\u0001" + atual.n; var nv = indice().filter(function (x) { return x.r.grupo + "\u0001" + x.n === k; })[0]; if (nv) atual = nv; } if (q) lista = busca(q); pinta(); } }, 20000);
+    setInterval(function () { var d = Array.isArray(window.db) ? window.db.length : 0; if (d !== IDXn && $("fnTela") && estado === "dentro") { IDX = null; if (atual) { var k = atual.key; var nv = indice().filter(function (x) { return x.key === k; })[0]; if (nv) atual = nv; } if (q) lista = busca(q); pinta(); } }, 20000);
   }
 })();
 </script>
@@ -30012,7 +30035,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   var SEC = [
     ["COMPRAS E NOTAS", "v", ["Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
-    ["SEGURANÇA", "a", ["Backup", "bkLemMenuBtn", "protMenuBtn", "fnMenuBtn", "funcMenuBtn"]]
+    ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
   var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️" };
@@ -30189,7 +30212,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   var TABS = [
     ["COMPRAS E NOTAS", "Compras", [["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
-    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["bkLemMenuBtn", "⏰", "Lembrete de backup"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"]]]
+    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"]]]
   ];
   var cur = 0, ov = null;
   function acha(k) {
