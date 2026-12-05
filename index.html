@@ -27410,13 +27410,13 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* botão no Menu */
   function fechaMenu() { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = $("navMore"); if (m) m.classList.remove("open"); } }
   function instalar() {
-    var m = $("navMore"); if (!m || $("fnMenuBtn")) return;
-    var b = document.createElement("button"); b.type = "button"; b.id = "fnMenuBtn"; b.setAttribute("role", "menuitem");
+    var m = $("navMore"); if (!m || $("funcMenuBtn")) return;
+    var b = document.createElement("button"); b.type = "button"; b.id = "funcMenuBtn"; b.setAttribute("role", "menuitem");
     b.innerHTML = '<span style="font-size:20px;width:24px;display:inline-block;text-align:center;line-height:1">🔒</span><span>Modo funcionário</span>';
     b.addEventListener("click", function (e) { e.stopPropagation(); fechaMenu(); abrirConfig(); });
     m.appendChild(b);
   }
-  var n0 = 0; (function t() { instalar(); if (!$("fnMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
+  var n0 = 0; (function t() { instalar(); if (!$("funcMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
 
   /* ---------- funcionando ---------- */
   if (ligado()) {
@@ -30012,7 +30012,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   var SEC = [
     ["COMPRAS E NOTAS", "v", ["Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
-    ["SEGURANÇA", "a", ["Backup", "bkLemMenuBtn", "protMenuBtn", "fnMenuBtn"]]
+    ["SEGURANÇA", "a", ["Backup", "bkLemMenuBtn", "protMenuBtn", "fnMenuBtn", "funcMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
   var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️" };
@@ -30189,7 +30189,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   var TABS = [
     ["COMPRAS E NOTAS", "Compras", [["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
-    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["bkLemMenuBtn", "⏰", "Lembrete de backup"], ["protMenuBtn", "🛡️", "Cópias"]]]
+    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["bkLemMenuBtn", "⏰", "Lembrete de backup"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"]]]
   ];
   var cur = 0, ov = null;
   function acha(k) {
