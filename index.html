@@ -30035,10 +30035,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   var SEC = [
     ["COMPRAS E NOTAS", "v", ["Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
-    ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn"]]
+    ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn", "temaMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
-  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️" };
+  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨" };
   var css = document.createElement("style"); css.id = "menu-moderno-css";
   css.textContent =
     "#navMore.mm{max-height:592px!important;background:linear-gradient(165deg,rgba(17,27,50,.97),rgba(4,8,16,.98))!important;border:1px solid #2b3f66!important;box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 0 1px rgba(96,165,250,.08) inset!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-y:auto!important;align-content:start;scrollbar-width:none}" +
@@ -30212,7 +30212,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   var TABS = [
     ["COMPRAS E NOTAS", "Compras", [["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
-    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"]]]
+    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
   var cur = 0, ov = null;
   function acha(k) {
@@ -31671,6 +31671,88 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(vez, 3000); });
 
   window.__caixaClaude = { abrir: abrir, buscar: buscar, motivos: motivos, _aplicar: aplicar, listar: function (n) { return listar(n || 8).then(function (l) { var f = feitos(); (l || []).forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } }); return l; }); }, conta: function () { return ultimaContagem; } };
+})();
+</script>
+
+<script id="v188-tema">
+/* v188: Tema Black total (padrão) ou Azul-marinho — o dono troca no Menu › Tema. Só muda cores; nenhum dado é tocado. */
+(function () {
+  "use strict";
+  if (window.__v188tema) return; window.__v188tema = true;
+  var KEY = "sodreTema", ST = null, tm = null;
+  function tema() { try { return localStorage.getItem(KEY) === "azul" ? "azul" : "black"; } catch (e) { return "black"; } }
+  function navy(r, g, b) { return Math.max(r, g, b) <= 110 && b - r >= 10 && b >= g; }
+  function hex(h) { h = h.slice(1); if (h.length === 3 || h.length === 4) h = h.split("").map(function (c) { return c + c; }).join(""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1]; }
+  function troca(v, borda) {
+    var mudou = false;
+    var out = v.replace(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:\s*[,\/]\s*([\d.]+%?))?\s*\)|#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3,4}\b/g, function (m, r, g, b, a) {
+      var c = r != null ? [+r, +g, +b, a == null ? 1 : (/%$/.test(a) ? parseFloat(a) / 100 : +a)] : hex(m);
+      if (!navy(c[0], c[1], c[2])) return m;
+      mudou = true;
+      var x = borda ? Math.round((c[0] + c[1] + c[2]) / 3 * 0.42) : Math.round(Math.min(c[0], c[1], c[2]) * 0.25);
+      return c[3] >= 1 ? "rgb(" + x + "," + x + "," + x + ")" : "rgba(" + x + "," + x + "," + x + "," + c[3] + ")";
+    });
+    return mudou ? out : null;
+  }
+  var FUNDO = ["background", "background-color", "background-image"];
+  var BORDA = ["border-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "box-shadow", "outline-color"];
+  function regras(lista, out) {
+    for (var i = 0; i < lista.length; i++) {
+      var r = lista[i];
+      if (r.cssRules && !r.style) { var sub = []; regras(r.cssRules, sub); if (sub.length && r.media) out.push("@media " + r.media.mediaText + "{" + sub.join("") + "}"); else if (sub.length && !r.media) out.push.apply(out, sub); continue; }
+      if (!r.style || !r.selectorText) continue;
+      var dec = "";
+      FUNDO.concat(BORDA).forEach(function (p) {
+        var v = r.style.getPropertyValue(p); if (!v) return;
+        var n = troca(v, BORDA.indexOf(p) >= 0); if (n) dec += p + ":" + n + "!important;";
+      });
+      if (dec) out.push(r.selectorText + "{" + dec + "}");
+    }
+  }
+  function gera() {
+    var out = [];
+    [].forEach.call(document.styleSheets, function (s) {
+      if (s.ownerNode && s.ownerNode.id === "v188-tema-css") return;
+      try { regras(s.cssRules, out); } catch (e) {}
+    });
+    return out.join("\n");
+  }
+  function aplica() {
+    var t = tema();
+    document.documentElement.setAttribute("data-tema", t);
+    if (t === "azul") { if (ST) { ST.remove(); ST = null; } return; }
+    if (!ST) { ST = document.createElement("style"); ST.id = "v188-tema-css"; }
+    ST.textContent = gera();
+    document.body.appendChild(ST); /* sempre por último, para valer sobre os outros */
+  }
+  function depois() { clearTimeout(tm); tm = setTimeout(aplica, 400); }
+  /* novos estilos colocados pelo app também entram no tema */
+  function vigia() {
+    var mo = new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.nodeName === "STYLE" && n.id !== "v188-tema-css") { depois(); return; } }
+    });
+    mo.observe(document.head, { childList: true }); mo.observe(document.body, { childList: true });
+  }
+  function aviso(t) { var d = document.createElement("div"); d.textContent = t; d.style.cssText = "position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:100001;background:#000;border:1px solid #35d07f;color:#fff;padding:11px 16px;border-radius:12px;font-weight:800;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.7)"; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2200); }
+  function trocar() {
+    var novo = tema() === "black" ? "azul" : "black";
+    try { localStorage.setItem(KEY, novo); } catch (e) {}
+    aplica(); rotulo();
+    aviso(novo === "black" ? "🎨 Tema: Black total" : "🎨 Tema: Azul-marinho");
+  }
+  function rotulo() { var b = document.getElementById("temaMenuBtn"); if (b) { var s = b.querySelector(".tmTxt"); if (s) s.textContent = "Tema: " + (tema() === "black" ? "Black" : "Azul"); } }
+  function fechaMenu() { var bd = document.getElementById("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = document.getElementById("navMore"); if (m) m.classList.remove("open"); } }
+  function instalar() {
+    var m = document.getElementById("navMore"); if (!m || document.getElementById("temaMenuBtn")) return;
+    var b = document.createElement("button"); b.type = "button"; b.id = "temaMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<span style="font-size:20px;width:24px;display:inline-block;text-align:center;line-height:1">🎨</span><span class="tmTxt">Tema</span>';
+    b.addEventListener("click", function (e) { e.stopPropagation(); fechaMenu(); setTimeout(trocar, 60); });
+    m.appendChild(b); rotulo();
+  }
+  function inicio() { aplica(); vigia(); setTimeout(aplica, 2500); setTimeout(aplica, 8000); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inicio); else inicio();
+  var n0 = 0; (function t() { instalar(); if (!document.getElementById("temaMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
+  window.__tema = { trocar: trocar, aplica: aplica, atual: tema };
 })();
 </script>
 
