@@ -31868,45 +31868,66 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
 
 <style id="v190-caixa-css">
 html.cx190-on body{overflow:hidden!important}
-#cx190{position:fixed;inset:0;z-index:2147483500;background:#000;color:#eaf0f8;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;display:none;flex-direction:column;box-sizing:border-box;padding:10px 10px calc(8px + env(safe-area-inset-bottom))}
+#cx190{position:fixed;inset:0;z-index:2147483500;background:#000;color:#eaf0f8;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;display:none;flex-direction:column;gap:6px;box-sizing:border-box;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 #cx190.on{display:flex}
 #cx190 *{box-sizing:border-box}
-#cx190 .tp{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-#cx190 .tp b{flex:1;font-size:20px}
-#cx190 .tp button,#cx190 .sq{background:#111;border:1px solid #2a2a2a;color:#fff;border-radius:12px;height:42px;min-width:46px;font-size:18px;font-weight:900;font-family:inherit}
-#cx190 .bip{display:flex;gap:8px;margin-bottom:8px}
-#cx190 .bip .cam{flex:1;height:56px;border-radius:16px;border:2px dashed #35d07f;background:#06140d;color:#35d07f;font-weight:900;font-size:18px;font-family:inherit}
-#cx190 .sr{display:flex;gap:8px;margin-bottom:6px}
-#cx190 .sr input{flex:1;min-width:0;border:1px solid #233761;border-radius:14px;padding:12px;background:#05080e;color:#fff;font:inherit;font-size:16px}
-#cx190 .res{max-height:38vh;overflow:auto;margin-bottom:6px}
-#cx190 .lb{font-size:12px;color:#93a7bb;font-weight:800;margin:4px 0 5px;display:flex;justify-content:space-between;align-items:center}
-#cx190 .lb button{background:none;border:1px solid #2a3a46;color:#93a7bb;border-radius:999px;padding:3px 10px;font-weight:800;font-size:12px;font-family:inherit}
-#cx190 .fv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}
-#cx190 .fv button{position:relative;background:#0a121c;border:1px solid #1d2c3f;border-radius:12px;color:#eaf0f8;padding:5px 2px;font-weight:800;font-size:10.5px;line-height:1.15;font-family:inherit;min-height:74px;overflow:hidden}
-#cx190 .fv button i{display:block;width:34px;height:34px;margin:0 auto 3px;border-radius:8px;background:#13202f center/cover no-repeat;font-style:normal;font-size:20px;line-height:34px}
-#cx190 .fv button em{display:block;font-style:normal;color:#35d07f;font-size:11.5px}
-#cx190 .fv button s{position:absolute;top:2px;right:2px;text-decoration:none;background:#7f1d1d;color:#fff;border-radius:50%;width:20px;height:20px;line-height:20px;font-size:12px}
-#cx190 .fv .add{border-style:dashed;color:#93a7bb;font-size:22px}
-#cx190 .lista{flex:1;min-height:60px;overflow:auto;-webkit-overflow-scrolling:touch}
-#cx190 .it{display:flex;align-items:center;gap:8px;background:#0a121c;border:1px solid #1a2736;border-radius:12px;padding:6px;margin-bottom:6px}
-#cx190 .it>i{width:42px;height:42px;flex:0 0 42px;border-radius:9px;background:#13202f center/cover no-repeat;display:grid;place-items:center;font-style:normal;font-size:20px}
+#cx190 button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#cx190 .tp{display:flex;gap:6px;align-items:stretch}
+#cx190 .sbx{flex:1;position:relative;min-width:0}
+#cx190 .sbx input{width:100%;height:44px;border:1px solid #233761;border-radius:12px;padding:0 12px;background:#05080e;color:#fff;font-family:inherit;font-size:16px}
+#cx190 .res{display:none;position:absolute;left:0;right:-150px;top:48px;z-index:5;max-height:55vh;overflow:auto;background:#05080e;border:1px solid #2a3d66;border-radius:14px;padding:6px;box-shadow:0 12px 40px rgba(0,0,0,.9)}
+#cx190 .tp>button{width:46px;border-radius:12px;background:#111;border:1px solid #2a2a2a;color:#fff;font-size:19px}
+#cx190 .tp>.camb{width:60px;background:#06140d;border:2px solid #35d07f;font-size:22px}
+#cx190 .abas{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+#cx190 .abas::-webkit-scrollbar{display:none}
+#cx190 .abas button{white-space:nowrap;padding:6px 11px;border-radius:999px;border:1px solid #2a3a46;background:#05080a;color:#93a7bb;font-size:12.5px;font-weight:800}
+#cx190 .abas button.on{background:#35d07f;color:#000;border-color:#35d07f}
+#cx190 .fv{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;max-height:220px;overflow-y:auto;flex:0 0 auto}
+#cx190 .fv button{position:relative;height:68px;background:#0a121c;border:1px solid #1d2c3f;border-radius:11px;color:#eaf0f8;padding:3px 2px;font-size:10px;font-weight:800;line-height:1.1;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cx190 .fv button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%}
+#cx190 .fv button i{width:28px;height:28px;border-radius:7px;background:#13202f center/cover no-repeat;font-style:normal;font-size:17px;line-height:28px;flex:0 0 28px;margin-bottom:2px}
+#cx190 .fv button em{font-style:normal;color:#35d07f;font-size:11px}
+#cx190 .fv button.kg:after{content:"⚖️";position:absolute;top:2px;right:3px;font-size:10px}
+#cx190 .fv button:active{transform:scale(.95);border-color:#fbbf24}
+#cx190 .fv .add{border-style:dashed;color:#93a7bb}
+#cx190 .fv .add i{background:none;font-size:22px}
+#cx190 .lista{flex:1;min-height:70px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#cx190 .it{display:flex;align-items:center;gap:6px;background:#0a121c;border:1px solid #1a2736;border-radius:10px;padding:5px 6px;margin-bottom:4px}
+#cx190 .it.novo{border-color:#35d07f;background:#06140d}
 #cx190 .it .nm{flex:1;min-width:0;font-size:12.5px;font-weight:800;line-height:1.2}
-#cx190 .it .nm small{display:block;color:#93a7bb;font-weight:600;margin-top:2px}
-#cx190 .it .q{display:flex;align-items:center;gap:5px;font-weight:900}
-#cx190 .it .q button{width:30px;height:30px;border-radius:9px;border:1px solid #2a3a46;background:#111;color:#fff;font-weight:900;font-size:17px;font-family:inherit}
-#cx190 .it .pr{width:70px;text-align:right;font-weight:900;font-size:14.5px}
-#cx190 .vz{text-align:center;color:#6f8399;padding:18px 10px;font-size:14px;line-height:1.5}
+#cx190 .it .nm small{display:block;color:#93a7bb;font-weight:600}
+#cx190 .it .q{display:flex;gap:4px}
+#cx190 .it .q button{width:30px;height:30px;border-radius:8px;border:1px solid #2a3a46;background:#111;color:#fff;font-size:17px;font-weight:900}
+#cx190 .it .pr{min-width:56px;text-align:right;font-weight:900;font-size:14.5px}
+#cx190 .it .del{background:none;border:0;font-size:16px;padding:4px}
+#cx190 .vz{text-align:center;color:#6f8399;padding:14px 10px;font-size:13.5px;line-height:1.5}
 #cx190 .r{display:flex;align-items:center;gap:8px;background:#0a121c;border:1px solid #1a2736;border-radius:11px;padding:6px;margin-bottom:5px}
 #cx190 .r i{width:38px;height:38px;flex:0 0 38px;border-radius:8px;background:#13202f center/cover no-repeat;display:grid;place-items:center;font-style:normal}
 #cx190 .r b{flex:1;font-size:12.5px;line-height:1.2}
-#cx190 .r em{font-style:normal;font-weight:900;color:#35d07f}
-#cx190 .tot{display:flex;justify-content:space-between;align-items:center;background:#06140d;border:2px solid #35d07f;border-radius:16px;padding:8px 12px;margin-top:6px;width:100%;color:#eaf0f8;font-family:inherit;text-align:left}
-#cx190 .tot small{color:#93a7bb;display:block;font-size:12px}
-#cx190 .tot .v{font-size:32px;font-weight:900;color:#4ade80;white-space:nowrap}
-#cx190 .pay{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
-#cx190 .pay button{padding:12px 4px;border-radius:12px;font-weight:900;font-size:15px;font-family:inherit;background:#111;color:#eaf0f8;border:1px solid #2a3a46}
-#cx190 .pay button.on{background:#35d07f;color:#000;border-color:#35d07f}
-#cx190 .fim{display:block;width:100%;margin-top:6px;padding:14px;border:0;border-radius:14px;background:#35d07f;color:#000;font-weight:900;font-size:17px;font-family:inherit}
+#cx190 .r em{font-style:normal;font-weight:900;color:#35d07f;white-space:nowrap}
+#cx190 .st,#cxS190 .st{font-size:24px;color:#64748b;padding:0 6px;line-height:1}
+#cx190 .st.on,#cxS190 .st.on{color:#fbbf24}
+#cx190 .tec{background:#0b0b0b;border:1px solid #262626;border-radius:14px;padding:5px;flex:0 0 auto}
+#cx190 .dsp{display:flex;gap:5px;margin-bottom:5px}
+#cx190 .dsp .v{flex:1;min-width:0;background:#000;border:1px solid #2a2a2a;border-radius:10px;padding:3px 9px;text-align:right}
+#cx190 .dsp .v small{display:block;text-align:left;color:#93a7bb;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cx190 .dsp .v b{font-size:22px;font-weight:900;color:#fbbf24}
+#cx190 .md{display:flex;gap:4px}
+#cx190 .md button{width:42px;border-radius:9px;border:1px solid #475569;background:#111;color:#fff;font-weight:900;font-size:14px}
+#cx190 .md button.on{background:#fbbf24;color:#000;border-color:#fbbf24}
+#cx190 .md .av{background:#1d4ed8;border-color:#1d4ed8;font-size:18px}
+#cx190 .k{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#cx190 .k button{height:44px;border-radius:9px;background:#141414;border:1px solid #262626;color:#fff;font-size:20px;font-weight:900}
+#cx190 .k button:active{background:#262626}
+#cx190 .k .cl{color:#ff6b6b}
+#cx190 .bot{display:flex;gap:5px}
+#cx190 .tot{flex:1;text-align:left;background:#06140d;border:2px solid #35d07f;border-radius:13px;padding:3px 10px;color:#eaf0f8}
+#cx190 .tot small{display:block;font-size:11px;color:#93a7bb}
+#cx190 .tot .v{font-size:24px;font-weight:900;color:#4ade80;white-space:nowrap}
+#cx190 .pay{display:grid;grid-template-columns:repeat(3,46px);gap:4px}
+#cx190 .pay button{border-radius:11px;border:1px solid #2a3a46;background:#111;font-size:20px}
+#cx190 .pay button.on{background:#35d07f;border-color:#35d07f}
+#cx190 .fim{width:100%;padding:13px;border:0;border-radius:13px;background:#35d07f;color:#000;font-size:17px;font-weight:900;flex:0 0 auto}
 #cx190 .fim:disabled{opacity:.35}
 #cxS190{position:fixed;inset:0;z-index:2147483550;background:rgba(0,0,0,.8);display:flex;align-items:flex-end;justify-content:center;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif}
 #cxS190 .bx{width:100%;max-width:480px;max-height:94vh;overflow:auto;background:#05080e;border:1px solid #2a3d66;border-radius:22px 22px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom));color:#eaf0f8}
@@ -31949,7 +31970,7 @@ html.cx190-on body{overflow:hidden!important}
 .sale-round b{color:#35d07f;font-size:17px}
 </style>
 <script id="v190-caixa">
-/* v190: 🛒 Caixa (ler código pela câmera, botões sem código, por quilo, calculadora/avulso, troco, baixa estoque, vendas do dia)
+/* v190/v191: 🛒 Caixa (v191: tudo numa tela, teclado fixo) (ler código pela câmera, botões sem código, por quilo, calculadora/avulso, troco, baixa estoque, vendas do dia)
    e 🔢 Preço redondo (regra do dono: R$ 0,50 com tolerância de 10 centavos para descer). */
 (function () {
   "use strict";
@@ -31999,7 +32020,7 @@ html.cx190-on body{overflow:hidden!important}
   var FAVK = "sodreCaixaFav", VK = "sodreCaixaVendas", CK = "sodreCaixaCarrinho";
   var st = lsGet(CK, null) || { itens: [], forma: "dinheiro", desc: 0 };
   if (!Array.isArray(st.itens)) st.itens = [];
-  var editFav = false, q = "", T = null;
+  var q = "", T = null;
   function guarda() { lsSet(CK, st); }
   function subtotal() { return c2(st.itens.reduce(function (s, it) { return s + c2(it.preco * it.qtd); }, 0)); }
   function total() { return Math.max(0, c2(subtotal() - (Number(st.desc) || 0))); }
@@ -32013,79 +32034,144 @@ html.cx190-on body{overflow:hidden!important}
   }
   function poeAvulso(v) { v = c2(v); if (!(v > 0)) return; st.itens.unshift({ key: "", nome: "AVULSO", preco: v, qtd: 1, avulso: true }); fim(); }
   function fim() { guarda(); vib(15); pinta(); }
-  function escolhe(x) { if (!x) return; if (ehKg(x.r)) folhaKg(x); else poe(x, 1); }
 
-  /* ---------- tela ---------- */
+  /* ---------- tela (v191: tudo numa tela só, teclado fixo: digita e toca no produto) ---------- */
+  var ABAS = [["", "⭐ Todos"], ["carnes", "🥩 Carnes"], ["padaria", "🥖 Padaria"], ["ceasa", "🥬 CEASA"], ["graos", "🌾 Grãos"], ["outros", "📦 Outros"]];
+  var ent = "", modo = "un", aba = lsGet("sodreCaixaAbaAtual", "") || "", ultimo = -1;
+  function abaDe(k) { return (lsGet("sodreCaixaAbas", {}) || {})[k] || "outros"; }
+  function poeAba(k, a) { var m = lsGet("sodreCaixaAbas", {}) || {}; m[k] = a; lsSet("sodreCaixaAbas", m); }
+  function numEnt() { var v = Number(String(ent).replace(/\./g, "").replace(",", ".")); return isFinite(v) && v > 0 ? v : 0; }
+  function limpaEnt() { ent = ""; }
+  function escolhe(x) {
+    if (!x) return; var v = numEnt();
+    if (ehKg(x.r)) {
+      if (!v) { folhaKg(x); return; }
+      var p = precoDe(x.r), kg = modo === "R$" ? v / p : v, tot = modo === "R$" ? c2(v) : c2(v * p);
+      st.itens.unshift({ key: x.key, nome: x.r.nome, preco: tot, qtd: 1, kg: true, kgq: Math.round(kg * 1000) / 1000, pkg: p });
+      limpaEnt(); fim(); return;
+    }
+    var n = 1; if (v) n = modo === "R$" ? Math.max(1, Math.round(v / (precoDe(x.r) || v))) : Math.max(1, Math.round(v));
+    limpaEnt(); poe(x, n);
+  }
   function tela() {
     var w = $("cx190"); if (w) return w;
     w = document.createElement("div"); w.id = "cx190";
-    w.innerHTML = '<div class="tp"><b>🛒 Caixa</b><button type="button" data-c="calc" title="Calculadora">🧮</button><button type="button" data-c="dia" title="Vendas de hoje">📊</button><button type="button" data-c="sair" title="Fechar">✕</button></div>' +
-      '<div class="bip"><button type="button" class="cam" data-c="scan">📷 LER CÓDIGO DE BARRAS</button></div>' +
-      '<div class="sr"><input type="search" placeholder="🔍 Procurar pelo nome…" autocomplete="off" enterkeyhint="search"></div><div class="res"></div>' +
-      '<div class="fvw"></div><div class="lista"></div>' +
-      '<button type="button" class="tot" data-c="desc"><div><span class="ni"></span><small class="ds">toque para dar desconto</small></div><div class="v">R$ 0,00</div></button>' +
-      '<div class="pay"><button type="button" data-f="dinheiro">💵 Dinheiro</button><button type="button" data-f="pix">⚡ Pix</button><button type="button" data-f="cartao">💳 Cartão</button></div>' +
-      '<button type="button" class="fim" data-c="fim">✅ FINALIZAR VENDA</button>';
+    w.innerHTML = '<div class="tp"><div class="sbx"><input type="search" placeholder="🔍 Procurar pelo nome…" autocomplete="off" enterkeyhint="search"><div class="res"></div></div><button type="button" class="camb" data-c="scan" title="Ler código">📷</button><button type="button" data-c="dia" title="Vendas de hoje">📊</button><button type="button" data-c="sair" title="Fechar">✕</button></div>' +
+      '<div class="abas"></div><div class="fv"></div><div class="lista"></div>' +
+      '<div class="tec"><div class="dsp"><div class="v"><small>digite e toque no produto</small><b>—</b></div><div class="md"><button type="button" data-md="kg">kg</button><button type="button" data-md="R$">R$</button><button type="button" data-md="un">un</button><button type="button" data-c="avulso" class="av" title="Pôr o valor digitado como AVULSO">➕</button></div></div>' +
+      '<div class="k">' + ["1", "2", "3", "4", "5", ",", "6", "7", "8", "9", "0", "⌫"].map(function (k) { return '<button type="button" data-k="' + k + '"' + (k === "⌫" ? ' class="cl"' : "") + ">" + k + "</button>"; }).join("") + "</div></div>" +
+      '<div class="bot"><button type="button" class="tot" data-c="desc"><small class="ni"></small><b class="v">R$ 0,00</b></button><div class="pay"><button type="button" data-f="dinheiro" title="Dinheiro">💵</button><button type="button" data-f="pix" title="Pix">⚡</button><button type="button" data-f="cartao" title="Cartão">💳</button></div></div>' +
+      '<button type="button" class="fim" data-c="fim">✅ FINALIZAR</button>';
     document.body.appendChild(w);
-    var inp = w.querySelector(".sr input");
-    inp.addEventListener("input", function () { clearTimeout(T); T = setTimeout(function () { q = inp.value; if (/^\d{6,14}$/.test(q.trim())) { var pc = porCodigo(q); if (pc.length) { inp.value = ""; q = ""; escolhe(pc[0]); return; } } pintaRes(); }, 180); });
+    var inp = w.querySelector(".sbx input");
+    inp.addEventListener("input", function () { clearTimeout(T); T = setTimeout(function () { q = inp.value; if (/^\d{6,14}$/.test(q.trim())) { var pc = porCodigo(q); if (pc.length) { inp.value = ""; q = ""; pintaRes(); escolhe(pc[0]); return; } } pintaRes(); }, 160); });
+    /* segurar o dedo num botão = opções do botão */
+    var segura = 0, segurou = false;
+    w.addEventListener("pointerdown", function (e) { var b = e.target.closest("[data-fv]"); segurou = false; clearTimeout(segura); if (!b) return; segura = setTimeout(function () { segurou = true; vib(30); folhaBotao(b.dataset.fv); }, 550); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) { w.addEventListener(ev, function () { clearTimeout(segura); }); });
+    w.addEventListener("contextmenu", function (e) { if (e.target.closest("[data-fv]")) e.preventDefault(); });
     w.addEventListener("click", function (e) {
+      var st2 = e.target.closest("[data-st]");
+      if (st2) { e.stopPropagation(); var xx = RES[+st2.dataset.st]; if (xx) { trocaFav(xx.key); pintaRes(); pintaFav(); } return; }
       var b = e.target.closest("button,[data-r]"); if (!b) return;
-      if (b.dataset.r != null) { var x = RES[+b.dataset.r]; if (editFav) addFav(x); else escolhe(x); inp.value = ""; q = ""; pintaRes(); return; }
-      if (b.dataset.fv != null) {
-        var k = b.dataset.fv;
-        if (editFav && e.target.closest("s")) { var fv = lsGet(FAVK, []).filter(function (z) { return z !== k; }); lsSet(FAVK, fv); pintaFav(); return; }
-        if (editFav) { trocaKg(k); pintaFav(); } else escolhe(porChave(k)); return;
-      }
+      if (b.dataset.r != null) { var x = RES[+b.dataset.r]; inp.value = ""; q = ""; pintaRes(); escolhe(x); return; }
+      if (b.dataset.fv != null) { if (segurou) { segurou = false; return; } escolhe(porChave(b.dataset.fv)); return; }
+      if (b.dataset.aba != null) { aba = b.dataset.aba; lsSet("sodreCaixaAbaAtual", aba); pintaFav(); return; }
+      if (b.dataset.k) { var t = b.dataset.k; if (t === "⌫") ent = ent.slice(0, -1); else if (t === ",") { if (ent.indexOf(",") < 0) ent = (ent || "0") + ","; } else { var dec = ent.split(",")[1]; if (dec != null && dec.length >= 3) return; if (ent.replace(",", "").length >= 7) return; ent += t; } vib(6); pintaTec(); return; }
+      if (b.dataset.md) { modo = b.dataset.md; pintaTec(); return; }
       if (b.dataset.f) { st.forma = b.dataset.f; guarda(); pinta(); return; }
-      if (b.dataset.m) { var i = +b.dataset.i2, it = st.itens[i]; if (!it) return; if (b.dataset.m === "+") { if (it.kg) { var x2 = porChave(it.key); if (x2) folhaKg(x2, i); } else it.qtd++; } else { if (it.kg || it.qtd <= 1) st.itens.splice(i, 1); else it.qtd--; } fim(); return; }
+      if (b.dataset.m) { var i = +b.dataset.i2, it = st.itens[i]; if (!it) return; if (b.dataset.m === "del") st.itens.splice(i, 1); else if (b.dataset.m === "+") { it.qtd++; } else { if (it.kg || it.qtd <= 1) st.itens.splice(i, 1); else it.qtd--; } fim(); return; }
       var c = b.dataset.c;
       if (c === "sair") abre(false);
       else if (c === "scan") ler();
-      else if (c === "calc") folhaCalc("avulso");
+      else if (c === "avulso") { var v = numEnt(); if (v) { limpaEnt(); poeAvulso(v); } else folhaCalc("avulso"); }
       else if (c === "desc") { if (st.itens.length) folhaCalc("desc"); }
       else if (c === "dia") folhaDia();
-      else if (c === "fav") { editFav = !editFav; pintaFav(); if (editFav) { inp.focus(); } }
-      else if (c === "favadd") { inp.focus(); }
+      else if (c === "botoes") folhaBotoes();
       else if (c === "fim") finalizar();
     });
+    document.addEventListener("click", function (e) { var w2 = $("cx190"); if (!w2 || !q) return; if (!e.target.closest("#cx190 .sbx")) { var i2 = w2.querySelector(".sbx input"); i2.value = ""; q = ""; pintaRes(); } }, true);
     return w;
   }
+  function trocaFav(k) { var fv = lsGet(FAVK, []), i = fv.indexOf(k); if (i >= 0) fv.splice(i, 1); else { fv.push(k); var a = aba || "outros"; if (!(lsGet("sodreCaixaAbas", {}) || {})[k]) poeAba(k, a); } lsSet(FAVK, fv.slice(0, 60)); }
   var RES = [];
   function pintaRes() {
-    var w = $("cx190"); if (!w) return; var box = w.querySelector(".res");
+    var w = $("cx190"); if (!w) return; var box = w.querySelector(".res"), fv = lsGet(FAVK, []);
     RES = q ? busca(q) : [];
-    box.innerHTML = q ? (RES.length ? (editFav ? '<div class="lb">Toque para pôr nos botões ⭐</div>' : "") + RES.slice(0, 12).map(function (x, i) { return '<div class="r" data-r="' + i + '"><i' + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + "</i><b>" + esc(x.r.nome) + (ehKg(x.r) ? " <small>(kg)</small>" : "") + "</b><em>" + br(precoDe(x.r)) + "</em></div>"; }).join("") : '<div class="vz">Nenhum produto com esse nome.</div>') : "";
+    box.style.display = q ? "block" : "none";
+    box.innerHTML = q ? (RES.length ? RES.slice(0, 12).map(function (x, i) { var on = fv.indexOf(x.key) >= 0; return '<div class="r" data-r="' + i + '"><i' + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + "</i><b>" + esc(x.r.nome) + "</b><em>" + br(precoDe(x.r)) + (ehKg(x.r) ? "/kg" : "") + '</em><span class="st' + (on ? " on" : "") + '" data-st="' + i + '" title="Botão rápido">' + (on ? "★" : "☆") + "</span></div>"; }).join("") : '<div class="vz">Nenhum produto com esse nome.</div>') : "";
   }
-  function addFav(x) { if (!x) return; var fv = lsGet(FAVK, []); if (fv.indexOf(x.key) < 0) fv.push(x.key); lsSet(FAVK, fv.slice(0, 24)); pintaFav(); }
   function pintaFav() {
     var w = $("cx190"); if (!w) return;
-    var fv = lsGet(FAVK, []).map(porChave).filter(Boolean);
-    var h = '<div class="lb"><span>⭐ SEM CÓDIGO</span><button type="button" data-c="fav">' + (editFav ? "✔ PRONTO" : "✏️ EDITAR") + "</button></div>";
-    if (fv.length || editFav) h += '<div class="fv">' + fv.map(function (x) { return '<button type="button" data-fv="' + esc(x.key) + '">' + (editFav ? "<s>✕</s>" : "") + "<i" + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + "</i>" + esc(String(x.r.nome).slice(0, 26)) + "<em>" + br(precoDe(x.r)).replace("R$ ", "") + (ehKg(x.r) ? "/kg" : "") + "</em></button>"; }).join("") + (editFav ? '<button type="button" class="add" data-c="favadd">＋</button>' : "") + "</div>";
-    if (editFav) h += '<div class="vz" style="padding:4px">Procure no 🔍 acima e toque no produto para virar botão. Toque no botão para ligar/desligar <b>⚖️ por quilo</b>. ✕ tira o botão.</div>';
-    else if (!fv.length) h = '<div class="lb"><span>⭐ SEM CÓDIGO: toque em ✏️ para escolher os botões</span><button type="button" data-c="fav">✏️ EDITAR</button></div>';
-    w.querySelector(".fvw").innerHTML = h;
+    var todos = lsGet(FAVK, []).map(porChave).filter(Boolean), usadas = {};
+    todos.forEach(function (x) { usadas[abaDe(x.key)] = 1; });
+    if (aba && !usadas[aba]) aba = "";
+    w.querySelector(".abas").innerHTML = ABAS.filter(function (a) { return !a[0] || usadas[a[0]]; }).map(function (a) { return '<button type="button" data-aba="' + a[0] + '"' + (a[0] === aba ? ' class="on"' : "") + ">" + a[1] + "</button>"; }).join("");
+    var fv = aba ? todos.filter(function (x) { return abaDe(x.key) === aba; }) : todos;
+    w.querySelector(".fv").innerHTML = fv.map(function (x) { var kg = ehKg(x.r); return '<button type="button" data-fv="' + esc(x.key) + '"' + (kg ? ' class="kg"' : "") + "><i" + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + "</i><span>" + esc(String(x.r.nome)) + "</span><em>" + br(precoDe(x.r)).replace("R$ ", "") + (kg ? "/kg" : "") + "</em></button>"; }).join("") +
+      '<button type="button" class="add" data-c="botoes"><i>＋</i><span>' + (todos.length ? "botões" : "escolher botões") + "</span></button>";
+  }
+  function pintaTec() {
+    var w = $("cx190"); if (!w) return;
+    w.querySelector(".dsp .v b").textContent = ent ? (modo === "R$" ? "R$ " + ent : ent + (modo === "kg" ? " kg" : " un")) : "—";
+    w.querySelector(".dsp .v small").textContent = ent ? (modo === "R$" ? "toque no produto (valor em reais) ou ➕ avulso" : modo === "kg" ? "toque no produto do quilo" : "toque no produto (quantidade)") : "digite e toque no produto";
+    w.querySelectorAll(".md [data-md]").forEach(function (b) { b.classList.toggle("on", b.dataset.md === modo); });
   }
   function pinta() {
-    var w = $("cx190"); if (!w) return;
+    var w = $("cx190"); if (!w) return; pintaTec();
     var L = w.querySelector(".lista");
     L.innerHTML = st.itens.length ? st.itens.map(function (it, i) {
-      var x = it.key ? porChave(it.key) : null, f = x && x.foto;
-      var sub = it.avulso ? "da calculadora" : it.kg ? nb(it.kgq, 3) + " kg × " + br(it.pkg) : br(it.preco) + " un";
-      return '<div class="it"><i' + (f ? ' style="background-image:url(' + f + ')"' : "") + ">" + (f ? "" : it.avulso ? "🧮" : "📦") + '</i><div class="nm">' + esc(it.nome) + "<small>" + sub + '</small></div><div class="q"><button type="button" data-m="-" data-i2="' + i + '">' + (it.kg || it.qtd <= 1 ? "🗑" : "−") + "</button>" + (it.kg ? "" : "<span>" + it.qtd + "</span>") + (it.avulso ? "" : '<button type="button" data-m="+" data-i2="' + i + '">' + (it.kg ? "⚖️" : "+") + "</button>") + '</div><div class="pr">' + br(it.preco * it.qtd).replace("R$ ", "") + "</div></div>";
-    }).join("") : '<div class="vz">▦ Leia o código de barras, toque num botão ⭐<br>ou procure pelo nome.</div>';
+      var sub = it.avulso ? "avulso" : it.kg ? nb(it.kgq, 3) + " kg × " + br(it.pkg) : it.qtd + " × " + br(it.preco);
+      return '<div class="it' + (i === 0 ? " novo" : "") + '"><div class="nm">' + esc(it.nome) + "<small>" + sub + '</small></div><div class="q">' + (it.kg || it.avulso ? "" : '<button type="button" data-m="-" data-i2="' + i + '">−</button><button type="button" data-m="+" data-i2="' + i + '">+</button>') + '</div><div class="pr">' + br(it.preco * it.qtd).replace("R$ ", "") + '</div><button type="button" class="del" data-m="del" data-i2="' + i + '">🗑</button></div>';
+    }).join("") : '<div class="vz">📷 Leia o código, toque num botão<br>ou digite o peso/quantidade e toque no produto.</div>';
     var n = nItens();
-    w.querySelector(".ni").textContent = n + (n === 1 ? " item" : " itens");
-    w.querySelector(".ds").textContent = st.desc > 0 ? "desconto −" + br(st.desc) + " (toque para mudar)" : "toque para dar desconto";
+    w.querySelector(".ni").textContent = st.itens.length + (st.itens.length === 1 ? " produto" : " produtos") + (st.desc > 0 ? " · desc. −" + br(st.desc) : " · toque = desconto");
     w.querySelector(".tot .v").textContent = br(total());
     w.querySelectorAll(".pay button").forEach(function (b) { b.classList.toggle("on", b.dataset.f === st.forma); });
     w.querySelector(".fim").disabled = !st.itens.length;
+    w.querySelector(".fim").textContent = "✅ FINALIZAR" + (st.forma === "dinheiro" ? " · troco" : st.forma === "pix" ? " · Pix" : " · Cartão");
   }
   function abre(on) {
     var w = tela();
-    if (on) { IDX = null; w.classList.add("on"); document.documentElement.classList.add("cx190-on"); editFav = false; pintaFav(); pintaRes(); pinta(); }
+    if (on) { IDX = null; w.classList.add("on"); document.documentElement.classList.add("cx190-on"); pintaFav(); pintaRes(); pintaTec(); pinta(); }
     else { w.classList.remove("on"); document.documentElement.classList.remove("cx190-on"); var s = $("cxS190"); if (s) s.remove(); }
+  }
+  /* opções de um botão (segurar o dedo) */
+  function folhaBotao(k) {
+    var x = porChave(k); if (!x) return;
+    function html() { var a = abaDe(k), kg = ehKg(x.r); return "<h3>" + esc(x.r.nome) + '</h3><div class="sm">' + br(precoDe(x.r)) + (kg ? " o quilo" : "") + '</div><div class="sm"><b>Vendido no quilo?</b></div><div class="op2"><button type="button" data-kg="1" class="' + (kg ? "on" : "") + '">⚖️ Sim, por quilo</button><button type="button" data-kg="0" class="' + (!kg ? "on" : "") + '">Não, por unidade</button></div><div class="sm"><b>Aba</b></div><div class="op2">' + ABAS.slice(1).map(function (z) { return '<button type="button" data-a2="' + z[0] + '" class="' + (z[0] === a ? "on" : "") + '">' + z[1] + "</button>"; }).join("") + '</div><button type="button" class="bt r" data-a="tira">🗑 TIRAR ESTE BOTÃO</button><button type="button" class="bt" data-a="x">PRONTO</button>'; }
+    var o = folha(html());
+    o.querySelector(".bx").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button"); if (!b) return;
+      if (b.dataset.kg != null) { if ((b.dataset.kg === "1") !== ehKg(x.r)) trocaKg(k); }
+      else if (b.dataset.a2) poeAba(k, b.dataset.a2);
+      else if (b.dataset.a === "tira") { trocaFav(k); fecha(); pintaFav(); return; }
+      else if (b.dataset.a === "x") { fecha(); pintaFav(); return; }
+      o.querySelector(".bx").innerHTML = html(); pintaFav();
+    });
+  }
+  /* escolher botões: sugere os produtos SEM código de barras (mais novos primeiro) */
+  function folhaBotoes() {
+    var qq = "", t = 0, L = [];
+    var o = folha('<h3>⭐ Botões rápidos</h3><div class="sm">Toque na ⭐ para pôr ou tirar. Primeiro vêm os produtos <b>sem código de barras</b>. Depois, segure o dedo no botão para marcar ⚖️ quilo e a aba.</div><div class="op2 ab2"></div><input type="search" placeholder="🔍 Procurar qualquer produto…" autocomplete="off"><div class="rs"></div><button type="button" class="bt v" data-a="x">✔ PRONTO</button>');
+    var abaNova = aba || "outros";
+    function lista() {
+      var fv = lsGet(FAVK, []);
+      if (qq) L = busca(qq).slice(0, 40);
+      else L = indice().filter(function (x) { return !x.cods.length; }).sort(function (a, b) { return (Number(b.r.raw) || 0) - (Number(a.r.raw) || 0); }).slice(0, 80);
+      o.querySelector(".ab2").innerHTML = '<span class="sm" style="margin:0 4px 0 0">Novos botões na aba:</span>' + ABAS.slice(1).map(function (z) { return '<button type="button" data-a2="' + z[0] + '" class="' + (z[0] === abaNova ? "on" : "") + '">' + z[1] + "</button>"; }).join("");
+      o.querySelector(".rs").innerHTML = L.map(function (x, i) { var on = fv.indexOf(x.key) >= 0; return '<div class="r" data-j="' + i + '"><i' + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + "</i><b>" + esc(x.r.nome) + "<small style=\"display:block;color:#93a7bb;font-weight:600\">" + esc(x.r.grupo || "") + "</small></b><em>" + br(precoDe(x.r)) + '</em><span class="st' + (on ? " on" : "") + '">' + (on ? "★" : "☆") + "</span></div>"; }).join("") || '<div class="vz">Nada encontrado.</div>';
+    }
+    var inp = o.querySelector("input");
+    inp.addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { qq = inp.value; lista(); }, 180); });
+    o.querySelector(".bx").addEventListener("click", function (ev) {
+      var r = ev.target.closest("[data-j]");
+      if (r) { var x = L[+r.dataset.j]; if (!x) return; var fv = lsGet(FAVK, []); if (fv.indexOf(x.key) < 0) poeAba(x.key, abaNova); trocaFav(x.key); lista(); pintaFav(); return; }
+      var b = ev.target.closest("button"); if (!b) return;
+      if (b.dataset.a2) { abaNova = b.dataset.a2; lista(); return; }
+      if (b.dataset.a === "x") { fecha(); pintaFav(); }
+    });
+    lista();
   }
 
   /* ---------- câmera ---------- */
