@@ -19718,7 +19718,7 @@ function __casarCriar(expandir) {
   }
   window.__notasEtiquetas = showEtiquetas;
   /* texto de cada página de um PDF/foto: usa o texto do PDF quando existe, senão lê a imagem */
-  window.__textoDaNota = async function (blob, aviso) {
+  window.__textoDaNota = async function (blob, aviso, minTxt) {
     aviso = aviso || function () {};
     var isImg = /^image\//.test(blob && blob.type || "");
     try { var cab = new Uint8Array(await blob.slice(0, 5).arrayBuffer()); if (cab[0] === 37 && cab[1] === 80 && cab[2] === 68 && cab[3] === 70) isImg = false; else if (cab[0] === 0xFF || cab[0] === 0x89) isImg = true; } catch (e) {}
@@ -19739,7 +19739,7 @@ function __casarCriar(expandir) {
         for (var n = 1; n <= doc.numPages; n++) {
           var pg = await doc.getPage(n), vp1 = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
           var txt = pagesToLines([tc.items.map(function (i) { var t = lib.Util.transform(vp1.transform, i.transform); return { s: i.str, x: t[4], y: t[5] }; })]).join("\n");
-          if (txt.replace(/\s/g, "").length < 200) {
+          if (txt.replace(/\s/g, "").length < (minTxt || 200)) {
             var sc = Math.min(4.5, 2500 / vp1.width), vp = pg.getViewport({ scale: sc }), c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
             var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: ctx, viewport: vp }).promise;
             txt = await ocr(c, n, doc.numPages); c.width = c.height = 1;
@@ -27777,6 +27777,11 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#bxEmp{position:fixed;inset:0;z-index:2147483300;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}.bx-ge{display:flex;width:100%;align-items:center;gap:10px;border:1px solid #1f2f52;border-radius:12px;background:#0c1730;color:#e8eefc;font:inherit;padding:7px 10px;margin-bottom:6px;text-align:left}.bx-ge b{flex:1;font-size:13.5px}.bx-ge i{font-style:normal;color:#4ade80;font-weight:900}.bx-ge.on{border-color:#4ade80}.bx-emp{align-items:center}" +
     ".bx-pcs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.bx-pcs::-webkit-scrollbar{display:none}.bx-pq{flex:0 0 78px;border:1px solid #2a4a85;border-radius:12px;background:#0f2140;color:#e8eefc;font:inherit;padding:6px 4px;text-align:center}.bx-pq i{display:block;font-style:normal;font-size:11px;font-weight:900;color:#9cc7ff}.bx-pq b{display:block;font-size:15px}.bx-pq u{display:block;text-decoration:none;font-size:10.5px;color:#cfe0ff}.bx-pq s{display:block;text-decoration:none;font-size:10px;margin-top:2px;color:#facc15}.bx-pq.ok{background:#0c2a1a;border-color:#1f6b40}.bx-pq.ok s{color:#4ade80}.bx-pq.at{background:#2a1218;border-color:#b91c1c}.bx-pq.at s{color:#fca5a5}.bx-pq.eu{outline:2px solid #fff;outline-offset:-1px}.bx-pq.fal{opacity:.6;border-style:dashed}" +
     ".bx-mpq{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}.bx-mq{border:1px solid #2a4a85;border-radius:8px;background:#0f2140;color:#cfe0ff;font:inherit;font-size:11px;font-weight:800;padding:3px 6px;line-height:1.1}.bx-mq i{font-style:normal;color:#9cc7ff;margin-right:3px}.bx-mq.ok{background:#0c2a1a;border-color:#1f6b40;color:#86efac}.bx-mq.at{background:#2a1218;border-color:#b91c1c;color:#fca5a5}.bx-mq.eu{border-color:#fff;color:#fff}" +
+    ".bx-res .cf{background:#2a1c07;border-color:#b45309}.bx-res .cf b{color:#fbbf24}.bx-res .cf.z{background:#0d1628;border-color:#233761}.bx-res .cf.z b{color:#4ade80}" +
+    ".bx-cr{border-radius:14px;padding:9px 11px;margin-top:8px;border:1.5px solid #233761;background:#0d1628;cursor:pointer}.bx-cr small{display:block;color:#cfe0ff;font-size:11.5px;margin-top:2px;line-height:1.35}.bx-crh{display:flex;justify-content:space-between;gap:8px}.bx-crh b{font-size:14px}.bx-crh b:last-child{flex:0 0 auto}" +
+    ".bx-cr.ok{background:#0c2a1a;border-color:#22c55e}.bx-cr.y{background:#2a1c07;border-color:#d97706}.bx-cr.y b{color:#fde68a}.bx-cr.off{opacity:.55}.bx-cr.ja{opacity:.7;cursor:default}" +
+    ".bx-mi{display:flex;width:100%;align-items:center;gap:10px;border:1px solid #233761;border-radius:12px;background:#0d1628;color:#e8eefc;font:inherit;font-size:14.5px;font-weight:800;padding:12px;margin-top:6px;text-align:left}.bx-mi.p{background:#312e81;border-color:#6366f1}.bx-mi small{display:block;font-weight:400;font-size:11.5px;color:#a5b4fc}" +
+    ".bx-ap{display:flex;gap:10px;align-items:center;border:1px solid #233761;border-radius:13px;background:#0d1628;padding:8px 10px;margin-top:7px}.bx-ap .bx-t small{white-space:normal;color:#cfe0ff}.bx-ap button{border:0;background:#2a1218;color:#fca5a5;border-radius:9px;padding:7px 9px;font-size:14px}" +
     ".bx-det{white-space:pre-wrap;font-size:11.5px;color:#9cb2d8;margin-top:10px;line-height:1.4}";
   document.head.appendChild(css);
 
@@ -27803,7 +27808,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   var KA = "sx_bx_assoc_v1";
   function chaveF(n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function assoc() { try { return JSON.parse(localStorage.getItem(KA) || "{}") || {}; } catch (e) { return {}; } }
-  function grupoDe(b) { if (b.grupoApp) return b.grupoApp; var a = assoc(), k = chaveF(b.fornecedor); return a[k] || ""; }
+  function grupoDe(b) { if (b.grupoApp) return b.grupoApp; var a = assoc(), k = chaveF(b.fornecedor); return a[k] || grupoPorApelido(b.fornecedor) || grupoPorApelido(b.beneficiario) || ""; }
   function nomeB(b) { return grupoDe(b) || b.fornecedor || "Boleto"; }
   function fotoGrupo(g) { try { var gi = window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); return (gi && gi[g]) || ""; } catch (e) { return ""; } }
   function fotoB(b) { var g = grupoDe(b); return (g && fotoGrupo(g)) || grupoFoto(b.fornecedor); }
@@ -27846,6 +27851,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       sem = L.filter(function (b) { return !ehPago(b) && b.vencimento >= h && b.vencimento <= sFim; }),
       pgm = L.filter(function (b) { return ehPago(b) && String(b.pagoEm || b.vencimento || "").slice(0, 7) === mes; });
     function soma(a) { return a.reduce(function (s, b) { return s + (Number(b.valor) || 0); }, 0); }
+    var cfN = conferir(L).n;
     if (!EST.dia) EST.dia = h;
     /* dias: todos os dias do mês escolhido, rolando para o lado */
     var porDia = {}; L.forEach(function (b) { if (b.vencimento) (porDia[b.vencimento] = porDia[b.vencimento] || []).push(b); });
@@ -27886,6 +27892,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         corpo += sel.length ? sel.map(function (b) { return cartao(b, h); }).join("") : '<div class="bx-vz">' + (EST.filtro === "pagos" ? "Nenhum boleto pago neste dia." : EST.filtro === "abertos" ? (base.length ? "Todos os boletos deste dia já estão pagos. ✅" : "Nenhum boleto neste dia.") : "Nenhum boleto neste dia.") + "</div>";
         if (EST.filtro !== "pagos") { var at2 = atr.filter(function (b) { return b.vencimento !== EST.dia; }).sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : 1; }); if (at2.length) corpo += '<div class="bx-h r">⚠️ Atrasados <span>' + R(soma(at2)) + "</span></div>" + at2.map(function (b) { return cartao(b, h); }).join(""); }
       }
+    } else if (EST.vista === "conferir") {
+      corpo = conferirHtml(L, h);
     } else {
       var LL = EST.vista === "atrasados" ? atr : EST.vista === "hoje" ? hj : EST.vista === "semana" ? sem : pgm, tit = { atrasados: "⚠️ Atrasados", hoje: "📅 Vencem hoje", semana: "🗓️ Próximos 7 dias (até " + brC(sFim) + ")", pagos: "✅ Pagos no mês" }[EST.vista];
       LL = LL.slice().sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : a.vencimento > b.vencimento ? 1 : b.valor - a.valor; });
@@ -27921,10 +27929,11 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     t.innerHTML = '<div class="bx-top"><span style="font-size:22px">🧾</span><b>Boletos</b><button type="button" class="bx-x" data-f="mais" style="margin-right:2px">⋯</button><button type="button" class="bx-x" data-f="fechar">✕</button></div><div class="bx-sc"><div class="bx-res">' +
       '<button type="button" class="r' + (EST.vista === "atrasados" ? " on" : "") + '" data-v="atrasados"><small>⚠️ Atrasados</small><b>' + atr.length + "</b><i>" + R(soma(atr)) + "</i></button>" +
       '<button type="button" class="y' + (EST.vista === "hoje" ? " on" : "") + '" data-v="hoje"><small>📅 Vencem hoje</small><b>' + hj.length + "</b><i>" + R(soma(hj)) + "</i></button>" +
-      '<button type="button" class="' + (EST.vista === "semana" ? "on" : "") + '" data-v="semana"><small>🗓️ Próximos 7 dias</small><b>' + sem.length + "</b><i>" + R(soma(sem)) + "</i></button>" +
       '<button type="button" class="g' + (EST.vista === "pagos" ? " on" : "") + '" data-v="pagos"><small>✅ Pagos no mês</small><b>' + pgm.length + "</b><i>" + R(soma(pgm)) + "</i></button>" +
+      '<button type="button" class="cf' + (cfN ? "" : " z") + (EST.vista === "conferir" ? " on" : "") + '" data-v="conferir"><small>🔎 Conferir</small><b>' + cfN + "</b><i>" + (cfN ? (cfN === 1 ? "aviso" : "avisos") : "tudo certo") + "</i></button>" +
+      '<button type="button" class="' + (EST.vista === "semana" ? "on" : "") + '" data-v="semana" style="grid-column:1/-1"><small>🗓️ Próximos 7 dias</small><b>' + sem.length + "</b><i>" + R(soma(sem)) + "</i></button>" +
       '<button type="button" class="nv' + (EST.vista === "recentes" ? " on" : "") + '" data-v="recentes"><small>🆕 Lançados recentes · últimos 7 dias</small><b>' + rec7.length + "</b><i>" + R(soma(rec7)) + " · " + nNotas(rec7) + (nNotas(rec7) === 1 ? " nota" : " notas") + "</i></button></div>" +
-      (EST.vista === "recentes" ? "" : mesBar + '<div class="bx-dias">' + chips + "</div>") + corpo + "</div>";
+      (EST.vista === "recentes" || EST.vista === "conferir" ? "" : mesBar + '<div class="bx-dias">' + chips + "</div>") + corpo + "</div>";
     var nsc = t.querySelector(".bx-sc"); if (nsc) nsc.scrollTop = pos;
     var dv = t.querySelector(".bx-dias"), at = dv && dv.querySelector(".bx-d.a");
     if (dv) { if (dpos !== null && !EST.centrar) dv.scrollLeft = dpos; else if (at) dv.scrollLeft = Math.max(0, at.offsetLeft - dv.clientWidth / 2 + at.offsetWidth / 2); }
@@ -27937,6 +27946,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     t.addEventListener("click", async function (e) {
       var x;
       if ((x = e.target.closest("[data-f]"))) { var f = x.getAttribute("data-f"); if (f === "fechar") return t.remove(); if (f === "mais") return maisOpcoes(); if (f === "voltar") { EST.vista = "dia"; EST.centrar = true; return pintar(); } EST.filtro = f; return pintar(); }
+      if ((x = e.target.closest("[data-cs],[data-du]"))) return acaoConferir(x);
       if ((x = e.target.closest("[data-rr]"))) { EST.rec = x.getAttribute("data-rr"); return pintar(); }
       if ((x = e.target.closest("[data-nk]"))) { var nk = x.getAttribute("data-nk"); EST.abertas = EST.abertas || {}; EST.abertas[nk] = !EST.abertas[nk]; return pintar(); }
       if ((x = e.target.closest("[data-rb]"))) { var ac = x.getAttribute("data-rb"), idr = x.getAttribute("data-id"), Lr = await lista(), br0 = Lr.filter(function (z) { return z.id === idr; })[0]; if (!br0) return; if (ac === "cp") { var cdr = dadosCodigo(br0), cod = (cdr && (cdr.linha || cdr.barras)) || br0.linha || br0.barras; if (!cod) return msg("Este boleto não tem código salvo."); if (await copiar(cod)) msg("✅ Código copiado. Abra o app do banco e cole em Pagar boleto."); return; } if (ac === "nt") { var nn = notas(br0); if (nn.length) { try { window.open(linkDrive(nn[0].id), "_blank"); } catch (er) {} return; } } return folha(br0); }
@@ -28029,13 +28039,13 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
 
   /* escolhe o grupo do app para este boleto (e para os próximos boletos desse fornecedor) */
-  function escolherEmpresa(b, pronto) {
+  function escolherEmpresa(b, pronto, escolha) {
     var w = document.createElement("div"); w.id = "bxEmp";
     var G = listaGrupos(), atual = grupoDe(b);
     function linhas(q) { var k = chaveF(q); return G.filter(function (g) { return !k || chaveF(g).indexOf(k) >= 0; }).map(function (g) { var f = fotoGrupo(g); return '<button type="button" class="bx-ge' + (g === atual ? " on" : "") + '" data-g="' + esc(g) + '"><span class="bx-lg" style="width:40px;height:40px' + (f ? ";background-image:url(" + f + ")" : "") + '">' + (f ? "" : "🏢") + "</span><b>" + esc(g) + "</b>" + (g === atual ? "<i>✓</i>" : "") + "</button>"; }).join("") || '<div class="bx-vz">Nenhum grupo com esse nome.</div>'; }
-    w.innerHTML = '<div class="bx-sh" style="max-height:88vh"><div class="bx-gr"></div><div class="bx-hd"><div style="flex:1"><b>🏢 Qual empresa é este boleto?</b><small>' + esc(b.fornecedor || "") + " · " + R(b.valor) + '</small></div><button type="button" class="bx-x" data-q="x">✕</button></div>' +
+    w.innerHTML = '<div class="bx-sh" style="max-height:88vh"><div class="bx-gr"></div><div class="bx-hd"><div style="flex:1"><b>🏢 ' + (escolha ? "Escolha o grupo do app" : "Qual empresa é este boleto?") + '</b><small>' + (escolha ? "" : esc(b.fornecedor || "") + " · " + R(b.valor)) + '</small></div><button type="button" class="bx-x" data-q="x">✕</button></div>' +
       '<div class="bx-in" style="margin:10px 0 6px"><input id="bxEmpQ" placeholder="🔍 procurar grupo"></div>' +
-      '<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#cfe0ff;margin:4px 2px 8px"><input type="checkbox" id="bxEmpTodos" checked style="width:20px;height:20px"> Usar também nos outros boletos de <b style="margin-left:3px">' + esc(b.fornecedor || "") + "</b></label>" +
+      '<label style="display:' + (escolha ? "none" : "flex") + ';gap:8px;align-items:center;font-size:12.5px;color:#cfe0ff;margin:4px 2px 8px"><input type="checkbox" id="bxEmpTodos" checked style="width:20px;height:20px"> Usar também nos outros boletos de <b style="margin-left:3px">' + esc(b.fornecedor || "") + "</b></label>" +
       '<div id="bxEmpL">' + linhas("") + "</div>" + (atual ? '<div class="bx-bt"><button type="button" class="n" data-q="tira">Desligar a empresa deste boleto</button></div>' : "") + "</div>";
     document.body.appendChild(w);
     w.querySelector("#bxEmpQ").addEventListener("input", function () { w.querySelector("#bxEmpL").innerHTML = linhas(this.value); });
@@ -28043,6 +28053,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       if (e.target === w) return w.remove();
       var x = e.target.closest("[data-q],[data-g]"); if (!x) return;
       if (x.dataset.q === "x") return w.remove();
+      if (escolha) { w.remove(); return escolha(x.dataset.g || ""); }
       var todos = w.querySelector("#bxEmpTodos").checked, g = x.dataset.g || "", a = assoc(), kf = chaveF(b.fornecedor);
       if (x.dataset.q === "tira") { b.grupoApp = ""; if (todos && kf) delete a[kf]; }
       else { b.grupoApp = g; if (todos && kf) a[kf] = g; }
@@ -28123,6 +28134,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     lx.sort(function (a, b) { return b.em - a.em; });
     var g = window.__agendaGoogle && window.__agendaGoogle.url && window.__agendaGoogle.url(), ult = 0; try { ult = +localStorage.getItem("sodre_agenda_gcal_ult") || 0; } catch (e) {}
     var html = '<div class="bx-sh"><div class="bx-gr"></div><div class="bx-hd"><div style="flex:1"><b>⋯ Mais opções</b></div><button type="button" class="bx-x" data-s="x">✕</button></div>' +
+      '<button type="button" class="bx-mi p" data-s="lercomp"><span style="font-size:20px">📎</span><span>Ler comprovantes (fotos/PDF)<small>Escolha várias de uma vez. O app acha o boleto sozinho.</small></span></button>' +
+      '<button type="button" class="bx-mi" data-s="apelidos"><span style="font-size:20px">🏷️</span><span>Apelidos de fornecedor<small>' + apelidos().length + (apelidos().length === 1 ? " apelido" : " apelidos") + '</small></span></button>' +
       '<div class="bx-lb">📅 GOOGLE AGENDA</div>' +
       (g ? '<div class="bx-ok" style="background:#0d1628;border-color:#233761"><b style="color:#4ade80;font-size:14px">✅ Ligado ao Google Agenda</b><small style="color:#9cb2d8">Última atualização: ' + (ult ? new Date(ult).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca") + "</small></div>" : '<div class="bx-ok" style="background:#0d1628;border-color:#233761"><b style="color:#facc15;font-size:14px">Ainda não ligado</b><small style="color:#9cb2d8">Os boletos entram pelo arquivo que o Claude manda, ou pelas linhas BOLETO na Inclusão em lote.</small></div>') +
       '<div class="bx-bt">' + (g ? '<button type="button" class="g" data-s="sinc">🔄 ATUALIZAR AGORA</button>' : "") + '<button type="button" data-s="gcfg" style="background:#13213d;color:#cfe0ff">⚙️ LIGAR / IMPORTAR ARQUIVO</button></div>' +
@@ -28134,14 +28147,269 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       if (e.target === o) return o.remove();
       var x = e.target.closest("[data-s]"); if (!x) return; var a = x.getAttribute("data-s");
       if (a === "x") return o.remove();
+      if (a === "lercomp") { o.remove(); return lerComprovantes(); }
+      if (a === "apelidos") { o.remove(); return telaApelidos(); }
       if (a === "sinc") { o.remove(); try { await window.__agendaGoogle.sinc(false); } catch (er) {} badge(); return pintar(); }
       if (a === "gcfg") { o.remove(); try { window.__agendaGoogle.menu(); } catch (er) { msg("Não consegui abrir."); } return; }
       if (a === "volta") { try { await window.__agendaDados.desapagar(x.getAttribute("data-id")); window.__agendaDados.limparCache(); } catch (er) { return msg("Não consegui voltar."); } badge(); await pintar(); o.remove(); maisOpcoes(); return msg("↩ Boleto voltou para a lista."); }
     });
   }
+  /* ===== v192: 🏷️ apelidos de fornecedor · 📎 ler comprovantes · 🔎 conferir ===== */
+  var KAP = "sx_bx_apelidos_v1", KCS = "sx_bx_compsem_v1", KDU = "sx_bx_dupok_v1", APC = null;
+  var AP_PADRAO = [["SOLAR COCA-COLA", "COMPAR CIA PARAENSE DE REFRIGERANTE"], ["D. AMAZÔNIA / GILSON", "C & J DISTRIBUIDORA AMAZONIA LTDA"], ["MOINHO NAZARÉ", "MATTOS MATTOS"], ["DISTRIBUIDORA PORTUGUESA", "PORTUGUESA COMERCIO DE MATERIAIS DE CONSTRUCAO"]];
+  function apelidos() {
+    if (APC) return APC;
+    var v = null; try { v = JSON.parse(localStorage.getItem(KAP) || "null"); } catch (e) {}
+    if (!Array.isArray(v)) { v = AP_PADRAO.map(function (p) { return { g: p[0], n: p[1] }; }); try { localStorage.setItem(KAP, JSON.stringify(v)); } catch (e) {} }
+    APC = v; return v;
+  }
+  function salvaApelidos(v) { APC = v; try { localStorage.setItem(KAP, JSON.stringify(v)); } catch (e) {} }
+  var VAZIAS = { LTDA: 1, EIRELI: 1, ME: 1, EPP: 1, SA: 1, CIA: 1, COMERCIO: 1, COM: 1, DISTRIBUIDORA: 1, DISTRIB: 1, DIST: 1, INDUSTRIA: 1, IND: 1, DE: 1, DA: 1, DO: 1, DOS: 1, DAS: 1, ALIMENTOS: 1, PRODUTOS: 1, MATERIAIS: 1, CONSTRUCAO: 1, ATACADO: 1, ATACADISTA: 1, BOLETO: 1, PIX: 1, PAGAMENTO: 1, BANCO: 1, LIMITADA: 1 };
+  function palavras(s) { return chaveF(s).split(" ").filter(function (w) { return w.length >= 3 && !VAZIAS[w]; }); }
+  /* quanto do nome "a" aparece dentro de "b" (0 a 1) */
+  function nomeParece(a, b) { var A = palavras(a), Bk = " " + chaveF(b) + " "; if (!A.length || !b) return 0; return A.filter(function (w) { return Bk.indexOf(" " + w + " ") >= 0; }).length / A.length; }
+  function grupoPorApelido(nome) {
+    if (!nome) return ""; var k = chaveF(nome), kc = k.replace(/ /g, ""), a = apelidos();
+    for (var i = 0; i < a.length; i++) {
+      var n = chaveF(a[i].n), nc = n.replace(/ /g, ""); if (!nc) continue;
+      if (kc.indexOf(nc) >= 0 || (kc.length >= 8 && nc.indexOf(kc) >= 0)) return a[i].g;
+      var pw = palavras(a[i].n); if (pw.length >= 2 && nomeParece(a[i].n, nome) === 1) return a[i].g;
+    }
+    return "";
+  }
+  /* o comprovante é desta empresa? (nome do fornecedor, grupo do app e apelidos) */
+  function nomesDoBoleto(b) { var g = grupoDe(b), L = [b.fornecedor, b.beneficiario, g].filter(Boolean); if (g) apelidos().forEach(function (a) { if (a.g === g) L.push(a.n); }); return L; }
+  function casaNome(c, b) {
+    var benef = c.beneficiario || "", g = grupoDe(b);
+    if (benef && g && grupoPorApelido(benef) === g) return 1;
+    var best = 0;
+    nomesDoBoleto(b).forEach(function (n) {
+      if (benef) best = Math.max(best, nomeParece(n, benef), nomeParece(benef, n));
+      if (c.txt && palavras(n).length) best = Math.max(best, nomeParece(n, c.txt) * 0.9);
+    });
+    return best;
+  }
+  function barrasDe(b) { if (b.barras) return b.barras; var d = dadosCodigo(b); return (d && d.barras) || ""; }
+  function pontos(c, b) {
+    var bb = barrasDe(b);
+    if (c.boleto && bb && c.boleto.barras === bb) return { s: 1000, como: "código de barras" };
+    if (c.boleto && bb && c.boleto.barras !== bb) return { s: 0 };
+    var v = Number(b.valor) || 0, s = 0, nm = casaNome(c, b), dv = Math.abs(v - (c.valor || 0)), comoV = "";
+    if (c.valor && dv < 0.015) { s += 50; comoV = "valor"; }
+    else if (c.valor && c.valor > v && c.valor <= v * 1.12 + 1 && nm >= 0.6) { s += 20; comoV = "valor com juros"; }
+    else if (c.valorDuvida && c.valor && Math.floor(c.valor) === Math.floor(v)) { s += 25; comoV = "valor (centavos sem ler)"; }
+    else return { s: 0 };
+    s += Math.round(nm * 40);
+    if (c.vencimento && b.vencimento === c.vencimento) s += 15;
+    if (c.data && b.vencimento) { var dd = diasEntre(b.vencimento, c.data); if (dd >= -10 && dd <= 5) s += 10; else if (dd > 30 || dd < -45) s -= 15; }
+    return { s: s, como: comoV + (nm >= 0.6 ? " + empresa" : "") + (c.vencimento && b.vencimento === c.vencimento ? " + vencimento" : "") };
+  }
+  function temComp(b) { return !!(comprovantes(b).length || b.arqComprovante); }
+  function encolher(data) {
+    return new Promise(function (ok) {
+      if (!/^data:image\//.test(data) || data.length < 900000) return ok(data);
+      var im = new Image(); im.onload = function () { try { var k = Math.min(1, 1700 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", 0.82)); } catch (e) { ok(data); } }; im.onerror = function () { ok(data); }; im.src = data;
+    });
+  }
+  function compSem() { try { var v = JSON.parse(localStorage.getItem(KCS) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function salvaCompSem(v) { try { localStorage.setItem(KCS, JSON.stringify(v)); } catch (e) {} }
+  async function guardaArq(k, v) { var d = await window.__agendaDados.abrir(), t = d.transaction("arquivos", "readwrite"); if (v == null) t.objectStore("arquivos").delete(k); else t.objectStore("arquivos").put(v, k); await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); }
+
+  /* ---------- 📎 ler comprovantes ---------- */
+  function lerComprovantes() {
+    var inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = "image/*,application/pdf";
+    inp.onchange = function () { var fs = Array.prototype.slice.call(inp.files || []); if (fs.length) lerTodos(fs); };
+    inp.click();
+  }
+  async function lerTodos(fs) {
+    var B = window.__boleto, prog = window.__notasProg || function () {}, fim = window.__notasProgFim || function () {};
+    if (!window.__textoDaNota || !B) return msg("O leitor de comprovantes não está disponível neste celular.");
+    var itens = [];
+    for (var i = 0; i < fs.length; i++) {
+      var f = fs[i], tag = "Comprovante " + (i + 1) + " de " + fs.length;
+      prog(tag + "…", i / fs.length * 100);
+      var data = await lerArq(f), blob = await (await fetch(data)).blob(), txt = "";
+      try { txt = (await window.__textoDaNota(blob, function (t) { prog(tag + " · " + t); }, 40)).join("\n"); } catch (e) { txt = ""; }
+      var c = B.comprovante(txt); c.txt = txt;
+      if (c.centavosNoAlto && /^image\//.test(blob.type || f.type || "") && window.__ocrValorGrande) { try { prog(tag + " · conferindo o valor…"); var vg = await window.__ocrValorGrande(blob); if (vg && vg.valor > 0) { c.valor = vg.valor; c.valorCerto = true; } } catch (e) {} }
+      if (c.centavosNoAlto && !c.valorCerto) c.valorDuvida = true;
+      itens.push({ nome: f.name, data: await encolher(data), c: c });
+    }
+    fim();
+    var L = await lista(), cands = L.filter(function (b) { return !ehPago(b) || !temComp(b); }), feitos = L.filter(function (b) { return ehPago(b) && temComp(b); });
+    /* casa os melhores primeiro; cada boleto recebe um comprovante só */
+    var pares = [];
+    itens.forEach(function (it, ii) {
+      it.ops = cands.map(function (b) { var p = pontos(it.c, b); return { b: b, s: p.s, como: p.como }; }).filter(function (o) { return o.s > 0; }).sort(function (x, y) { return y.s - x.s; });
+      it.ops.forEach(function (o) { pares.push({ i: ii, o: o }); });
+      /* já estava pago com comprovante (o mesmo comprovante lido de novo) */
+      var ja = feitos.map(function (b) { return { b: b, s: pontos(it.c, b).s }; }).filter(function (o) { return o.s >= 85; }).sort(function (x, y) { return y.s - x.s; })[0];
+      if (ja && !(it.ops[0] && it.ops[0].s >= ja.s)) it.ja = ja.b;
+    });
+    pares.sort(function (x, y) { return y.o.s - x.o.s; });
+    var usado = {};
+    pares.forEach(function (p) {
+      var it = itens[p.i], o = p.o; if (it.alvo || it.ja || usado[o.b.id]) return;
+      var mesmoValor = cands.filter(function (b) { return Math.abs((Number(b.valor) || 0) - (it.c.valor || 0)) < 0.015 && !usado[b.id]; }).length;
+      var certo = o.s >= 85 || (o.s >= 60 && mesmoValor === 1 && /^valor/.test(o.como));
+      if (certo) { it.alvo = o.b; it.como = o.como; it.on = true; usado[o.b.id] = 1; }
+    });
+    itens.forEach(function (it) { if (!it.alvo && !it.ja) { var sug = it.ops.filter(function (o) { return !usado[o.b.id]; })[0]; it.sug = sug ? sug.b : null; } });
+    revisar(itens, cands);
+  }
+  function revisar(itens, cands) {
+    var o = $("bxSh"); if (o) o.remove();
+    o = document.createElement("div"); o.id = "bxSh";
+    function desenha() {
+      var n = itens.filter(function (it) { return it.on && it.alvo; }).length, h = hoje();
+      o.innerHTML = '<div class="bx-sh"><div class="bx-gr"></div><div class="bx-hd"><div style="flex:1"><b>📎 Comprovantes lidos · ' + itens.length + '</b><small>Confira. Toque num cartão para trocar o boleto.</small></div><button type="button" class="bx-x" data-r="x">✕</button></div>' +
+        itens.map(function (it, i) {
+          var c = it.c, b = it.alvo, nomeC = c.beneficiario || "Comprovante " + (i + 1);
+          if (it.ja) return '<div class="bx-cr ja"><div class="bx-crh"><b>☑️ ' + esc(nomeB(it.ja)) + "</b><b>" + R(c.valor) + "</b></div><small>Este comprovante já estava anexado (pago " + brC(it.ja.pagoEm || it.ja.vencimento) + "). Não muda nada.</small></div>";
+          if (b) return '<div class="bx-cr ' + (it.on ? "ok" : "off") + '" data-r="pk" data-i="' + i + '"><div class="bx-crh"><b>' + (it.on ? "✅ " : "⬜ ") + esc(nomeB(b)) + "</b><b>" + R(c.valor) + "</b></div><small>" + [b.notaNum ? "NF " + esc(b.notaNum) : "", b.parcela && b.parcela !== "1/1" ? "parcela " + esc(b.parcela) : "", "venc " + brC(b.vencimento), Math.abs((Number(b.valor) || 0) - c.valor) >= 0.015 ? "boleto " + R(b.valor) : ""].filter(Boolean).join(" · ") + "<br>" + (c.data ? "pago " + brC(c.data) + " · " : "") + "achei pelo " + esc(it.como || "") + "</small></div>";
+          return '<div class="bx-cr y" data-r="pk" data-i="' + i + '"><div class="bx-crh"><b>❓ ' + esc(nomeC) + "</b><b>" + (c.valor ? R(c.valor) : "—") + "</b></div><small>" + (c.data ? "pago " + brC(c.data) + " · " : "") + (c.valor ? "" : "não li o valor · ") + (it.sug ? "talvez: " + esc(nomeB(it.sug)) + " " + R(it.sug.valor) + " · " : "Não achei boleto com esse valor · ") + "tocar para escolher</small></div>";
+        }).join("") +
+        (itens.some(function (it) { return !it.alvo && !it.ja; }) ? '<small style="display:block;color:#facc15;font-size:11.5px;margin:6px 2px 0">Os amarelos que ficarem sem boleto vão para 🔎 Conferir (o comprovante fica guardado).</small>' : "") +
+        '<div class="bx-bt"><button type="button" class="g" data-r="ok" style="padding:14px 4px;font-size:15px">✅ MARCAR ' + n + (n === 1 ? " COMO PAGO" : " COMO PAGOS") + '</button></div><div class="bx-bt"><button type="button" class="n" data-r="x">CANCELAR</button></div></div>';
+    }
+    desenha(); document.body.appendChild(o);
+    o.addEventListener("click", async function (e) {
+      var x = e.target.closest("[data-r]"); if (!x) return; var a = x.getAttribute("data-r");
+      if (a === "x") { if (confirm("Cancelar? Nenhum boleto será marcado.")) o.remove(); return; }
+      if (a === "pk") {
+        var it = itens[+x.getAttribute("data-i")];
+        if (it.alvo && !it.on) { it.on = true; return desenha(); }
+        var usados = {}; itens.forEach(function (z) { if (z !== it && z.on && z.alvo) usados[z.alvo.id] = 1; });
+        return escolherBoleto(it.c, cands.filter(function (b) { return !usados[b.id]; }), it.alvo, function (b) { if (b === "fora") { it.alvo = null; it.on = false; } else if (b) { it.alvo = b; it.on = true; it.como = "escolha sua"; } desenha(); }, it.alvo ? "desligar" : "");
+      }
+      if (a === "ok") {
+        var lote = [], arqs = {}, sem = compSem(), ns = 0;
+        itens.forEach(function (it) {
+          if (it.ja) return;
+          if (it.on && it.alvo) { var b = it.alvo, k = "c_" + b.id; arqs[k] = it.data; b.arqComprovante = k; if (!ehPago(b)) b.pagoEm = it.c.data || hoje(); b.status = "pago"; if (it.c.operacao && !b.operacao) b.operacao = it.c.operacao; lote.push(b); return; }
+          var c = it.c, igual = sem.filter(function (z) { return !z.ok && c.valor > 0 && Math.abs(z.valor - (c.valor || 0)) < 0.015 && z.data === (c.data || "") && chaveF(z.nome) === chaveF(c.beneficiario || ""); })[0];
+          if (igual) return;
+          var id = "cs" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          sem.push({ id: id, nome: c.beneficiario || "", valor: c.valor || 0, data: c.data || "", venc: c.vencimento || "", barras: c.boleto ? c.boleto.barras : "", arq: "cs_" + id, em: Date.now() }); arqs["cs_" + id] = it.data; ns++;
+        });
+        if (lote.length) await salvarB(lote, arqs);
+        else { var ks = Object.keys(arqs); for (var q = 0; q < ks.length; q++) await guardaArq(ks[q], arqs[ks[q]]); }
+        salvaCompSem(sem); o.remove(); badge(); await pintar();
+        return msg("✅ " + lote.length + (lote.length === 1 ? " boleto marcado como pago" : " boletos marcados como pagos") + ", com o comprovante anexado." + (ns ? "\n❓ " + ns + (ns === 1 ? " comprovante ficou" : " comprovantes ficaram") + " sem boleto: veja em 🔎 Conferir." : ""));
+      }
+    });
+  }
+  /* escolher o boleto de um comprovante (lista com pesquisa) */
+  function escolherBoleto(c, cands, atual, pronto, extra) {
+    var w = document.createElement("div"); w.id = "bxEmp";
+    var Ls = cands.slice().sort(function (x, y) { var px = pontos(c, x).s, py = pontos(c, y).s; return (py - px) || (Math.abs((x.valor || 0) - (c.valor || 0)) - Math.abs((y.valor || 0) - (c.valor || 0))); });
+    function linhas(q) {
+      var k = chaveF(q), dg = String(q || "").replace(/\D/g, "");
+      var f = Ls.filter(function (b) { if (!q) return true; var t = chaveF(nomeB(b) + " " + (b.fornecedor || "") + " " + (b.notaNum || "")); return (k && t.indexOf(k) >= 0) || (dg && String(Math.round((b.valor || 0) * 100)).indexOf(dg) === 0); }).slice(0, 60);
+      return f.map(function (b) { var ig = Math.abs((b.valor || 0) - (c.valor || 0)) < 0.015, fe = fotoB(b); return '<button type="button" class="bx-ge' + (atual && atual.id === b.id ? " on" : "") + '" data-b="' + esc(b.id) + '"><span class="bx-lg" style="width:40px;height:40px' + (fe ? ";background-image:url(" + fe + ")" : "") + '">' + (fe ? "" : "🏢") + "</span><b>" + esc(nomeB(b)) + '<small style="display:block;font-weight:400;font-size:11px;color:#8ea3c7">venc ' + br(b.vencimento) + (b.parcela && b.parcela !== "1/1" ? " · parcela " + esc(b.parcela) : "") + (ehPago(b) ? " · já pago, sem comprovante" : "") + "</small></b><i" + (ig ? "" : ' style="color:#e8eefc"') + ">" + R(b.valor) + (ig ? " ✓" : "") + "</i></button>"; }).join("") || '<div class="bx-vz">Nenhum boleto com essa pesquisa.</div>';
+    }
+    w.innerHTML = '<div class="bx-sh" style="max-height:90vh"><div class="bx-gr"></div><div class="bx-hd"><div style="flex:1"><b>🔎 Qual boleto foi pago?</b><small>Comprovante ' + (c.valor ? R(c.valor) : "") + (c.beneficiario ? " · " + esc(c.beneficiario) : "") + (c.data ? " · pago " + br(c.data) : "") + '</small></div><button type="button" class="bx-x" data-q="x">✕</button></div>' +
+      '<div class="bx-in" style="margin:10px 0 8px"><input id="bxPkQ" placeholder="🔍 empresa ou valor (ex.: 440)"></div><div id="bxPkL">' + linhas("") + "</div>" +
+      '<div class="bx-bt"><button type="button" class="n" data-q="fora">' + (extra === "desligar" ? "Desligar: deixar sem boleto" : "Deixar sem boleto (vai para 🔎 Conferir)") + "</button></div></div>";
+    document.body.appendChild(w);
+    w.querySelector("#bxPkQ").addEventListener("input", function () { w.querySelector("#bxPkL").innerHTML = linhas(this.value); });
+    w.addEventListener("click", function (e) {
+      if (e.target === w) return w.remove();
+      var x = e.target.closest("[data-q],[data-b]"); if (!x) return;
+      if (x.dataset.q === "x") return w.remove();
+      w.remove();
+      if (x.dataset.q === "fora") return pronto("fora");
+      pronto(cands.filter(function (b) { return b.id === x.dataset.b; })[0] || null);
+    });
+  }
+
+  /* ---------- 🏷️ tela de apelidos ---------- */
+  function telaApelidos() {
+    var o = $("bxSh"); if (o) o.remove();
+    o = document.createElement("div"); o.id = "bxSh";
+    function desenha() {
+      var a = apelidos();
+      o.innerHTML = '<div class="bx-sh"><div class="bx-gr"></div><div class="bx-hd"><div style="flex:1"><b>🏷️ Apelidos de fornecedor</b><small>Grupo do app = nome que vem no boleto ou no comprovante. Assim o pagamento sempre cai no boleto certo.</small></div><button type="button" class="bx-x" data-a="x">✕</button></div>' +
+        (a.length ? a.map(function (p, i) { var f = fotoGrupo(p.g); return '<div class="bx-ap"><span class="bx-lg" style="width:40px;height:40px' + (f ? ";background-image:url(" + f + ")" : "") + '">' + (f ? "" : "🏢") + '</span><div class="bx-t"><b>' + esc(p.g) + '</b><small><span style="color:#4ade80;font-weight:900">= </span>' + esc(p.n) + '</small></div><button type="button" data-a="del" data-i="' + i + '">🗑</button></div>'; }).join("") : '<div class="bx-vz">Nenhum apelido.</div>') +
+        '<div class="bx-bt"><button type="button" data-a="add">➕ ADICIONAR APELIDO</button></div></div>';
+    }
+    desenha(); document.body.appendChild(o);
+    o.addEventListener("click", function (e) {
+      if (e.target === o) return o.remove();
+      var x = e.target.closest("[data-a]"); if (!x) return; var a = x.getAttribute("data-a");
+      if (a === "x") return o.remove();
+      if (a === "del") { var L = apelidos().slice(), p = L[+x.getAttribute("data-i")]; if (!p || !confirm("Tirar o apelido?\n" + p.g + " = " + p.n)) return; L.splice(+x.getAttribute("data-i"), 1); salvaApelidos(L); desenha(); return pintar(); }
+      if (a === "add") {
+        escolherEmpresa({ fornecedor: "", valor: 0, __so: 1 }, null, function (g) {
+          if (!g) return;
+          var n = prompt("Nome que vem no boleto ou no comprovante para " + g + ":\n(ex.: COMPAR CIA PARAENSE DE REFRIGERANTE)", "");
+          n = String(n || "").trim().toUpperCase(); if (!n) return;
+          var L = apelidos().slice(); L.push({ g: g, n: n }); salvaApelidos(L); desenha(); pintar();
+        });
+      }
+    });
+  }
+
+  /* ---------- 🔎 conferir ---------- */
+  function dupOk() { try { return JSON.parse(localStorage.getItem(KDU) || "{}") || {}; } catch (e) { return {}; } }
+  function conferir(L) {
+    var semC = L.filter(function (b) { return ehPago(b) && !temComp(b); });
+    var g = {}, ok = dupOk();
+    L.forEach(function (b) { if (!b.vencimento || !(Number(b.valor) > 0)) return; var k = b.vencimento + "|" + Math.round(Number(b.valor) * 100) + "|" + chaveF(nomeB(b)).split(" ")[0]; (g[k] = g[k] || []).push(b); });
+    var dups = Object.keys(g).filter(function (k) { if (g[k].length < 2) return false; var ids = g[k].map(function (b) { return b.id; }).sort().join(","); return !ok[ids]; }).map(function (k) { return g[k]; });
+    var cs = compSem().filter(function (z) { return !z.ok; });
+    return { semC: semC, dups: dups, cs: cs, n: semC.length + dups.length + cs.length };
+  }
+  function conferirHtml(L, h) {
+    var c = conferir(L), s = "";
+    function soma(a) { return a.reduce(function (t, b) { return t + (Number(b.valor) || 0); }, 0); }
+    s += '<div class="bx-h" style="color:#fbbf24">🔎 Conferir · ' + c.n + (c.n === 1 ? " aviso" : " avisos") + '</div><div style="padding:0 14px"><button type="button" data-f="voltar" style="border:0;background:#13213d;color:#9cc7ff;border-radius:10px;padding:6px 11px;font:inherit;font-weight:800;font-size:12px">← voltar para os dias</button></div>';
+    if (!c.n) return s + '<div class="bx-vz">✅ Tudo certo. Nenhum aviso.</div>';
+    if (c.cs.length) {
+      s += '<div class="bx-h" style="color:#facc15">❓ Comprovante sem boleto · ' + c.cs.length + " <span>" + R(c.cs.reduce(function (t, z) { return t + (z.valor || 0); }, 0)) + "</span></div>";
+      c.cs.slice().sort(function (a, b) { return b.em - a.em; }).forEach(function (z) {
+        s += '<div class="bx-cr y" style="margin:6px 12px"><div class="bx-crh"><b>❓ ' + esc(z.nome || "Comprovante") + "</b><b>" + (z.valor ? R(z.valor) : "—") + "</b></div><small>" + (z.data ? "pago " + br(z.data) : "data não lida") + " · lido em " + new Date(z.em).toLocaleDateString("pt-BR") + '</small><div class="bx-rb" style="margin:8px 0 0"><button type="button" data-cs="ver" data-id="' + esc(z.id) + '">👁 VER</button><button type="button" class="b" data-cs="lig" data-id="' + esc(z.id) + '">🔎 ESCOLHER BOLETO</button><button type="button" data-cs="ok" data-id="' + esc(z.id) + '">✓ JÁ RESOLVI</button></div></div>';
+      });
+    }
+    if (c.dups.length) {
+      s += '<div class="bx-h r">🔁 Parece duplicado · ' + c.dups.length + "</div>";
+      c.dups.forEach(function (a) {
+        s += '<small style="display:block;padding:2px 14px;color:#fca5a5;font-size:11.5px">' + esc(nomeB(a[0])) + " · " + a.length + " boletos de " + R(a[0].valor) + " no mesmo dia " + brC(a[0].vencimento) + ". Abra um e toque em APAGAR se for repetido.</small>" + a.map(function (b) { return cartao(b, h); }).join("") +
+          '<div class="bx-rb" style="margin:0 12px 8px"><button type="button" data-du="' + esc(a.map(function (b) { return b.id; }).sort().join(",")) + '">👍 NÃO É DUPLICADO</button></div>';
+      });
+    }
+    if (c.semC.length) {
+      s += '<div class="bx-h" style="color:#fbbf24">📎 Pago sem comprovante · ' + c.semC.length + " <span>" + R(soma(c.semC)) + '</span></div><small style="display:block;padding:0 14px 2px;color:#9cb2d8;font-size:11.5px">Toque no boleto e depois em 📎 ANEXAR COMPROVANTE, ou use ⋯ → 📎 Ler comprovantes.</small>';
+      c.semC.slice().sort(function (a, b) { return String(b.pagoEm || b.vencimento) < String(a.pagoEm || a.vencimento) ? -1 : 1; }).forEach(function (b) { s += cartao(b, h); });
+    }
+    return s;
+  }
+  async function acaoConferir(x) {
+    if (x.hasAttribute("data-du")) { var ok = dupOk(); ok[x.getAttribute("data-du")] = Date.now(); try { localStorage.setItem(KDU, JSON.stringify(ok)); } catch (e) {} return pintar(); }
+    var a = x.getAttribute("data-cs"), id = x.getAttribute("data-id"), sem = compSem(), z = sem.filter(function (q) { return q.id === id; })[0]; if (!z) return;
+    if (a === "ok") { if (!confirm("Tirar este aviso?\n" + (z.nome || "Comprovante") + " · " + R(z.valor) + "\n\nO comprovante continua guardado no celular.")) return; z.ok = Date.now(); salvaCompSem(sem); return pintar(); }
+    if (a === "ver") {
+      var v = null; try { v = await window.__agendaDados.arquivo(z.arq); } catch (e) {}
+      if (typeof v !== "string") return msg("Não achei o arquivo deste comprovante.");
+      var w = document.createElement("div"); w.style.cssText = "position:fixed;inset:0;z-index:2147483300;background:#000;display:flex;align-items:center;justify-content:center";
+      w.innerHTML = (/^data:image/.test(v) ? '<img src="' + v + '" style="max-width:100%;max-height:100%;object-fit:contain">' : '<iframe src="' + v + '" style="width:100%;height:100%;border:0;background:#fff"></iframe>') + '<button type="button" style="position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;border:0;border-radius:10px;padding:10px 14px;font-weight:900;background:#13213d;color:#fff">✕ FECHAR</button>';
+      w.onclick = function () { w.remove(); }; document.body.appendChild(w); return;
+    }
+    if (a === "lig") {
+      var L = await lista(), cands = L.filter(function (b) { return !ehPago(b) || !temComp(b); }), c = { valor: z.valor, data: z.data, vencimento: z.venc, beneficiario: z.nome, boleto: z.barras ? { barras: z.barras } : null };
+      escolherBoleto(c, cands, null, async function (b) {
+        if (!b || b === "fora") return;
+        var v2 = null; try { v2 = await window.__agendaDados.arquivo(z.arq); } catch (e) {}
+        var arq = {}, k = "c_" + b.id; if (typeof v2 === "string") { arq[k] = v2; b.arqComprovante = k; }
+        if (!ehPago(b)) b.pagoEm = z.data || hoje(); b.status = "pago";
+        await salvarB(b, arq); try { await guardaArq(z.arq, null); } catch (e) {}
+        salvaCompSem(compSem().filter(function (q) { return q.id !== z.id; })); badge(); await pintar(); msg("✅ " + nomeB(b) + " · " + R(b.valor) + " marcado como pago, com o comprovante.");
+      }, "");
+    }
+  }
   /* o botão Agenda sai do Menu: a tela de Boletos faz tudo (os boletos continuam guardados) */
   var cssAg = document.createElement("style"); cssAg.textContent = "#agMenuBtn{display:none!important}"; document.head.appendChild(cssAg);
-  window.__bxTela = { mais: maisOpcoes, abrir: abrir, pintar: pintar, folha: folha, lerBoletos: lerBoletos, badge: badge };
+  window.__bxTela = { mais: maisOpcoes, abrir: abrir, pintar: pintar, folha: folha, lerBoletos: lerBoletos, badge: badge, lerTodos: lerTodos, apelidos: apelidos, grupoPorApelido: grupoPorApelido, conferir: conferir };
 })();
 
 </script>
