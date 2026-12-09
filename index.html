@@ -3468,6 +3468,11 @@ html body #homeDashboard#homeDashboard #homeCatalogSummary .home-summary-stats.h
 #ti2 .ti2-gs{flex:0 0 auto!important;min-height:0!important;gap:8px}
 #ti2 .ti2-g1{flex:1 1 0;border-radius:14px;display:flex;flex-direction:column;min-width:0}
 #ti2 .ti2-g1 .ti2-gimg,#ti2 .ti2-g1 .ti2-sem{position:relative!important;inset:auto!important;width:100%;aspect-ratio:1/1;background-size:contain!important;background-position:center!important}
+/* v195: a imagem do fornecedor aparece INTEIRA (sem corte) e as sobras dos lados são preenchidas com a mesma imagem desfocada, no lugar do preto */
+#ti2 .ti2-g1 .ti2-gimg{overflow:hidden!important}
+#ti2 .ti2-g1 .ti2-gimg::before,#ti2 .ti2-g1 .ti2-gimg::after{content:"";position:absolute;inset:0;background-image:inherit;background-position:center;background-repeat:no-repeat}
+#ti2 .ti2-g1 .ti2-gimg::before{background-size:cover;filter:blur(14px) brightness(.55);transform:scale(1.15)}
+#ti2 .ti2-g1 .ti2-gimg::after{background-size:contain}
 #ti2 .ti2-g1 .ti2-gt{position:static!important;background:#0d1628!important;padding:5px 8px 6px!important;border-top:1px solid #233761}
 #ti2 .ti2-g1 .ti2-gt b{font-size:12px!important}
 #ti2 .ti2-g1 .ti2-gt small{font-size:10px}
@@ -30407,12 +30412,12 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
 /* v164: Menu com visual moderno — mesmo tamanho e lugar; só o visual e a ordem mudam */
 (function () {
   var SEC = [
-    ["COMPRAS E NOTAS", "v", ["calcMenuBtn", "Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
+    ["COMPRAS E NOTAS", "v", ["calcMenuBtn", "Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "scanMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
     ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn", "temaMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
-  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨", calcMenuBtn: "🧮" };
+  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", scanMenuBtn: "📷", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨", calcMenuBtn: "🧮" };
   var css = document.createElement("style"); css.id = "menu-moderno-css";
   css.textContent =
     "#navMore.mm{max-height:592px!important;background:linear-gradient(165deg,rgba(17,27,50,.97),rgba(4,8,16,.98))!important;border:1px solid #2b3f66!important;box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 0 1px rgba(96,165,250,.08) inset!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-y:auto!important;align-content:start;scrollbar-width:none}" +
@@ -30584,7 +30589,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   if (window.__v170) return; window.__v170 = true;
   function $(i) { return document.getElementById(i); }
   var TABS = [
-    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
+    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
     ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
@@ -32815,6 +32820,307 @@ html.cx190-on body{overflow:hidden!important}
         };
       })();
     </script>
+
+<style id="scanner-nota-v194-css">
+#scnV194{position:fixed;inset:0;z-index:2147482900;background:#000;color:#eaf0f8;display:flex;flex-direction:column}
+#scnV194 .scn-box{flex:1;display:flex;flex-direction:column;min-height:0;padding:10px;gap:8px;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+#scnV194 .scn-top{display:flex;align-items:center;gap:10px}
+#scnV194 .scn-title b{font-size:16px;display:block}
+#scnV194 .scn-title small{color:#9fb4d8;font-size:12px}
+#scnV194 .scn-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+#scnV194 .scn-item{display:flex;align-items:center;gap:10px;background:#0d1730;border:1px solid #1d2b48;border-radius:12px;padding:8px}
+#scnV194 .scn-item img{width:52px;height:52px;object-fit:cover;border-radius:8px;background:#fff}
+#scnV194 .scn-info{flex:1;font-weight:700;font-size:14px}
+#scnV194 .scn-info small{display:block;color:#9fb4d8;font-weight:400;font-size:11.5px}
+#scnV194 .scn-btn{background:#0d1730;border:1px solid #1d2b48;color:#eaf0f8;border-radius:12px;padding:12px 10px;font-weight:800;font-size:14px;cursor:pointer}
+#scnV194 .scn-btn:active{transform:scale(.98)}
+#scnV194 .scn-mini{padding:9px 10px;font-size:12.5px}
+#scnV194 .scn-danger{color:#fca5a5}
+#scnV194 .scn-main{background:linear-gradient(180deg,#166534,#14532d);border-color:#22c55e;color:#fff;font-size:15px}
+#scnV194 .scn-main:disabled{opacity:.45}
+#scnV194 .scn-row{display:flex;gap:8px}
+#scnV194 .scn-row .scn-btn{flex:1}
+#scnV194 .scn-empty{color:#9fb4d8;text-align:center;padding:26px 10px;font-size:13.5px;line-height:1.5}
+#scnV194 .scn-prog{height:10px;background:#1d2b48;border-radius:6px;overflow:hidden}
+#scnV194 .scn-prog i{display:block;height:100%;background:#22c55e;width:0%;transition:width .25s}
+#scnV194 .scn-prog-txt{font-size:13px;color:#c9d8f2;min-height:18px}
+#scnV194 .scn-res{text-align:center;padding:18px 8px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+#scnV194 .scn-res .scn-big{font-size:17px;font-weight:900}
+#scnV194 .scn-res .scn-msg{font-size:13.5px;color:#c9d8f2;line-height:1.5}
+#scnV194 .scn-res .scn-warn{color:#fcd34d}
+</style>
+<script id="scanner-nota-v194">
+/* v194: 📷 Escanear Nota (fase 1) — digitaliza páginas (nota + boletos) num PDF único
+   pesquisável (OCR pt sob demanda via Tesseract.js). Botão só no Menu (COMPRAS E NOTAS).
+   Não lança nota nem mexe em nenhuma tela/função existente. */
+(function () {
+  "use strict";
+  if (window.__scannerNotaV194) return; window.__scannerNotaV194 = true;
+  function $(i) { return document.getElementById(i); }
+  var TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  var TESS_WORKER = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js";
+  var TESS_LANG = "https://cdn.jsdelivr.net/npm/@tesseract.js-data/por/4.0.0";
+  var MAXDIM = 2200;
+
+  /* ---------- botão no Menu (mesmo padrão dos vizinhos) ---------- */
+  function instalar() {
+    var m = $("navMore"); if (!m) return false; if ($("scanMenuBtn")) return true;
+    var b = document.createElement("button"); b.type = "button"; b.id = "scanMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span>Escanear Nota</span>';
+    b.addEventListener("click", function () {
+      try { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else m.classList.remove("open"); } catch (e) {}
+      abrir();
+    });
+    m.appendChild(b); return true;
+  }
+  instalar(); setInterval(function () { if (!$("scanMenuBtn")) instalar(); }, 2000);
+  window.__escanearNota = abrir;
+
+  /* ---------- utilidades ---------- */
+  function toast(msg) {
+    try {
+      var d = document.createElement("div");
+      d.style.cssText = "position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:2147482990;background:#0d1730;border:1px solid #22c55e;color:#dcfce7;padding:10px 14px;border-radius:12px;font-weight:800;font-size:14px;max-width:86vw;text-align:center";
+      d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2800);
+    } catch (e) {}
+  }
+  function nomeArquivo() {
+    var d = new Date(), p = function (v) { return String(v).padStart(2, "0"); };
+    return "nota-escaneada-" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".pdf";
+  }
+  function fileToCanvas(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight, r = Math.min(1, MAXDIM / Math.max(w, h));
+          var cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.round(w * r)); cv.height = Math.max(1, Math.round(h * r));
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          URL.revokeObjectURL(url); res(cv);
+        } catch (e) { URL.revokeObjectURL(url); rej(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("não consegui abrir a foto")); };
+      img.src = url;
+    });
+  }
+  function thumb(cv) {
+    var th = document.createElement("canvas"), r = 150 / Math.max(cv.width, cv.height);
+    th.width = Math.max(1, Math.round(cv.width * r)); th.height = Math.max(1, Math.round(cv.height * r));
+    th.getContext("2d").drawImage(cv, 0, 0, th.width, th.height);
+    return th.toDataURL("image/jpeg", 0.7);
+  }
+  function girar(pg) {
+    var cv = document.createElement("canvas");
+    cv.width = pg.cv.height; cv.height = pg.cv.width;
+    var c = cv.getContext("2d");
+    c.translate(cv.width / 2, cv.height / 2); c.rotate(Math.PI / 2);
+    c.drawImage(pg.cv, -pg.cv.width / 2, -pg.cv.height / 2);
+    pg.cv = cv; pg.th = thumb(cv);
+  }
+
+  /* ---------- OCR sob demanda (Tesseract.js + por) ---------- */
+  var tessPromise = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tessPromise) return tessPromise;
+    tessPromise = new Promise(function (res, rej) {
+      var s = document.createElement("script"); s.src = TESS_URL; s.async = true;
+      s.onload = function () { if (window.Tesseract) res(window.Tesseract); else rej(new Error("leitor de texto não carregou")); };
+      s.onerror = function () { tessPromise = null; rej(new Error("sem conexão para baixar o leitor de texto")); };
+      document.head.appendChild(s);
+    });
+    return tessPromise;
+  }
+  function comTimeout(p, ms, msg) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error(msg)); }, ms); })]);
+  }
+  async function ocrPagina(T, cv, onProg) {
+    var worker = await comTimeout(T.createWorker("por", 1, {
+      workerPath: TESS_WORKER, langPath: TESS_LANG,
+      logger: function (m) { if (m && m.status === "recognizing text" && onProg) onProg(m.progress || 0); }
+    }), 120000, "tempo esgotado preparando o leitor de texto");
+    try {
+      var out = await comTimeout(worker.recognize(cv, {}, { blocks: true, text: true }), 180000, "tempo esgotado lendo a página");
+      var d = (out && out.data) || {}, words = [];
+      if (d.blocks) d.blocks.forEach(function (bl) { (bl.paragraphs || []).forEach(function (pa) { (pa.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (w) { if (w.text && w.bbox) words.push({ t: w.text, x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }); }); }); }); });
+      if (!words.length && d.text) {
+        var linhas = d.text.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean), lh = cv.height / Math.max(linhas.length, 1);
+        linhas.forEach(function (ln, i) { words.push({ t: ln, x0: 0, y0: Math.round(i * lh), x1: cv.width, y1: Math.round((i + 1) * lh) }); });
+      }
+      return words;
+    } finally { try { await worker.terminate(); } catch (e) {} }
+  }
+
+  /* ---------- PDF pesquisável: imagem + camada de texto invisível ---------- */
+  function u8(s) { var a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function latin(s) { var o = ""; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); o += (c >= 32 && c <= 255) ? s[i] : " "; } return o.trim(); }
+  function escPdf(s) { return s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+  async function buildPdf(paginas) {
+    var parts = [], off = 0, xref = [], n = paginas.length, FONT = 3 + n * 3;
+    function push(b) { if (typeof b === "string") b = u8(b); parts.push(b); off += b.length; }
+    function obj(id, body) { xref[id] = off; push(id + " 0 obj\n"); push(body); push("\nendobj\n"); }
+    push("%PDF-1.4\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    var kids = []; for (var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+    obj(2, "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>");
+    for (var i = 0; i < n; i++) {
+      var pg = paginas[i], cv = pg.cv, paisagem = cv.width > cv.height;
+      var pw = paisagem ? 842 : 595, ph = paisagem ? 595 : 842, M = 24;
+      var s = Math.min((pw - 2 * M) / cv.width, (ph - 2 * M) / cv.height);
+      var dw = cv.width * s, dh = cv.height * s, x0 = (pw - dw) / 2, y0 = (ph - dh) / 2, id = 3 + i * 3;
+      var jpg = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, "image/jpeg", 0.88); });
+      var bytes = new Uint8Array(await jpg.arrayBuffer());
+      obj(id, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pw + " " + ph + "] /Resources << /XObject << /Im0 " + (id + 2) + " 0 R >> /Font << /F1 " + FONT + " 0 R >> >> /Contents " + (id + 1) + " 0 R >>");
+      var cs = "q " + r2(dw) + " 0 0 " + r2(dh) + " " + r2(x0) + " " + r2(y0) + " cm /Im0 Do Q\n";
+      (pg.words || []).forEach(function (w) {
+        var txt = latin(w.t); if (!txt) return;
+        var ww = (w.x1 - w.x0) * s, wh = (w.y1 - w.y0) * s; if (ww <= 0 || wh <= 0) return;
+        var fs = Math.max(4, wh * 0.92), est = fs * 0.52 * txt.length;
+        var tz = Math.max(30, Math.min(400, ww / Math.max(est, 1) * 100));
+        cs += "BT /F1 " + r2(fs) + " Tf 3 Tr " + r2(tz) + " Tz 1 0 0 1 " + r2(x0 + w.x0 * s) + " " + r2(y0 + (cv.height - w.y1) * s) + " Tm (" + escPdf(txt) + ") Tj ET\n";
+      });
+      obj(id + 1, "<< /Length " + u8(cs).length + " >>\nstream\n" + cs + "\nendstream");
+      xref[id + 2] = off;
+      push((id + 2) + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + cv.width + " /Height " + cv.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + bytes.length + " >>\nstream\n");
+      push(bytes); push("\nendstream\nendobj\n");
+    }
+    obj(FONT, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    var total = FONT + 1, xo = off, x = "xref\n0 " + total + "\n0000000000 65535 f \n";
+    for (var i = 1; i < total; i++) x += String(xref[i] || 0).padStart(10, "0") + " 00000 n \n";
+    push(x + "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xo + "\n%%EOF");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+
+  /* ---------- tela do scanner ---------- */
+  var pages = [], pdfBlob = null, pdfNome = "";
+  function abrir() {
+    if ($("scnV194")) return;
+    pages = []; pdfBlob = null; pdfNome = "";
+    var ov = document.createElement("div"); ov.id = "scnV194";
+    ov.innerHTML =
+      '<div class="scn-box">' +
+        '<div class="scn-top"><button type="button" class="scn-btn scn-mini" data-a="x">✖ CANCELAR</button>' +
+        '<div class="scn-title"><b>📷 Escanear Nota</b><small id="scnSub">Nota primeiro, boletos depois — tudo num PDF só</small></div></div>' +
+        '<div id="scnMain" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">' +
+          '<div id="scnList" class="scn-list"></div>' +
+          '<input id="scnInCam" type="file" accept="image/*" capture="environment" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
+          '<input id="scnInGal" type="file" accept="image/*" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
+          '<div class="scn-row"><button type="button" class="scn-btn" data-a="cam">📸 FOTOGRAFAR PÁGINA</button>' +
+          '<button type="button" class="scn-btn" data-a="gal">🖼️ ESCOLHER FOTO</button></div>' +
+          '<button type="button" class="scn-btn scn-main" data-a="fin" id="scnFin" disabled>✅ CONCLUIR E GERAR PDF</button>' +
+          '<div id="scnProgWrap" hidden><div class="scn-prog-txt" id="scnProgTxt"></div><div class="scn-prog"><i id="scnProgBar"></i></div></div>' +
+        '</div>' +
+        '<div id="scnRes" class="scn-res" hidden></div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    var inCam = ov.querySelector("#scnInCam"), inGal = ov.querySelector("#scnInGal");
+    async function addFiles(files) {
+      for (var i = 0; i < files.length; i++) {
+        try { var cv = await fileToCanvas(files[i]); pages.push({ cv: cv, th: thumb(cv) }); }
+        catch (e) { toast("Erro ao abrir a foto: " + (e && e.message || e)); }
+      }
+      paint();
+    }
+    inCam.onchange = function () { var arr = inCam.files ? Array.prototype.slice.call(inCam.files) : []; inCam.value = ""; if (arr.length) addFiles(arr); };
+    inGal.onchange = function () { var arr = inGal.files ? Array.prototype.slice.call(inGal.files) : []; inGal.value = ""; if (arr.length) addFiles(arr); };
+    ov.addEventListener("click", function (e) {
+      var rot = e.target.closest("[data-rot]"), del = e.target.closest("[data-del]"), b = e.target.closest("[data-a]");
+      if (rot) { girar(pages[+rot.getAttribute("data-rot")]); return paint(); }
+      if (del) { pages.splice(+del.getAttribute("data-del"), 1); return paint(); }
+      if (!b || b.disabled) return;
+      var a = b.getAttribute("data-a");
+      if (a === "x") { if (!pages.length || confirm("Descartar as páginas escaneadas?")) ov.remove(); }
+      else if (a === "cam") inCam.click();
+      else if (a === "gal") inGal.click();
+      else if (a === "fin") gerar(ov);
+      else if (a === "share") compartilhar();
+      else if (a === "save") baixar();
+      else if (a === "back") ov.remove();
+    });
+    paint();
+  }
+  function paint() {
+    var ov = $("scnV194"); if (!ov) return;
+    ov.querySelector("#scnSub").textContent = pages.length ? pages.length + " página(s) — na ordem em que entraram" : "Nota primeiro, boletos depois — tudo num PDF só";
+    ov.querySelector("#scnList").innerHTML = pages.length ? pages.map(function (p, i) {
+      return '<div class="scn-item"><img alt="" src="' + p.th + '"><span class="scn-info">Página ' + (i + 1) + '<small>' + p.cv.width + ' × ' + p.cv.height + ' px</small></span>' +
+        '<button type="button" class="scn-btn scn-mini" data-rot="' + i + '">🔄 GIRAR</button>' +
+        '<button type="button" class="scn-btn scn-mini scn-danger" data-del="' + i + '">🗑️</button></div>';
+    }).join("") : '<div class="scn-empty">Toque em FOTOGRAFAR PÁGINA para tirar a foto da nota,<br>ou em ESCOLHER FOTO para pegar da galeria.<br><br>Escaneie a nota primeiro e os boletos depois:<br>no fim, tudo vira <b>um PDF só</b>.</div>';
+    ov.querySelector("#scnFin").disabled = !pages.length;
+  }
+  function setProg(ov, txt, frac) {
+    var w = ov.querySelector("#scnProgWrap"); if (w) w.hidden = false;
+    ov.querySelector("#scnProgTxt").textContent = txt;
+    ov.querySelector("#scnProgBar").style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%";
+  }
+  async function gerar(ov) {
+    if (!pages.length) return;
+    var fin = ov.querySelector("#scnFin"); fin.disabled = true; fin.textContent = "⏳ GERANDO…";
+    var n = pages.length, T = null, textoOk = false, totalPalavras = 0;
+    try {
+      setProg(ov, "Preparando o leitor de texto (OCR)…", 0.02);
+      try { T = await comTimeout(loadTesseract(), 60000, "tempo esgotado baixando o leitor de texto"); }
+      catch (e) { T = null; }
+      var prontas = [];
+      for (var i = 0; i < n; i++) {
+        var words = null;
+        if (T) {
+          (function (idx) { setProg(ov, "Lendo página " + (idx + 1) + " de " + n + "…", idx / n); })(i);
+          try {
+            words = await ocrPagina(T, pages[i].cv, (function (idx) { return function (pr) { setProg(ov, "Lendo página " + (idx + 1) + " de " + n + "…", (idx + pr) / n); }; })(i));
+            if (words && words.length) { textoOk = true; totalPalavras += words.length; }
+          } catch (e) { T = null; words = null; }
+        }
+        prontas.push({ cv: pages[i].cv, words: words });
+      }
+      setProg(ov, "Montando o PDF…", 0.97);
+      pdfBlob = await buildPdf(prontas);
+      pdfNome = nomeArquivo();
+      setProg(ov, "Pronto!", 1);
+      mostrarResultado(ov, n, textoOk);
+    } catch (er) {
+      toast("Erro ao gerar o PDF: " + (er && er.message || er));
+      fin.disabled = false; fin.textContent = "✅ CONCLUIR E GERAR PDF";
+      ov.querySelector("#scnProgWrap").hidden = true;
+    }
+  }
+  function mostrarResultado(ov, n, textoOk) {
+    ov.querySelector("#scnMain").style.display = "none";
+    ov.querySelector(".scn-top").style.display = "none";
+    var r = ov.querySelector("#scnRes"); r.hidden = false;
+    r.innerHTML =
+      '<div class="scn-big">✅ Nota digitalizada</div>' +
+      '<div class="scn-msg">' + n + " página(s) num PDF só<br><b>" + pdfNome + "</b> · " + Math.max(1, Math.round(pdfBlob.size / 1024)) + " KB</div>" +
+      (textoOk
+        ? '<div class="scn-msg">✔ Texto reconhecido — dá pra <b>selecionar e copiar</b> as letras do PDF.</div>'
+        : '<div class="scn-msg scn-warn">⚠ Esta cópia ficou <b>sem o texto selecionável</b> (o leitor de texto não funcionou — confira a internet e tente de novo). O PDF com as imagens foi gerado normalmente.</div>') +
+      '<button type="button" class="scn-btn scn-main" data-a="share">📤 COMPARTILHAR</button>' +
+      '<button type="button" class="scn-btn" data-a="save">💾 SALVAR</button>' +
+      '<button type="button" class="scn-btn" data-a="back">✔ VOLTAR AO MENU</button>';
+  }
+  function baixar() {
+    if (!pdfBlob) return;
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(pdfBlob); a.download = pdfNome;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 4000);
+  }
+  function compartilhar() {
+    if (!pdfBlob) return;
+    try {
+      var f = new File([pdfBlob], pdfNome, { type: "application/pdf" });
+      if (navigator.canShare && navigator.canShare({ files: [f] }) && navigator.share) {
+        navigator.share({ files: [f], title: pdfNome }).catch(function () {});
+        return;
+      }
+    } catch (e) {}
+    baixar();
+  }
+})();
+</script>
 
 </body>
 </html>
