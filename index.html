@@ -33587,5 +33587,331 @@ html.cx190-on body{overflow:hidden!important}
 })();
 </script>
 
+<!-- ============================================================
+     FUNÇÃO v197 — 📸 Ler validade e lote pela foto (Editar produto)
+     O Joel fotografa bem de perto a parte impressa da embalagem
+     (onde está VAL/VENC e LOTE); o app lê com OCR (Tesseract.js +
+     por, sob demanda, igual ao scanner), mostra uma tela de
+     conferência com a foto e os campos pré-preenchidos, e só
+     salva quando ele toca em ✅ SALVAR NO PRODUTO.
+
+     LIGAÇÃO (detalhes em LIGACAO.md):
+     1) Este bloco entra no fim do <body>, DEPOIS do script da
+        fase 2 (id="leitor-nota-v195") e imediatamente antes de
+        </body>. É a ÚNICA edição — nenhum outro trecho do app
+        muda: o botão é injetado em tempo de execução, logo depois
+        do campo de validade (#ev) da tela Editar produto.
+     2) Salvar usa o MESMO caminho do app para validade lida da
+        embalagem (a rotina de offerValidity do barcode-scan):
+        grava produto.validade e produto.lote em todos os
+        cadastros de mesmo nome, registra o lote em
+        window.__lotes.registrar(...) e persiste com
+        window.save(). Também preenche o #ev do formulário
+        aberto, igual ao fillValidity do app — um ATUALIZAR
+        depois mantém o valor. A tela 📅 Validades
+        (painel-validade) lê exatamente esses campos.
+     3) A foto passa pela tela de recorte do v196
+        (window.__scnRecorteV196) quando ela está presente —
+        mesmo gesto do scanner; sem ela, a foto vai como está.
+     ============================================================ -->
+<style id="validade-foto-v197-css">
+#valFotoV197{position:fixed;inset:0;z-index:2147483200;background:#03060b;color:#eaf0f8;display:none;flex-direction:column;font-family:inherit;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+#valFotoV197.aberto{display:flex}
+#valFotoV197 .vf-top b{font-size:17px;display:block}
+#valFotoV197 .vf-top small{color:#9fb4d8;font-size:12.5px;line-height:1.45;display:block;margin-top:3px}
+#valFotoV197 .vf-prod{font-size:13px;font-weight:800;color:#8ff0bd;margin-top:6px;word-break:break-word}
+#valFotoV197 .vf-meio{flex:1;min-height:0;overflow-y:auto;margin-top:10px}
+#valFotoV197 .vf-btn{display:block;width:100%;background:#0d1730;border:1px solid #1d2b48;color:#eaf0f8;border-radius:12px;padding:14px 10px;font-weight:800;font-size:15px;cursor:pointer;margin-top:10px}
+#valFotoV197 .vf-btn:active{transform:scale(.99)}
+#valFotoV197 .vf-main{background:linear-gradient(180deg,#166534,#14532d);border-color:#22c55e;color:#fff}
+#valFotoV197 .vf-foto{width:100%;border-radius:10px;border:1px solid #1d2c3f;display:block}
+#valFotoV197 label.vf-lb{display:block;font-size:12.5px;font-weight:800;color:#9fb4d8;margin:12px 0 5px}
+#valFotoV197 input.vf-in{width:100%;box-sizing:border-box;background:#070d15;border:1px solid #1d2c3f;border-radius:10px;color:#eaf0f8;font-size:16px;padding:11px 10px;color-scheme:dark}
+#valFotoV197 .vf-aviso{background:#1a0f05;border:1px solid #7a4b1f;color:#ffd9a0;border-radius:10px;padding:9px 10px;font-size:13px;line-height:1.45;margin-top:10px}
+#valFotoV197 .vf-load{text-align:center;padding:38px 10px;font-size:15px;color:#c9d8f2;line-height:1.6}
+#valFotoV197 .vf-load .vf-pct{font-size:26px;font-weight:900;color:#8ff0bd}
+#valFotoV197 .vf-top small b{display:inline;font-size:inherit;color:#eaf0f8}
+#valFotoV197 .vf-btn.vf-main{background:linear-gradient(180deg,#166534,#14532d)!important;border-color:#22c55e!important;color:#fff!important}
+</style>
+<script id="validade-foto-v197">
+/* v197: 📸 Ler validade e lote pela foto — botão na tela Editar produto,
+   junto do campo de validade (#ev). OCR sob demanda (Tesseract.js + por,
+   mesmas URLs do scanner v194) + parser determinístico focado em datas
+   (perto de VAL/VENC) e lote (perto de LOTE/L:). NADA é salvo sem a
+   tela de conferência; o salvamento segue a rotina que o próprio app
+   usa para validade lida da embalagem (offerValidity/fillValidity do
+   barcode-scan-script + window.__lotes.registrar + window.save()). */
+(function () {
+  "use strict";
+  if (window.__validadeFotoV197) return; window.__validadeFotoV197 = true;
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
+  var TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  var TESS_WORKER = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js";
+  var TESS_LANG = "https://cdn.jsdelivr.net/npm/@tesseract.js-data/por/4.0.0";
+
+  /* ================= parser determinístico ================= */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function montaISO(d, m, y) {
+    d = +d; m = +m; y = +y; if (y < 100) y += 2000;
+    if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= 31) || !(y >= 2024 && y <= 2040)) return null;
+    if (d > new Date(y, m, 0).getDate()) return null;
+    return y + "-" + pad2(m) + "-" + pad2(d);
+  }
+  function mesAnoISO(m, y) {
+    m = +m; y = +y; if (y < 100) y += 2000;
+    if (!(m >= 1 && m <= 12) || !(y >= 2024 && y <= 2040)) return null;
+    return y + "-" + pad2(m) + "-" + pad2(new Date(y, m, 0).getDate());
+  }
+  function ocorrencias(S, re) { var out = [], m; re.lastIndex = 0; while ((m = re.exec(S))) out.push({ ini: m.index, fim: m.index + m[0].length }); return out; }
+  function distMin(c, lista) {
+    var d = Infinity;
+    lista.forEach(function (k) { var g = c.ini >= k.fim ? c.ini - k.fim : (k.ini >= c.fim ? k.ini - c.fim : 0); if (g < d) d = g; });
+    return d;
+  }
+  function limpaLoteLido(cap) {
+    var toks = String(cap || "").toUpperCase().split(/\s+/).filter(Boolean), out = [];
+    for (var i = 0; i < toks.length && out.length < 2; i++) {
+      var t = toks[i].replace(/^[^A-Z0-9]+|[^A-Z0-9\-\/\.]+$/g, "");
+      if (!t) continue;
+      if (/^(VAL|VALIDADE|VENC|VENCIMENTO|VENCE|FAB|FABRICACAO|DATA|PESO|CONTEM)$/.test(t)) break;
+      if (/^\d{1,2}[\/.\-]\d{1,2}([\/.\-]\d{2,4})?$/.test(t)) break; /* é uma data, não lote */
+      out.push(t);
+    }
+    var lote = out.join(" ").slice(0, 20).trim();
+    if (lote.length < 2 || !/\d/.test(lote)) return "";
+    return lote;
+  }
+  function parseValidade(textoBruto) {
+    var S = String(textoBruto || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+    /* conserto leve de OCR: letra O colada em dígito/separador de data vira 0 */
+    S = S.replace(/([0-9])O(?=[0-9])/g, "$10").replace(/([\/.\-])O(?=[0-9])/g, "$10").replace(/([0-9])O(?=[\/.\-])/g, "$10");
+    var kwVal = ocorrencias(S, /\b(VALIDADE|VENCIMENTO|VENC|VENCE|VAL|CONSUMIR|CONSUMO)\b/g);
+    var kwFab = ocorrencias(S, /\b(FABRICACAO|FABRICADO|FAB)\b/g);
+    var cands = [], m;
+    var reFull = /(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4}|\d{2})\b/g;
+    while ((m = reFull.exec(S))) { var iso = montaISO(m[1], m[2], m[3]); if (iso) cands.push({ ini: m.index, fim: m.index + m[0].length, iso: iso, soMesAno: false }); }
+    function sobrepoe(c) { return cands.some(function (x) { return c.ini < x.fim && x.ini < c.fim; }); }
+    var reMY = /(\d{1,2})\s*[\/.\-]\s*(\d{4})\b/g;
+    while ((m = reMY.exec(S))) { var c1 = { ini: m.index, fim: m.index + m[0].length }; if (sobrepoe(c1)) continue; var i1 = mesAnoISO(m[1], m[2]); if (i1) cands.push({ ini: c1.ini, fim: c1.fim, iso: i1, soMesAno: true }); }
+    var MESES = { JAN: 1, FEV: 2, MAR: 3, ABR: 4, MAI: 5, JUN: 6, JUL: 7, AGO: 8, SET: 9, OUT: 10, NOV: 11, DEZ: 12 };
+    var reDMes = /\b(\d{1,2})\s*[\/.\-]?\s*(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*\.?\s*(?:DE\s*)?[\/.\-]?\s*(20\d{2}|\d{2})\b/g;
+    while ((m = reDMes.exec(S))) { var c3 = { ini: m.index, fim: m.index + m[0].length }; if (sobrepoe(c3)) continue; var i3 = montaISO(m[1], MESES[m[2]], m[3]); if (i3) cands.push({ ini: c3.ini, fim: c3.fim, iso: i3, soMesAno: false }); }
+    var reMes = /\b(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*\.?\s*(?:DE\s*)?[\/.\-]?\s*(20\d{2})\b/g;
+    while ((m = reMes.exec(S))) { var c2 = { ini: m.index, fim: m.index + m[0].length }; if (sobrepoe(c2)) continue; var i2 = mesAnoISO(MESES[m[1]], m[2]); if (i2) cands.push({ ini: c2.ini, fim: c2.fim, iso: i2, soMesAno: true }); }
+    /* correção: a palavra-chave vem ANTES da data ("FAB: 10/11 VAL: 10/05");
+       a etiqueta que vale é a mais próxima à esquerda da data. */
+    function antes(c, lista) { var d = Infinity; lista.forEach(function (k) { if (k.fim <= c.ini && c.ini - k.fim < d) d = c.ini - k.fim; }); return d; }
+    cands.forEach(function (c) {
+      c.dVal = distMin(c, kwVal); c.dFab = distMin(c, kwFab);
+      var pv = antes(c, kwVal), pf = antes(c, kwFab);
+      if (pv <= 60 || pf <= 60) { c.cls = pv <= pf ? "val" : "fab"; if (c.cls === "val") c.dVal = pv; }
+      else c.cls = (c.dVal <= 60 && c.dVal <= c.dFab) ? "val" : (c.dFab <= 60 && c.dFab < c.dVal) ? "fab" : "none";
+    });
+    var avisos = [], esc1 = null, deFab = false;
+    var vals = cands.filter(function (c) { return c.cls === "val"; });
+    var nons = cands.filter(function (c) { return c.cls === "none"; });
+    var fabs = cands.filter(function (c) { return c.cls === "fab"; });
+    if (vals.length) { vals.sort(function (a, b) { return (a.dVal - b.dVal) || (a.iso < b.iso ? 1 : -1); }); esc1 = vals[0]; }
+    else if (nons.length) { nons.sort(function (a, b) { return a.iso < b.iso ? 1 : -1; }); esc1 = nons[0]; if (nons.length > 1) avisos.push("Achei mais de uma data na foto — confira se a escolhida é a validade."); }
+    else if (fabs.length) { esc1 = fabs[0]; deFab = true; avisos.push("⚠️ Só achei data perto de FAB (fabricação) — confira se é mesmo a validade."); }
+    if (esc1 && esc1.soMesAno) avisos.push("⚠️ Na foto só li mês/ano — preenchi o dia com o último dia do mês. Confira o dia.");
+    /* ---- lote ---- */
+    var lote = "", cap = null;
+    var mL = /\b(?:LOTE|LT)\b\s*[:.\-]?\s*([A-Z0-9][A-Z0-9\-\/\. ]{0,19})/.exec(S) || /\bL\s*[:.\-;]\s*([A-Z0-9][A-Z0-9\-\/\. ]{0,19})/.exec(S);
+    if (mL) cap = mL[1];
+    if (cap) lote = limpaLoteLido(cap);
+    if (!lote && window.__lotes && window.__lotes.doTexto) { try { lote = limpaLoteLido(window.__lotes.doTexto(textoBruto)); } catch (e) {} }
+    return { validade: esc1 ? esc1.iso : "", soMesAno: !!(esc1 && esc1.soMesAno), deFab: deFab, lote: lote, avisos: avisos, candidatos: cands.length };
+  }
+
+  /* ================= produto atual e salvamento ================= */
+  function produtoAtual() {
+    var id = null;
+    try { id = (typeof editId !== "undefined") ? editId : null; } catch (e) {}
+    if (id == null) { try { id = window.editId; } catch (e) {} }
+    var db = Array.isArray(window.db) ? window.db : [];
+    if (id != null && id !== "") { for (var i = 0; i < db.length; i++) if (String(db[i].id) === String(id)) return db[i]; }
+    return null;
+  }
+  /* mesmo caminho do app (offerValidity do bip): grava validade/lote em
+     todos os cadastros de mesmo nome, registra o lote e persiste. */
+  function aplicarNoProduto(p, iso, lote) {
+    var db = Array.isArray(window.db) ? window.db : [];
+    var k = norm(p.nome), best = null, n = 0;
+    db.forEach(function (r) {
+      if (r && (r === p || norm(r.nome) === k)) {
+        r.validade = iso; if (lote) r.lote = lote; n++;
+        if (!best || (Number(r.raw) || 0) > (Number(best.raw) || 0)) best = r;
+      }
+    });
+    best = best || p;
+    if (!n) { p.validade = iso; if (lote) p.lote = lote; }
+    try { if (lote && window.__lotes) window.__lotes.registrar(best, lote, iso); } catch (e) {}
+    try { if (typeof window.save === "function") window.save(); else if (typeof v21Write === "function") v21Write(); } catch (e) {}
+    var ev = $("ev");
+    if (ev) { ev.value = iso; ev.dispatchEvent(new Event("change", { bubbles: true })); }
+    return best;
+  }
+  function brData(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; }
+
+  /* ================= OCR (mesmo carregamento do scanner) ================= */
+  var tessPromise = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tessPromise) return tessPromise;
+    tessPromise = new Promise(function (res, rej) {
+      var s = document.createElement("script"); s.src = TESS_URL; s.async = true;
+      s.onload = function () { if (window.Tesseract) res(window.Tesseract); else rej(new Error("leitor de texto não carregou")); };
+      s.onerror = function () { tessPromise = null; rej(new Error("sem conexão para baixar o leitor de texto")); };
+      document.head.appendChild(s);
+    });
+    return tessPromise;
+  }
+  function comTimeout(p, ms, msg) { return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error(msg)); }, ms); })]); }
+  async function ocrTexto(T, cv, onProg) {
+    var worker = await comTimeout(T.createWorker("por", 1, {
+      workerPath: TESS_WORKER, langPath: TESS_LANG,
+      logger: function (mm) { if (mm && mm.status === "recognizing text" && onProg) onProg(mm.progress || 0); }
+    }), 120000, "tempo esgotado preparando o leitor de texto");
+    try {
+      var out = await comTimeout(worker.recognize(cv, {}, { blocks: true, text: true }), 180000, "tempo esgotado lendo a foto");
+      return (out && out.data && out.data.text) || "";
+    } finally { try { await worker.terminate(); } catch (e) {} }
+  }
+  function fileToCanvas(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        try {
+          var sc = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+          var cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.round(img.naturalWidth * sc)); cv.height = Math.max(1, Math.round(img.naturalHeight * sc));
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          URL.revokeObjectURL(url); res(cv);
+        } catch (e) { rej(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("não consegui abrir a foto")); };
+      img.src = url;
+    });
+  }
+
+  /* ================= telas ================= */
+  var ov = null, st = {};
+  function montar() {
+    if (ov) return ov;
+    ov = document.createElement("div"); ov.id = "valFotoV197";
+    ov.innerHTML =
+      '<div class="vf-top"><b>📸 Ler validade pela foto</b>' +
+      '<small>Fotografe <b>bem de perto</b>, só a parte impressa da embalagem — onde está escrito <b>VAL / VENC</b> e o <b>LOTE</b>. Deixe a foto reta e com boa luz.</small>' +
+      '<div class="vf-prod" id="vfProd"></div></div>' +
+      '<div class="vf-meio">' +
+      '<div id="vfStepCap">' +
+      '<button type="button" class="vf-btn vf-main" id="vfCam">📸 FOTOGRAFAR AGORA</button>' +
+      '<button type="button" class="vf-btn" id="vfGal">🖼️ ESCOLHER DA GALERIA</button>' +
+      '<button type="button" class="vf-btn" id="vfCanc1">✖ Cancelar</button>' +
+      '<input type="file" id="vfInCam" accept="image/*" capture="environment" style="display:none">' +
+      '<input type="file" id="vfInGal" accept="image/*" style="display:none">' +
+      '</div>' +
+      '<div id="vfStepLoad" style="display:none"><div class="vf-load">🔎 Lendo a foto…<br><span class="vf-pct" id="vfPct"></span><br><small id="vfLoadMsg">preparando o leitor de texto (baixa uma vez, precisa de internet)</small></div></div>' +
+      '<div id="vfStepConf" style="display:none">' +
+      '<img class="vf-foto" id="vfFoto" alt="foto lida">' +
+      '<div id="vfAvisos"></div>' +
+      '<label class="vf-lb" for="vfData">📅 Data de validade</label>' +
+      '<input class="vf-in" type="date" id="vfData">' +
+      '<label class="vf-lb" for="vfLote">🏷️ Lote</label>' +
+      '<input class="vf-in" type="text" id="vfLote" placeholder="lote (se tiver)" autocomplete="off">' +
+      '<button type="button" class="vf-btn vf-main" id="vfSalvar">✅ SALVAR NO PRODUTO</button>' +
+      '<button type="button" class="vf-btn" id="vfOutra">🔁 Tirar outra foto</button>' +
+      '<button type="button" class="vf-btn" id="vfCanc2">✖ Cancelar</button>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    $("vfCam").addEventListener("click", function () { $("vfInCam").click(); });
+    $("vfGal").addEventListener("click", function () { $("vfInGal").click(); });
+    $("vfCanc1").addEventListener("click", fechar);
+    $("vfCanc2").addEventListener("click", fechar);
+    $("vfOutra").addEventListener("click", function () { passo("cap"); });
+    $("vfSalvar").addEventListener("click", salvar);
+    $("vfInCam").addEventListener("change", function () { var f = this.files && this.files[0]; this.value = ""; if (f) tratarFoto(f); });
+    $("vfInGal").addEventListener("change", function () { var f = this.files && this.files[0]; this.value = ""; if (f) tratarFoto(f); });
+    return ov;
+  }
+  function passo(q) {
+    $("vfStepCap").style.display = q === "cap" ? "" : "none";
+    $("vfStepLoad").style.display = q === "load" ? "" : "none";
+    $("vfStepConf").style.display = q === "conf" ? "" : "none";
+  }
+  function abrir() {
+    montar();
+    st.produto = produtoAtual();
+    $("vfProd").textContent = st.produto ? String(st.produto.nome || "") : "⚠️ Abra a tela Editar produto antes de ler a validade.";
+    passo("cap");
+    ov.classList.add("aberto");
+  }
+  function fechar() { if (ov) ov.classList.remove("aberto"); }
+  async function tratarFoto(file) {
+    try {
+      var cv = await fileToCanvas(file);
+      /* passa pela tela de recorte do v196, se ela estiver no app */
+      ov.classList.remove("aberto");
+      if (window.__scnRecorteV196) { try { cv = await window.__scnRecorteV196(cv); } catch (e) {} }
+      ov.classList.add("aberto");
+      passo("load"); $("vfPct").textContent = ""; $("vfLoadMsg").textContent = "preparando o leitor de texto (baixa uma vez, precisa de internet)";
+      var T = await loadTesseract();
+      $("vfLoadMsg").textContent = "lendo a foto…";
+      var texto = await ocrTexto(T, cv, function (p) { $("vfPct").textContent = Math.round(p * 100) + "%"; });
+      st.texto = texto;
+      var r = parseValidade(texto);
+      st.parse = r;
+      try { $("vfFoto").style.display = ""; $("vfFoto").src = cv.toDataURL("image/jpeg", 0.85); } catch (e) {}
+      $("vfData").value = r.validade || "";
+      $("vfLote").value = r.lote || "";
+      var av = r.avisos.slice();
+      if (!r.validade) av.unshift("⚠️ Não consegui ler a data nesta foto. Digite a data abaixo, ou tire outra foto mais de perto e reta.");
+      else if (!r.lote) av.push("Não li o lote nesta foto — se tiver, digite no campo do lote.");
+      $("vfAvisos").innerHTML = av.map(function (a) { return '<div class="vf-aviso">' + esc(a) + "</div>"; }).join("");
+      passo("conf");
+    } catch (e) {
+      ov.classList.add("aberto");
+      passo("conf");
+      try { $("vfFoto").removeAttribute("src"); $("vfFoto").style.display = "none"; } catch (x) {}
+      $("vfData").value = ""; $("vfLote").value = "";
+      $("vfAvisos").innerHTML = '<div class="vf-aviso">⚠️ Não consegui ler a foto (' + esc(e && e.message || e) + "). Digite a data e o lote abaixo, ou tente outra foto.</div>";
+    }
+  }
+  function salvar() {
+    var p = st.produto || produtoAtual();
+    if (!p) { alert("Não achei o produto que está sendo editado. Feche e abra o Editar produto de novo."); return; }
+    var iso = $("vfData").value || "";
+    var okData = /^\d{4}-\d{2}-\d{2}$/.test(iso) && +iso.slice(5, 7) >= 1 && +iso.slice(5, 7) <= 12 && +iso.slice(8, 10) >= 1 && +iso.slice(8, 10) <= new Date(+iso.slice(0, 4), +iso.slice(5, 7), 0).getDate();
+    if (!okData) { alert("Informe a data de validade (dia/mês/ano) para salvar."); return; }
+    var lote = String($("vfLote").value || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 30);
+    var best = aplicarNoProduto(p, iso, lote);
+    fechar();
+    alert("📅 Validade " + brData(iso) + (lote ? " · lote " + lote : "") + " salva em " + String(best.nome || ""));
+  }
+
+  /* ================= botão junto do campo de validade ================= */
+  function instalar() {
+    var ev = $("ev"); if (!ev) return false;
+    if ($("valFotoBtn")) return true;
+    var b = document.createElement("button");
+    b.type = "button"; b.id = "valFotoBtn"; b.className = "btn outline";
+    b.style.cssText = "display:block;width:100%;margin:10px 0 4px";
+    b.textContent = "📸 Ler validade pela foto";
+    b.addEventListener("click", function () { abrir(); });
+    ev.parentNode.insertBefore(b, ev.nextSibling);
+    return true;
+  }
+  var tent = 0;
+  var iv = setInterval(function () { tent++; if (instalar() || tent > 60) clearInterval(iv); }, 250);
+  if (document.readyState !== "loading") instalar();
+  else document.addEventListener("DOMContentLoaded", function () { instalar(); });
+
+  /* API para testes/conferência */
+  window.__validadeFotoV197api = { parse: parseValidade, abrir: abrir, produtoAtual: produtoAtual, aplicar: aplicarNoProduto };
+})();
+</script>
 </body>
 </html>
