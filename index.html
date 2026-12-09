@@ -33018,7 +33018,7 @@ html.cx190-on body{overflow:hidden!important}
     var inCam = ov.querySelector("#scnInCam"), inGal = ov.querySelector("#scnInGal");
     async function addFiles(files) {
       for (var i = 0; i < files.length; i++) {
-        try { var cv = await fileToCanvas(files[i]); pages.push({ cv: cv, th: thumb(cv) }); }
+        try { var cv = await fileToCanvas(files[i]); if (window.__scnRecorteV196) { try { cv = (await window.__scnRecorteV196(cv)) || cv; } catch (eR) {} } pages.push({ cv: cv, th: thumb(cv) }); }
         catch (e) { toast("Erro ao abrir a foto: " + (e && e.message || e)); }
       }
       paint();
@@ -33119,6 +33119,471 @@ html.cx190-on body{overflow:hidden!important}
     } catch (e) {}
     baixar();
   }
+})();
+</script>
+<!-- ============================================================
+     MELHORIA v196 — ✂️ Recorte automático do documento no scanner
+     (estilo Google Drive): detecta as bordas da nota na foto,
+     o Joel ajusta os cantos arrastando, o app desentorta
+     (perspectiva) e limpa a imagem (fundo branco, texto escuro).
+     A página recortada é a que vai para o PDF e para o OCR.
+
+     LIGAÇÃO (detalhes em LIGACAO.md):
+     1) Este bloco entra no fim do <body>, DEPOIS do script da
+        fase 1 (id="scanner-nota-v194") e ANTES do bloco da fase 2
+        (id="leitor-nota-v195").
+     2) Na fase 1, dentro de addFiles(), 1 trecho é alterado para
+        chamar window.__scnRecorteV196(cv) — ver LIGACAO.md.
+     3) SEM dependência externa: a detecção/warp/limpeza são JS
+        puro neste bloco (funciona offline). Originalmente seria
+        OpenCV.js via CDN, mas o build atual (10 MB, WASM) travou
+        a página por minutos nos testes em aparelho fraco — ver
+        LIGACAO.md. Pipeline equivalente: Otsu + maior componente
+        + envoltória convexa + Douglas–Peucker (≡ contornos +
+        approxPolyDP), warp por homografia com interpolação
+        bilinear e limpeza por divisão pelo fundo (shading).
+     ============================================================ -->
+<style id="scanner-corte-v196-css">
+#scnCutV196{position:fixed;inset:0;z-index:2147482950;background:#000;color:#eaf0f8;display:flex;flex-direction:column}
+#scnCutV196 .ct-box{flex:1;display:flex;flex-direction:column;min-height:0;padding:10px;gap:8px;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+#scnCutV196 .ct-top b{font-size:16px;display:block}
+#scnCutV196 .ct-top small{color:#9fb4d8;font-size:12px}
+#scnCutV196 .ct-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#scnCutV196 .ct-wrap{position:relative;line-height:0}
+#scnCutV196 .ct-wrap img{width:100%;height:100%;display:block;border-radius:4px}
+#scnCutV196 .ct-wrap svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#scnCutV196 .ct-btn{background:#0d1730;border:1px solid #1d2b48;color:#eaf0f8;border-radius:12px;padding:12px 10px;font-weight:800;font-size:14px;cursor:pointer}
+#scnCutV196 .ct-btn:active{transform:scale(.98)}
+#scnCutV196 .ct-btn:disabled{opacity:.45}
+#scnCutV196 .ct-main{background:linear-gradient(180deg,#166534,#14532d);border-color:#22c55e;color:#fff;font-size:15px}
+#scnCutV196 .ct-row{display:flex;gap:8px}
+#scnCutV196 .ct-row .ct-btn{flex:1}
+</style>
+<script id="scanner-corte-v196">
+/* v196: ✂️ Recorte automático estilo Drive para o scanner (fase 1).
+   Detecta as bordas do documento em JS puro (sem CDN, funciona
+   offline), mostra os 4 cantos para o Joel arrastar e ajustar,
+   corrige a perspectiva e limpa a imagem (fundo branco, texto
+   escuro). A página recortada substitui a foto na lista do
+   scanner — é ela que vai para o PDF e para o OCR (a fase 2
+   continua lendo window.__scnScanV195, sem mudanças).
+   Se a detecção não achar um quadrilátero confiável, os cantos
+   abrem na foto inteira para ajuste manual — nunca bloqueia. */
+(function () {
+  "use strict";
+  if (window.__scannerCorteV196) return; window.__scannerCorteV196 = true;
+  var MAXDIM = 2200;   /* teto do lado maior da página recortada (igual ao scanner) */
+  var DETMAX = 640;    /* lado maior da cópia usada só para detectar as bordas */
+
+  /* ---------------- geometria ---------------- */
+  function ordenar(pts) {
+    var tl = pts[0], br = pts[0], tr = pts[0], bl = pts[0];
+    pts.forEach(function (p) {
+      var s = p.x + p.y, d = p.x - p.y;
+      if (s < tl.x + tl.y) tl = p;
+      if (s > br.x + br.y) br = p;
+      if (d > tr.x - tr.y) tr = p;
+      if (d < bl.x - bl.y) bl = p;
+    });
+    return [tl, tr, br, bl];
+  }
+  function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+  function cruz(o, a, b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); }
+
+  /* ---------------- imagem: cinza, blur, Otsu ---------------- */
+  function cinzaDe(canvas, maxDim) {
+    var W = canvas.width, H = canvas.height;
+    var sc = Math.min(1, maxDim / Math.max(W, H));
+    var w = Math.max(1, Math.round(W * sc)), h = Math.max(1, Math.round(H * sc));
+    var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    var cx = cv.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(canvas, 0, 0, w, h);
+    var d = cx.getImageData(0, 0, w, h).data, g = new Uint8ClampedArray(w * h);
+    for (var i = 0, j = 0; i < d.length; i += 4, j++) g[j] = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+    return { g: g, w: w, h: h, esc: sc };
+  }
+  function boxBlur(g, w, h, r) {
+    /* blur separável por janela deslizante (O(w*h)), 1 passe */
+    var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, i;
+    for (y = 0; y < h; y++) {
+      var base = y * w, soma = 0;
+      for (x = -r; x <= r; x++) soma += g[base + Math.max(0, Math.min(w - 1, x))];
+      for (x = 0; x < w; x++) {
+        tmp[base + x] = soma / (2 * r + 1);
+        var sai = g[base + Math.max(0, x - r)], entra = g[base + Math.min(w - 1, x + r + 1)];
+        soma += entra - sai;
+      }
+    }
+    for (x = 0; x < w; x++) {
+      var soma2 = 0;
+      for (y = -r; y <= r; y++) soma2 += tmp[Math.max(0, Math.min(h - 1, y)) * w + x];
+      for (y = 0; y < h; y++) {
+        out[y * w + x] = soma2 / (2 * r + 1);
+        var sai2 = tmp[Math.max(0, y - r) * w + x], entra2 = tmp[Math.min(h - 1, y + r + 1) * w + x];
+        soma2 += entra2 - sai2;
+      }
+    }
+    var res = new Uint8ClampedArray(w * h);
+    for (i = 0; i < w * h; i++) res[i] = out[i];
+    return res;
+  }
+  function otsu(g) {
+    var hist = new Float64Array(256), total = g.length, i, soma = 0;
+    for (i = 0; i < total; i++) hist[g[i]]++;
+    for (i = 0; i < 256; i++) soma += i * hist[i];
+    var somaB = 0, wB = 0, max = 0, lim = 127;
+    for (i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue;
+      var wF = total - wB; if (!wF) break;
+      somaB += i * hist[i];
+      var mF = (soma - somaB) / wF, mB = somaB / wB, entre = wB * wF * (mB - mF) * (mB - mF);
+      if (entre > max) { max = entre; lim = i; }
+    }
+    return lim;
+  }
+  /* Maior componente conexo (valor 1) — devolve máscara, área e pontos de borda */
+  function maiorComponente(bin, w, h) {
+    var visto = new Uint8Array(w * h), melhor = null, i;
+    var pilha = new Int32Array(w * h);
+    for (i = 0; i < w * h; i++) {
+      if (!bin[i] || visto[i]) continue;
+      var top = 0, area = 0, borda = [];
+      pilha[top++] = i; visto[i] = 1;
+      var membros = [];
+      while (top > 0) {
+        var p = pilha[--top], x = p % w, y = (p / w) | 0;
+        area++; membros.push(p);
+        var ehBorda = false;
+        if (x > 0) { if (bin[p - 1] && !visto[p - 1]) { visto[p - 1] = 1; pilha[top++] = p - 1; } if (!bin[p - 1]) ehBorda = true; } else ehBorda = true;
+        if (x < w - 1) { if (bin[p + 1] && !visto[p + 1]) { visto[p + 1] = 1; pilha[top++] = p + 1; } if (!bin[p + 1]) ehBorda = true; } else ehBorda = true;
+        if (y > 0) { if (bin[p - w] && !visto[p - w]) { visto[p - w] = 1; pilha[top++] = p - w; } if (!bin[p - w]) ehBorda = true; } else ehBorda = true;
+        if (y < h - 1) { if (bin[p + w] && !visto[p + w]) { visto[p + w] = 1; pilha[top++] = p + w; } if (!bin[p + w]) ehBorda = true; } else ehBorda = true;
+        if (ehBorda) borda.push({ x: x, y: y });
+      }
+      if (!melhor || area > melhor.area) melhor = { area: area, borda: borda, membros: membros };
+    }
+    return melhor;
+  }
+  /* Envoltória convexa (Andrew monotone chain) */
+  function hull(pontos) {
+    var pts = pontos.slice().sort(function (a, b) { return a.x - b.x || a.y - b.y; });
+    if (pts.length < 3) return pts;
+    var baixo = [], cima = [], i, p;
+    for (i = 0; i < pts.length; i++) {
+      p = pts[i];
+      while (baixo.length >= 2 && cruz(baixo[baixo.length - 2], baixo[baixo.length - 1], p) <= 0) baixo.pop();
+      baixo.push(p);
+    }
+    for (i = pts.length - 1; i >= 0; i--) {
+      p = pts[i];
+      while (cima.length >= 2 && cruz(cima[cima.length - 2], cima[cima.length - 1], p) <= 0) cima.pop();
+      cima.push(p);
+    }
+    baixo.pop(); cima.pop();
+    return baixo.concat(cima);
+  }
+  function perimetro(poly) {
+    var s = 0;
+    for (var i = 0; i < poly.length; i++) s += dist(poly[i], poly[(i + 1) % poly.length]);
+    return s;
+  }
+  function dp(pontos, eps) {
+    /* Douglas–Peucker para cadeia aberta */
+    if (pontos.length <= 2) return pontos.slice();
+    var a = pontos[0], b = pontos[pontos.length - 1], idx = -1, dmax = 0;
+    var dx = b.x - a.x, dy = b.y - a.y, L = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (var i = 1; i < pontos.length - 1; i++) {
+      var d = Math.abs((pontos[i].x - a.x) * dy - (pontos[i].y - a.y) * dx) / L;
+      if (d > dmax) { dmax = d; idx = i; }
+    }
+    if (dmax > eps) {
+      var e1 = dp(pontos.slice(0, idx + 1), eps), e2 = dp(pontos.slice(idx), eps);
+      return e1.slice(0, -1).concat(e2);
+    }
+    return [a, b];
+  }
+  function simplificaFechado(poly, eps) {
+    if (poly.length <= 4) return poly.slice();
+    var i0 = 0, dmax = -1, i;
+    for (i = 1; i < poly.length; i++) { var d = dist(poly[0], poly[i]); if (d > dmax) { dmax = d; i0 = i; } }
+    var c1 = poly.slice(0, i0 + 1), c2 = poly.slice(i0).concat([poly[0]]);
+    var s1 = dp(c1, eps), s2 = dp(c2, eps);
+    return s1.slice(0, -1).concat(s2.slice(0, -1));
+  }
+  function quadValido(q, w, h) {
+    if (q.length !== 4) return false;
+    var area = 0, i;
+    for (i = 0; i < 4; i++) { var a = q[i], b = q[(i + 1) % 4]; area += a.x * b.y - b.x * a.y; }
+    area = Math.abs(area / 2);
+    if (area < 0.10 * w * h) return false;
+    var sinal = 0;
+    for (i = 0; i < 4; i++) {
+      var c = cruz(q[i], q[(i + 1) % 4], q[(i + 2) % 4]);
+      if (Math.abs(c) < 1e-9) return false;
+      var s = c > 0 ? 1 : -1;
+      if (!sinal) sinal = s; else if (s !== sinal) return false;
+    }
+    for (i = 0; i < 4; i++) {
+      var p = q[i], a = q[(i + 1) % 4], b = q[(i + 3) % 4];
+      var v1x = a.x - p.x, v1y = a.y - p.y, v2x = b.x - p.x, v2y = b.y - p.y;
+      var cos = (v1x * v2x + v1y * v2y) / ((Math.sqrt(v1x * v1x + v1y * v1y) || 1) * (Math.sqrt(v2x * v2x + v2y * v2y) || 1));
+      var ang = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+      if (ang < 25 || ang > 175) return false;
+    }
+    return true;
+  }
+
+  /* ---------------- detecção das bordas ----------------
+     Retorna { cantos: [TL,TR,BR,BL] (coords da foto original), areaFrac } ou null. */
+  function detectar(srcCanvas) {
+    try {
+      var im = cinzaDe(srcCanvas, DETMAX), w = im.w, h = im.h;
+      var g = boxBlur(im.g, w, h, 2);
+      var lim = otsu(g);
+      for (var pol = 0; pol < 2; pol++) {
+        var bin = new Uint8Array(w * h), i;
+        for (i = 0; i < w * h; i++) bin[i] = pol === 0 ? (g[i] > lim ? 1 : 0) : (g[i] > lim ? 0 : 1);
+        var comp = maiorComponente(bin, w, h);
+        if (!comp) continue;
+        var frac = comp.area / (w * h);
+        if (frac < 0.10 || frac > 0.985) continue;
+        if (comp.borda.length < 40) continue;
+        var envol = hull(comp.borda), peri = perimetro(envol);
+        var fracoes = [0.008, 0.012, 0.018, 0.025, 0.035, 0.05, 0.07, 0.10];
+        for (var f = 0; f < fracoes.length; f++) {
+          var simp = simplificaFechado(envol, fracoes[f] * peri);
+          if (simp.length < 4) break;
+          if (simp.length === 4 && quadValido(simp, w, h)) {
+            var cantos = simp.map(function (p) { return { x: p.x / im.esc, y: p.y / im.esc }; });
+            return { cantos: ordenar(cantos), areaFrac: frac };
+          }
+        }
+      }
+      return null;
+    } catch (e) { return null; }
+  }
+
+  /* ---------------- desentortar + limpar ---------------- */
+  function homografiaDstSrc(dst, src) {
+    /* resolve H (3x3) tal que src = H · dst (coordenadas homogêneas) */
+    var A = [], b = [], i;
+    for (i = 0; i < 4; i++) {
+      var X = dst[i].x, Y = dst[i].y, x = src[i].x, y = src[i].y;
+      A.push([X, Y, 1, 0, 0, 0, -x * X, -x * Y]); b.push(x);
+      A.push([0, 0, 0, X, Y, 1, -y * X, -y * Y]); b.push(y);
+    }
+    for (var col = 0; col < 8; col++) {
+      var piv = col;
+      for (var r2 = col + 1; r2 < 8; r2++) if (Math.abs(A[r2][col]) > Math.abs(A[piv][col])) piv = r2;
+      if (Math.abs(A[piv][col]) < 1e-12) return null;
+      var tmp = A[col]; A[col] = A[piv]; A[piv] = tmp;
+      var tb = b[col]; b[col] = b[piv]; b[piv] = tb;
+      for (var r3 = 0; r3 < 8; r3++) {
+        if (r3 === col) continue;
+        var f = A[r3][col] / A[col][col];
+        for (var c2 = col; c2 < 8; c2++) A[r3][c2] -= f * A[col][c2];
+        b[r3] -= f * b[col];
+      }
+    }
+    var hv = [];
+    for (i = 0; i < 8; i++) hv.push(b[i] / A[i][i]);
+    return hv; /* [a,b,c,d,e,f,g,h] */
+  }
+  function recortarLimpar(srcCanvas, cantos) {
+    try {
+      var tl = cantos[0], tr = cantos[1], br = cantos[2], bl = cantos[3];
+      var w = Math.round(Math.max(dist(tl, tr), dist(bl, br)));
+      var h = Math.round(Math.max(dist(tl, bl), dist(tr, br)));
+      if (w < 50 || h < 50) return null;
+      var r = Math.min(1, MAXDIM / Math.max(w, h));
+      var W = Math.max(1, Math.round(w * r)), H = Math.max(1, Math.round(h * r));
+      var sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+      var sdata = sctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
+      var sd = sdata.data, SW = srcCanvas.width, SH = srcCanvas.height;
+      var Hv = homografiaDstSrc([{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }], cantos);
+      if (!Hv) return null;
+      var a = Hv[0], b = Hv[1], c = Hv[2], d = Hv[3], e = Hv[4], f = Hv[5], gg = Hv[6], hh = Hv[7];
+      var cinza = new Uint8ClampedArray(W * H);
+      var x, y;
+      for (y = 0; y < H; y++) {
+        var baseDst = y * W;
+        for (x = 0; x < W; x++) {
+          var den = gg * x + hh * y + 1;
+          var sx = (a * x + b * y + c) / den, sy = (d * x + e * y + f) / den;
+          var x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+          var soma = 0, peso = 0;
+          for (var oy = 0; oy <= 1; oy++) {
+            var yy = y0 + oy; if (yy < 0 || yy >= SH) continue;
+            for (var ox = 0; ox <= 1; ox++) {
+              var xx = x0 + ox; if (xx < 0 || xx >= SW) continue;
+              var pw = (ox ? fx : 1 - fx) * (oy ? fy : 1 - fy);
+              var idx = (yy * SW + xx) * 4;
+              soma += pw * (sd[idx] * 299 + sd[idx + 1] * 587 + sd[idx + 2] * 114) / 1000;
+              peso += pw;
+            }
+          }
+          cinza[baseDst + x] = peso > 0 ? soma / peso : 255;
+        }
+      }
+      /* Limpeza estilo scanner: divide pelo fundo borrado (some sombra e
+         vinheta; o papel vira branco) e mantém texto/código de barras. */
+      var rFundo = Math.max(12, Math.min(80, Math.round(Math.min(W, H) / 14)));
+      var fundo = boxBlur(cinza, W, H, rFundo);
+      fundo = boxBlur(fundo, W, H, rFundo);
+      var out = document.createElement("canvas"); out.width = W; out.height = H;
+      var octx = out.getContext("2d");
+      var oimg = octx.createImageData(W, H), od = oimg.data;
+      for (var i = 0, j = 0; i < W * H; i++, j += 4) {
+        var bgv = fundo[i] < 60 ? 60 : fundo[i];
+        var v = cinza[i] * 255 / bgv;
+        od[j] = od[j + 1] = od[j + 2] = v > 255 ? 255 : v;
+        od[j + 3] = 255;
+      }
+      octx.putImageData(oimg, 0, 0);
+      return out;
+    } catch (e) { return null; }
+  }
+
+  function girarCanvas(src) {
+    var c = document.createElement("canvas");
+    c.width = src.height; c.height = src.width;
+    var x = c.getContext("2d");
+    x.translate(c.width / 2, c.height / 2); x.rotate(Math.PI / 2);
+    x.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+  }
+
+  /* ---------------- tela de ajuste dos cantos ---------------- */
+  function abrirAjuste(origCanvas) {
+    return new Promise(function (resolve) {
+      var atual = origCanvas;                 /* foto em ajuste (pode ser girada) */
+      var cantos = null, pronto = false;
+      var ov = document.createElement("div"); ov.id = "scnCutV196";
+      ov.innerHTML =
+        '<div class="ct-box">' +
+          '<div class="ct-top"><b>✂️ Recorte da página</b><small id="ctSub">🔍 Procurando as bordas da nota…</small></div>' +
+          '<div class="ct-stage" id="ctStage"><div class="ct-wrap" id="ctWrap">' +
+            '<img id="ctImg" alt="">' +
+            '<svg id="ctSvg"><polygon id="ctPoly" points="" fill="rgba(34,197,94,0.16)" stroke="#22c55e" stroke-width="3"/>' +
+            '<g id="ctPts"></g></svg>' +
+          '</div></div>' +
+          '<div class="ct-row"><button type="button" class="ct-btn" data-c="rot">🔄 GIRAR</button>' +
+          '<button type="button" class="ct-btn" data-c="orig">↩️ FOTO ORIGINAL</button></div>' +
+          '<button type="button" class="ct-btn ct-main" data-c="ok" id="ctOk" disabled>✅ USAR ESTE RECORTE</button>' +
+        '</div>';
+      document.body.appendChild(ov);
+      var sub = ov.querySelector("#ctSub"), stage = ov.querySelector("#ctStage"),
+          wrap = ov.querySelector("#ctWrap"), img = ov.querySelector("#ctImg"),
+          svg = ov.querySelector("#ctSvg"), poly = ov.querySelector("#ctPoly"),
+          gPts = ov.querySelector("#ctPts"), okBtn = ov.querySelector("#ctOk");
+      var urlAtual = null;
+      function fechar(resultado) {
+        try { if (urlAtual) URL.revokeObjectURL(urlAtual); } catch (e) {}
+        try { window.removeEventListener("resize", encaixar); } catch (e) {}
+        ov.remove(); resolve(resultado);
+      }
+      function encaixar() {
+        var sw = stage.clientWidth, sh = stage.clientHeight; if (!sw || !sh) return;
+        var r = Math.min(sw / atual.width, sh / atual.height);
+        wrap.style.width = Math.max(1, Math.floor(atual.width * r)) + "px";
+        wrap.style.height = Math.max(1, Math.floor(atual.height * r)) + "px";
+        svg.setAttribute("viewBox", "0 0 " + atual.width + " " + atual.height);
+      }
+      function desenhar() {
+        if (!cantos) { poly.setAttribute("points", ""); gPts.innerHTML = ""; return; }
+        poly.setAttribute("points", cantos.map(function (p) { return p.x + "," + p.y; }).join(" "));
+        var R = Math.max(atual.width, atual.height) * 0.022;
+        gPts.innerHTML = cantos.map(function (p, i) {
+          return '<circle data-pt="' + i + '" cx="' + p.x + '" cy="' + p.y + '" r="' + R + '" fill="#22c55e" stroke="#fff" stroke-width="' + (R * 0.18) + '"/>' +
+                 '<circle data-pt="' + i + '" cx="' + p.x + '" cy="' + p.y + '" r="' + (R * 2.1) + '" fill="transparent"/>';
+        }).join("");
+      }
+      function mostrarFoto() {
+        if (urlAtual) { URL.revokeObjectURL(urlAtual); urlAtual = null; }
+        atual.toBlob(function (b) {
+          if (!b) return;
+          urlAtual = URL.createObjectURL(b);
+          img.src = urlAtual;
+          img.onload = function () { encaixar(); desenhar(); };
+          encaixar(); desenhar();
+        }, "image/jpeg", 0.92);
+      }
+      function quadroInteiro() {
+        return [{ x: 0, y: 0 }, { x: atual.width, y: 0 }, { x: atual.width, y: atual.height }, { x: 0, y: atual.height }];
+      }
+      function procurar() {
+        pronto = false; okBtn.disabled = true;
+        sub.textContent = "🔍 Procurando as bordas da nota…";
+        cantos = null; desenhar();
+        setTimeout(function () {
+          var det = null;
+          try { det = detectar(atual); } catch (e) { det = null; }
+          if (det && det.cantos) {
+            cantos = det.cantos;
+            sub.textContent = "Bordas encontradas ✔ — arraste os cantos se precisar ajustar.";
+          } else {
+            cantos = quadroInteiro();
+            sub.textContent = "Não achei as bordas sozinho — arraste os 4 cantos até as pontas da nota.";
+          }
+          pronto = true; okBtn.disabled = false;
+          desenhar();
+        }, 30);
+      }
+      /* arrastar cantos */
+      var arrastando = -1;
+      function paraImg(e) {
+        var rect = svg.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(atual.width, (e.clientX - rect.left) / rect.width * atual.width)),
+          y: Math.max(0, Math.min(atual.height, (e.clientY - rect.top) / rect.height * atual.height))
+        };
+      }
+      svg.addEventListener("pointerdown", function (e) {
+        var t = e.target.closest ? e.target.closest("[data-pt]") : null;
+        if (!t || !pronto) return;
+        arrastando = +t.getAttribute("data-pt");
+        try { svg.setPointerCapture(e.pointerId); } catch (er) {}
+        e.preventDefault();
+      });
+      svg.addEventListener("pointermove", function (e) {
+        if (arrastando < 0 || !cantos) return;
+        cantos[arrastando] = paraImg(e); desenhar();
+      });
+      ["pointerup", "pointercancel"].forEach(function (ev) {
+        svg.addEventListener(ev, function () { arrastando = -1; });
+      });
+      window.addEventListener("resize", encaixar);
+      ov.addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("[data-c]") : null;
+        if (!b || b.disabled) return;
+        var a = b.getAttribute("data-c");
+        if (a === "orig") { fechar(atual); }
+        else if (a === "rot") { atual = girarCanvas(atual); mostrarFoto(); procurar(); }
+        else if (a === "ok") {
+          if (!pronto || !cantos) return;
+          okBtn.disabled = true; sub.textContent = "✂️ Recortando e limpando a página…";
+          setTimeout(function () {
+            var out = null;
+            try { out = recortarLimpar(atual, cantos); } catch (er) { out = null; }
+            fechar(out || atual);
+          }, 30);
+        }
+      });
+      mostrarFoto();
+      procurar();
+    });
+  }
+
+  /* ---------------- gancho chamado pela fase 1 ----------------
+     Recebe o canvas da foto e devolve o canvas que entra na lista:
+     recortado/limpo, ou a foto como está (↩️ Foto original / erro). */
+  window.__scnRecorteV196 = function (cvSrc) {
+    try { return abrirAjuste(cvSrc); }
+    catch (e) { return Promise.resolve(cvSrc); }
+  };
+
+  /* API de teste/diagnóstico (não interfere no uso) */
+  window.__scannerCorteV196api = { detectar: detectar, recortarLimpar: recortarLimpar, ordenar: ordenar };
 })();
 </script>
 
