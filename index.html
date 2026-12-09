@@ -3534,12 +3534,19 @@ html body #groupImagePanel .group-hero,html body .group-hero{padding:6px 5px!imp
           } catch (e) { if (el.parentNode) el.parentNode.removeChild(el); }
         }
         window.__escondeSplashV193 = hide;
-        var oldErr = window.onerror;
-        window.onerror = function () { try { hide(); } catch (e) {} if (typeof oldErr === "function") return oldErr.apply(this, arguments); };
-        if (document.readyState === "complete") setTimeout(hide, 60);
-        else window.addEventListener("load", function () { setTimeout(hide, 60); });
-        document.addEventListener("DOMContentLoaded", function () { setTimeout(hide, 2800); });
-        setTimeout(hide, 10000);
+        /* v194: o logo fica até o catálogo terminar de carregar ("Carregando catálogo…" sumir) e só então entra o Início */
+        var t0 = Date.now();
+        function pronto() {
+          var h = document.getElementById("homeRecentProducts");
+          if (h) return !/Carregando cat[aá]logo/i.test(h.textContent || "");
+          return document.readyState === "complete" && Date.now() - t0 > 4000; /* abriu em outra tela */
+        }
+        (function vigia() {
+          if (done) return;
+          if (Date.now() - t0 > 25000) return hide(); /* segurança: nunca prende o app */
+          if (document.readyState === "complete" && pronto()) return requestAnimationFrame(function () { setTimeout(hide, 150); });
+          setTimeout(vigia, 150);
+        })();
       })();
     </script>
     <script id="v52-memory-optimizer">
