@@ -4,6 +4,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script id="vis-manifesto">/* v199c: no acesso da funcionária, o ícone da tela inicial é o app "Boletos Sodré" */(function(){try{if(/[#&]ver=/.test(location.hash||"")){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","pagamentos.webmanifest");var m=document.createElement("meta");m.name="apple-mobile-web-app-title";m.content="Boletos Sodré";document.head.appendChild(m);document.title="Boletos Sodré";}}catch(e){}})();</script>
 
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -30554,6 +30555,13 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
 
   /* ================= MODO SÓ VISUALIZAR (celular da funcionária / do chefe) ================= */
   var mh = /[#&]ver=([A-Za-z0-9\-]{8,40})/.exec(location.hash || "");
+  /* v199c: aparelho só de funcionária (sem catálogo próprio) que abre o app pelo ícone sem o código → volta para a tela de boletos.
+     A marca "vis" só é gravada quando o modo funcionária abre num aparelho sem produtos — nunca no celular do dono. */
+  function nProd() { try { return (window.db || (typeof db !== "undefined" ? db : []) || []).length; } catch (e) { return 0; } }
+  if (!mh) setTimeout(function () {
+    var n = nProd(); try { if (n) { localStorage.setItem("sx_vis_aparelho", "dono"); return; } var cv0 = localStorage.getItem("sx_vis_codigo_v1"); if (cv0 && localStorage.getItem("sx_vis_aparelho") === "vis") location.replace("/pagamentos.html"); } catch (e) {}
+  }, 6000);
+  else setTimeout(function () { var n = 0; try { n = (window.db || (typeof db !== "undefined" ? db : []) || []).length; } catch (e) {} try { localStorage.setItem("sx_vis_aparelho", n ? "dono" : "vis"); } catch (e) {} }, 5000);
   if (mh) {
     var COD = mh[1].replace(/[^A-Za-z0-9]/g, "").toUpperCase();
     document.documentElement.classList.add("modo-ver");
