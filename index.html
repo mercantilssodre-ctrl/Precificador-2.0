@@ -28121,20 +28121,26 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* v199: detalhe só para ver (modo visualização) */
   function folhaVer(b) {
     var o = $("bxVer"); if (o) o.remove();
-    var h = hoje(), pago = ehPago(b), atr = !pago && b.vencimento && b.vencimento < h, cod = b.linha || b.barras || "";
-    var st = pago ? "🟢 PAGO" + (b.pagoEm ? " em " + br(b.pagoEm) : "") : atr ? "🔴 VENCIDO há " + diasEntre(b.vencimento, h) + " dia(s)" : b.vencimento === h ? "🟠 VENCE HOJE" : "🔵 A PAGAR · vence " + br(b.vencimento);
-    var lin = function (a, v) { return v ? '<div class="vr-l"><small>' + a + "</small><b>" + esc(v) + "</b></div>" : ""; };
-    o = document.createElement("div"); o.id = "bxVer";
-    o.innerHTML = '<div class="vr-box"><div class="vr-tt">' + esc(nomeB(b)) + '</div><div class="vr-v">' + R(b.valor) + '</div><div class="vr-st">' + st + "</div>" +
-      lin("Vencimento", br(b.vencimento)) + lin("Parcela", b.parcela && b.parcela !== "1/1" ? b.parcela : "") + lin("Nota", b.notaNum ? "NF " + b.notaNum : "") + lin("Forma", ehAV(b) ? avTxt(b) : b.forma === "pix" ? "⚡ Pix" : b.banco ? "Boleto · " + b.banco : "Boleto") +
-      lin("Comprovante", b.temComp || b.arqComprovante || comprovantes(b).length ? "🧾 comprovante anexado" : "") + lin("Observação", b.detalhes || "") +
-      (cod ? '<div class="vr-cod"><small>Código do boleto</small><code>' + esc(cod) + '</code><button type="button" data-vr="cp">📋 COPIAR CÓDIGO</button></div>' : "") +
-      '<button type="button" class="vr-x" data-vr="x">FECHAR</button></div>';
+    var h = hoje(), pago = ehPago(b), atr = !pago && b.vencimento && b.vencimento < h, cd = dadosCodigo(b), cod = (cd && (cd.linha || cd.barras)) || b.linha || b.barras || "";
+    var venc = b.vencimento === h ? "HOJE · " + brC(b.vencimento) : br(b.vencimento), P = parc(b), fA = fotoB(b);
+    var html = '<div class="bx-sh"><div class="bx-gr"></div><div class="bx-hd"><div class="bx-lg" style="width:48px;height:48px' + (fA ? ";background-image:url(" + fA + ")" : "") + '">' + (fA ? "" : "🏢") + '</div><div style="flex:1;min-width:0"><b>' + esc(nomeB(b)) + "</b><small>" + [b.notaNum ? "NF " + esc(b.notaNum) : "", b.parcela ? "parcela " + esc(b.parcela) : "", b.banco ? esc(b.banco) : ""].filter(Boolean).join(" · ") + '</small></div><button type="button" class="bx-x" data-vr="x">✕</button></div>' +
+      '<div class="bx-vl"><div><small>' + (P ? "Valor da parcela " + P.i + " de " + P.n : "Valor") + "</small><b>" + R(b.valor) + "</b>" + (P && totalNota(b) ? '<small style="margin-top:2px">total da nota ' + R(totalNota(b)) + "</small>" : "") + '</div><div style="text-align:right"><small>' + (ehAV(b) ? "Pago em" : "Vencimento") + '</small><b class="' + (pago ? "" : atr ? "r" : "y") + '" style="' + (pago ? "color:#9cb2d8;font-size:17px" : "") + '">' + venc + "</b>" + (atr ? '<small style="color:#fca5a5">atrasado ' + diasEntre(b.vencimento, h) + " dia(s)</small>" : "") + "</div></div>";
+    if (pago) html += '<div class="bx-ok"><b>✅ PAGO' + (b.pagoEm ? " em " + br(b.pagoEm) : "") + "</b><small>" + (ehAV(b) ? avTxt(b) : b.forma === "pix" ? "PIX" : "Boleto") + " · " + (b.temComp || b.arqComprovante ? "comprovante anexado" : "sem comprovante ainda") + "</small></div>";
+    if (!pago && cod) {
+      html += '<div class="bx-lb">CÓDIGO DE BARRAS — mostre no caixa ou leia com o app do banco</div>';
+      html += (cd && cd.barras ? '<div class="bx-bc">' + itfSvg(cd.barras) + '<div class="bx-ld">' + esc(linhaFmt(cd.linha || cd.barras)) + "</div></div>" : '<div class="bx-bc"><div class="bx-ld">' + esc(linhaFmt(cod)) + "</div></div>") +
+        '<div class="bx-bt"><button type="button" data-vr="cp">📋 COPIAR CÓDIGO</button></div>';
+    }
+    if (b.pix) html += '<div class="bx-lb">' + (pago ? "PIX" : "OU PAGUE POR PIX") + '</div><div class="bx-px"><small>CHAVE PIX</small><div><b>' + esc(b.pix) + '</b><button type="button" data-vr="px">📋 COPIAR PIX</button></div></div>';
+    if (b.detalhes) html += '<div class="bx-det">' + esc(b.detalhes) + "</div>";
+    html += '<div class="bx-bt" style="margin-top:14px"><button type="button" class="n" data-vr="x">FECHAR</button></div></div>';
+    o = document.createElement("div"); o.id = "bxVer"; o.innerHTML = html;
     document.body.appendChild(o);
     o.addEventListener("click", async function (e) {
-      var x = e.target.closest("[data-vr]");
-      if (e.target === o || (x && x.getAttribute("data-vr") === "x")) return o.remove();
-      if (x && x.getAttribute("data-vr") === "cp") { if (await copiar(cod)) msg("📋 Código copiado. Agora é só colar no app do banco."); }
+      var x = e.target.closest("[data-vr]"), a = x && x.getAttribute("data-vr");
+      if (e.target === o || a === "x") return o.remove();
+      if (a === "cp") { if (await copiar(cod)) msg("✅ Código copiado. Abra o app do banco e cole em Pagar boleto."); }
+      if (a === "px") { if (await copiar(b.pix)) msg("✅ PIX copiado."); }
     });
   }
 
@@ -30532,7 +30538,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#bxVer .vr-tt{font-size:19px;font-weight:800}#bxVer .vr-v{font-size:28px;font-weight:900;color:#4ade80;margin:2px 0}#bxVer .vr-st{font-weight:800;margin-bottom:8px}" +
     "#bxVer .vr-l{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #16233d}#bxVer .vr-l small{color:#9cb2d8}#bxVer .vr-l b{text-align:right}" +
     "#bxVer .vr-cod{margin-top:10px;padding:10px;border-radius:12px;background:#050b18;border:1px solid #233761}#bxVer .vr-cod small{color:#9cb2d8}#bxVer code{display:block;word-break:break-all;font-size:13px;margin:4px 0 8px;color:#fff}" +
-    "#bxVer button{width:100%;padding:13px;border-radius:12px;border:1px solid #233761;background:#13213d;color:#cfe0ff;font:inherit;font-weight:800;margin-top:6px}#bxVer [data-vr=cp]{background:#0f2b57;border-color:#3b82f6;color:#fff}" +
+    "#bxVer .vr-box button{width:100%;padding:13px;border-radius:12px;border:1px solid #233761;background:#13213d;color:#cfe0ff;font:inherit;font-weight:800;margin-top:6px}" +
     "#visPn .vp-it{padding:10px;border:1px solid #233761;border-radius:12px;margin:8px 0;background:#0d1628}#visPn .vp-it b{font-size:15px}#visPn .vp-it small{display:block;color:#9cb2d8}#visPn .vp-it.off{opacity:.5}" +
     "#visPn .vp-cod{font:900 24px ui-monospace,monospace;letter-spacing:2px;text-align:center;padding:12px;border:2px dashed #35d07f;border-radius:14px;margin:10px 0;color:#8ff0bd}" +
     "#visPn .vp-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}#visPn .vp-w{width:100%;margin-top:8px}#visPn p{color:#c9d6f2;margin:6px 0}" +
@@ -30602,7 +30608,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var X = window.__bxTela || {};
     return L.filter(function (b) { return b && b.status !== "excluido" && (!b.vencimento || b.vencimento >= "2026-11-01"); }).map(function (b) {
       var o = { id: b.id, nomeVis: X.nomeB ? X.nomeB(b) : (b.grupo || b.fornecedor || "Boleto"), fornecedor: b.fornecedor || "", valor: Number(b.valor) || 0, vencimento: b.vencimento || "", status: b.status || "aberto",
-        pagoEm: b.pagoEm || "", parcela: b.parcela || "", notaNum: b.notaNum || "", forma: b.forma || "", banco: b.banco || "", linha: b.linha || "", barras: b.barras || "", detalhes: String(b.detalhes || "").slice(0, 300),
+        pagoEm: b.pagoEm || "", parcela: b.parcela || "", notaNum: b.notaNum || "", forma: b.forma || "", banco: b.banco || "", linha: b.linha || "", barras: b.barras || "", pix: b.pix || "", detalhes: String(b.detalhes || "").slice(0, 300),
         criado: Number(b.criado) || 0, avista: !!(X.ehAV && X.ehAV(b)), origem: b.origem || "", totalNota: Number(b.totalNota) || 0,
         temComp: !!(b.arqComprovante || (b.drive || []).some(function (a) { return a && a.tipo === "comprovante"; })) };
       return o;
