@@ -27893,7 +27893,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* ---------- tela ---------- */
   var EST = { dia: null, filtro: "abertos", vista: "dia" };
   function grupoFoto(nome) {
-    try { var gi = window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); if (!gi) return ""; var n = String(nome || "").toUpperCase(); var ks = Object.keys(gi); for (var i = 0; i < ks.length; i++) { var k = ks[i].toUpperCase(), p = k.split(/[\s\/]+/)[0]; if (p.length >= 3 && n.indexOf(p) === 0 && gi[ks[i]]) return gi[ks[i]]; } } catch (e) {}
+    try { var gi = window.__visLogos || window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); if (!gi) return ""; var n = String(nome || "").toUpperCase(); var ks = Object.keys(gi); for (var i = 0; i < ks.length; i++) { var k = ks[i].toUpperCase(), p = k.split(/[\s\/]+/)[0]; if (p.length >= 3 && n.indexOf(p) === 0 && gi[ks[i]]) return gi[ks[i]]; } } catch (e) {}
     return "";
   }
   /* ---------- empresa do app ligada ao boleto (foto e nome do grupo) ---------- */
@@ -27902,7 +27902,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function assoc() { try { return JSON.parse(localStorage.getItem(KA) || "{}") || {}; } catch (e) { return {}; } }
   function grupoDe(b) { if (b.grupoApp) return b.grupoApp; var a = assoc(), k = chaveF(b.fornecedor); return a[k] || grupoPorApelido(b.fornecedor) || grupoPorApelido(b.beneficiario) || ""; }
   function nomeB(b) { return b.nomeVis || grupoDe(b) || b.fornecedor || "Boleto"; }
-  function fotoGrupo(g) { try { var gi = window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); return (gi && gi[g]) || ""; } catch (e) { return ""; } }
+  function fotoGrupo(g) { try { var gi = window.__visLogos || window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); return (gi && gi[g]) || ""; } catch (e) { return ""; } }
   function fotoB(b) { var g = grupoDe(b); return (g && fotoGrupo(g)) || grupoFoto(b.fornecedor); }
   function listaGrupos() { var S = {}; try { (typeof groups !== "undefined" && Array.isArray(groups) ? groups : []).forEach(function (g) { var n = typeof g === "string" ? g : (g && (g.nome || g.name)); if (n) S[n] = 1; }); } catch (e) {} (Array.isArray(window.db) ? window.db : []).forEach(function (r) { if (r && r.grupo) S[r.grupo] = 1; }); return Object.keys(S).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); }); }
   /* parcelas: "2 de 5" e o total da nota (da agenda ou somando as parcelas da mesma nota) */
@@ -28592,7 +28592,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   /* o botão Agenda sai do Menu: a tela de Boletos faz tudo (os boletos continuam guardados) */
   var cssAg = document.createElement("style"); cssAg.textContent = "#agMenuBtn{display:none!important}"; document.head.appendChild(cssAg);
-  window.__bxTela = { mais: maisOpcoes, abrir: abrir, pintar: pintar, folha: folha, lerBoletos: lerBoletos, badge: badge, lerTodos: lerTodos, apelidos: apelidos, grupoPorApelido: grupoPorApelido, conferir: conferir, nomeB: nomeB, ehAV: ehAV };
+  window.__bxTela = { mais: maisOpcoes, abrir: abrir, pintar: pintar, folha: folha, lerBoletos: lerBoletos, badge: badge, lerTodos: lerTodos, apelidos: apelidos, grupoPorApelido: grupoPorApelido, conferir: conferir, nomeB: nomeB, ehAV: ehAV, grupoDe: grupoDe, fotoB: fotoB };
 })();
 
 </script>
@@ -30526,7 +30526,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#bxTela .bx-res .av{background:#0b1f14;border-color:#1f7a45}#bxTela .bx-res .av b{color:#4ade80}#bxTela .bx-res .av small{color:#a7f3c9}" +
     "#bxTela .bx-res .nv.big{padding:15px 14px}#bxTela .bx-res .nv.big small{font-size:15px}#bxTela .bx-res .nv.big b{font-size:32px}#bxTela .bx-res .nv.big i{font-size:14px}" +
     "#bxTela .bx-avn{width:100%;padding:14px;border-radius:14px;border:1.5px solid #35d07f;background:#0b1f14;color:#8ff0bd;font:inherit;font-weight:800;font-size:16px}" +
-    "#bxTela.ro .bx-pg.pp,#bxTela.ro .bx-rb button:not([data-rb=cp]){display:none!important}" +
+    "#bxTela.ro .bx-rb button:not([data-rb=cp]){display:none!important}" +
     "#bxTela .bx-quem{margin-left:auto;margin-right:8px;font-size:11px;line-height:1.25;color:#9cb2d8;text-align:right}#bxTela .bx-sair{width:auto!important;padding:0 14px!important;font-weight:800}" +
     "#bxAV,#bxVer,#visPn{position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;font:14px/1.35 Inter,system-ui,sans-serif;color:#e8eefc}" +
     "#bxAV .av-box,#bxVer .vr-box,#visPn .vp-box{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#0b1424;border:1px solid #233761;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}" +
@@ -30564,7 +30564,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       if (carregando) return; carregando = true;
       try {
         var r = await rpcAnon("vis_ver", { p_codigo: COD });
-        window.__visDados = (r && r.dados) || []; MV.nome = (r && r.nome) || ""; MV.atualizado = r && r.atualizado ? quando(r.atualizado) : "ainda não enviado";
+        var dd = (r && r.dados) || [], me = dd.filter(function (z) { return z && z.meta; })[0];
+        window.__visDados = dd.filter(function (z) { return z && !z.meta; }); window.__visLogos = (me && me.logos) || {};
+        if (me && me.tema) { var t0 = "", gv = false; try { t0 = localStorage.getItem("sodreTemaVer") || "azul"; localStorage.setItem("sodreTemaVer", me.tema); gv = localStorage.getItem("sodreTemaVer") === me.tema; } catch (e) {} if (gv && t0 !== me.tema) { location.reload(); return; } }
+        MV.nome = (r && r.nome) || ""; MV.atualizado = r && r.atualizado ? quando(r.atualizado) : "ainda não enviado";
         var e0 = $("visErro"); if (e0) e0.remove();
         if (window.__bxTela) { if (!$("bxTela")) await window.__bxTela.abrir(); else await window.__bxTela.pintar(); }
       } catch (e) {
@@ -30603,16 +30606,34 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     return tx ? JSON.parse(tx) : null;
   }
   function hashTx(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h) + ":" + t.length; }
+  var MINI = {};
+  function mini(src) {
+    if (!src) return Promise.resolve("");
+    var k = src.length + ":" + src.slice(-40); if (MINI[k] !== undefined) return Promise.resolve(MINI[k]);
+    return new Promise(function (ok) {
+      var im = new Image(); im.onload = function () { try { var n = 96, c = document.createElement("canvas"), r = Math.min(1, n / Math.max(im.width, im.height)); c.width = Math.max(1, Math.round(im.width * r)); c.height = Math.max(1, Math.round(im.height * r)); var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); MINI[k] = c.toDataURL("image/jpeg", 0.72); } catch (e) { MINI[k] = ""; } ok(MINI[k]); };
+      im.onerror = function () { MINI[k] = ""; ok(""); }; im.src = src;
+    });
+  }
   async function fotografia() {
     var L = []; try { L = (await window.__agendaDados.todos()) || []; } catch (e) { return null; }
-    var X = window.__bxTela || {};
-    return L.filter(function (b) { return b && b.status !== "excluido" && (!b.vencimento || b.vencimento >= "2026-11-01"); }).map(function (b) {
-      var o = { id: b.id, nomeVis: X.nomeB ? X.nomeB(b) : (b.grupo || b.fornecedor || "Boleto"), fornecedor: b.fornecedor || "", valor: Number(b.valor) || 0, vencimento: b.vencimento || "", status: b.status || "aberto",
+    var X = window.__bxTela || {}, logos = {}, fontes = {};
+    var F = L.filter(function (b) { return b && b.status !== "excluido" && (!b.vencimento || b.vencimento >= "2026-11-01"); }).map(function (b) {
+      var g = "", ft = "";
+      try { g = X.grupoDe ? X.grupoDe(b) : ""; ft = X.fotoB ? X.fotoB(b) : ""; } catch (e) {}
+      var lk = g || (ft ? "F " + String(b.fornecedor || "") : "");
+      if (lk && ft && !fontes[lk]) fontes[lk] = ft;
+      var o = { id: b.id, nomeVis: X.nomeB ? X.nomeB(b) : (b.grupo || b.fornecedor || "Boleto"), grupoApp: lk, fornecedor: b.fornecedor || "", beneficiario: b.beneficiario || "", valor: Number(b.valor) || 0, vencimento: b.vencimento || "", status: b.status || "aberto",
         pagoEm: b.pagoEm || "", parcela: b.parcela || "", notaNum: b.notaNum || "", forma: b.forma || "", banco: b.banco || "", linha: b.linha || "", barras: b.barras || "", pix: b.pix || "", detalhes: String(b.detalhes || "").slice(0, 300),
         criado: Number(b.criado) || 0, avista: !!(X.ehAV && X.ehAV(b)), origem: b.origem || "", totalNota: Number(b.totalNota) || 0,
         temComp: !!(b.arqComprovante || (b.drive || []).some(function (a) { return a && a.tipo === "comprovante"; })) };
       return o;
     });
+    var ks = Object.keys(fontes);
+    for (var i = 0; i < ks.length; i++) { var m = await mini(fontes[ks[i]]); if (m) logos[ks[i]] = m; }
+    var tm = "black"; try { tm = localStorage.getItem("sodreTema") === "azul" ? "azul" : "black"; } catch (e) {}
+    F.unshift({ id: "__meta", meta: true, tema: tm, logos: logos });
+    return F;
   }
   var enviando = false;
   async function publicar(forcar) {
@@ -30626,7 +30647,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       if (!forcar && lerLS(KH, "") === hs) return null;
       await rpc("vis_publicar", { p_dados: F });
       gravarLS(KH, hs); gravarLS(KT, Date.now());
-      return F.length;
+      return F.length - 1;
     } finally { enviando = false; }
   }
   setTimeout(function () { publicar().catch(function () {}); }, 9000);
@@ -32352,7 +32373,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   "use strict";
   if (window.__v188tema) return; window.__v188tema = true;
   var KEY = "sodreTema", ST = null, tm = null;
-  function tema() { try { return localStorage.getItem(KEY) === "azul" ? "azul" : "black"; } catch (e) { return "black"; } }
+  function tema() { try { if (/[#&]ver=/.test(location.hash || "")) return localStorage.getItem("sodreTemaVer") === "black" ? "black" : "azul"; return localStorage.getItem(KEY) === "azul" ? "azul" : "black"; } catch (e) { return "black"; } }
   function navy(r, g, b) { return Math.max(r, g, b) <= 110 && b - r >= 10 && b >= g; }
   function hex(h) { h = h.slice(1); if (h.length === 3 || h.length === 4) h = h.split("").map(function (c) { return c + c; }).join(""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1]; }
   function troca(v, borda) {
