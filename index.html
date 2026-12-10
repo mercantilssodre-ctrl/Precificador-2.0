@@ -22616,6 +22616,9 @@ window.__boleto = __boleto;
 
   /* ---------- importar (arquivo preparado do Google Agenda/Drive, ou .ics exportado do Google Agenda) ---------- */
   function chaveDup(b) { return norm(b.fornecedor).split(" ")[0] + "|" + Math.round((b.valor || 0) * 100); }
+  /* v200b: só junta boletos parecidos se nada mostrar que são diferentes — nº da nota, nº do documento, nosso número ou linha digitável diferentes = boletos separados */
+  function soDig(v) { return String(v || "").replace(/\D/g, "").replace(/^0+/, ""); }
+  function difereDoc(a, b) { return ["notaNum", "docNum", "nossoNumero", "linha", "barras"].some(function (k) { var x = soDig(a[k]), y = soDig(b[k]); return x && y && x !== y; }); }
   async function importarAgenda(itens) {
     var atuais = await todos(), porId = {}, novos = 0, atual = 0, mantidos = 0, lote = [], arqs = {};
     atuais.forEach(function (b) { porId[b.id] = b; });
@@ -22624,7 +22627,7 @@ window.__boleto = __boleto;
       Object.keys(it.arquivos || {}).forEach(function (k) { arqs[k] = it.arquivos[k]; });
       var ja = porId[b.id];
       if (!ja) { /* boleto que já existe com outro id (criado no app): junta em vez de duplicar */
-        ja = atuais.filter(function (x) { return x.origem !== b.origem && ((x.barras && x.barras === b.barras) || (chaveDup(x) === chaveDup(b) && x.vencimento && b.vencimento && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3)); })[0];
+        ja = atuais.filter(function (x) { return x.origem !== b.origem && ((x.barras && x.barras === b.barras) || (chaveDup(x) === chaveDup(b) && x.vencimento && b.vencimento && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3 && !difereDoc(x, b))); })[0];
         if (ja) { ja.drive = b.drive || ja.drive; ja.detalhes = ja.detalhes || b.detalhes; ja.parcela = ja.parcela || b.parcela; ja.notaNum = ja.notaNum || b.notaNum; if (b.status === "pago" && ja.status !== "pago") { ja.status = "pago"; ja.pagoEm = b.pagoEm; } lote.push(ja); mantidos++; return; }
         lote.push(b); porId[b.id] = b; novos++; return;
       }
@@ -22662,15 +22665,17 @@ window.__boleto = __boleto;
       var pm = t.match(/pag[oa]\w* em\s*(\d{2})[\/-](\d{2})[\/-](\d{4})/i);
       var nome = s.replace(/^[\s✅💰🧾⏳⚠️]*((PAGO|VENCIMENTO|Pagar Boleto|PAGAMENTO)\s*[:—-]\s*)*/i, "").replace(/^(Boleto|Pagar)\s+/i, "").split(/\s+[—-]\s+R\$|\s*R\$|\s+[—-]\s+NF|\s+[—-]\s+Pago em/)[0].replace(/^[\s:—-]+|[\s:—-]+$/g, "");
       var nf = t.match(/\bNF(?:-e)?\s*(?:n[ºo°.]\s*)?:?\s*([\d.]{3,15})/), pc = t.match(/[Pp]arcela\s*(\d+\s*\/\s*\d+)/);
+      var lnm = d.match(/(\d{5}\.?\d{5}\s*\d{5}\.?\d{6}\s*\d{5}\.?\d{6}\s*\d\s*\d{14})/), lnd = lnm ? lnm[1].replace(/\D/g, "") : "";
+      var nnm = d.match(/nosso\s*n[úu]mero\s*:?\s*([\d][\d\/.\- ]{4,24}[\dPpXx])/i), dcm = d.match(/\b(?:documento|doc\.?)\s*(?:n[ºo°.]\s*)?:?\s*(\d[\d\/.\-]{2,20})/i);
       out.push({ id: "g_" + String(e.UID || (dt[0] + nome)).split("@")[0].slice(0, 24), origem: "google", status: pago ? "pago" : "aberto", valor: m ? Number(m.replace(/\./g, "").replace(",", ".")) : 0,
         vencimento: vm ? vm[3] + "-" + vm[2] + "-" + vm[1] : dt[1] + "-" + dt[2] + "-" + dt[3], fornecedor: nome.toUpperCase().slice(0, 50), beneficiario: "", notaNum: nf ? nf[1].replace(/\./g, "") : "", parcela: pc ? pc[1].replace(/\s/g, "") : "",
         pagoEm: pago ? (pm ? pm[3] + "-" + pm[2] + "-" + pm[1] : dt[1] + "-" + dt[2] + "-" + dt[3]) : "", drive: ids.filter(function (x, i) { return ids.indexOf(x) === i; }).map(function (x) { var tn = nomeArq[x] || ""; return { id: x, titulo: tn || "Arquivo do Google Drive", tipo: /comprovante/i.test(tn) || (d.indexOf(x) >= 0 && /comprovante/i.test(d.slice(Math.max(0, d.indexOf(x) - 160), d.indexOf(x)))) ? "comprovante" : "nota" }; }),
-        detalhes: d.replace(/https?:\/\/\S+/g, "").trim().slice(0, 500), criado: 0 });
+        detalhes: d.replace(/https?:\/\/\S+/g, "").trim().slice(0, 500), linha: lnd.length === 47 ? lnd : "", nossoNumero: nnm ? nnm[1].trim() : "", docNum: dcm ? dcm[1] : "", criado: 0 });
     });
     /* o mesmo boleto anotado em mais de um evento vira um só */
     var res = [];
     out.sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : 1; }).forEach(function (b) {
-      var j = res.filter(function (x) { return chaveDup(x) === chaveDup(b) && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3 && (!x.parcela || !b.parcela || x.parcela === b.parcela); })[0];
+      var j = res.filter(function (x) { return chaveDup(x) === chaveDup(b) && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3 && (!x.parcela || !b.parcela || x.parcela === b.parcela) && !difereDoc(x, b); })[0];
       if (!j) return res.push(b);
       if (b.status === "pago" && j.status !== "pago") { j.status = "pago"; j.pagoEm = b.pagoEm; }
       j.drive = j.drive.concat(b.drive.filter(function (a) { return !j.drive.some(function (z) { return z.id === a.id; }); }));
