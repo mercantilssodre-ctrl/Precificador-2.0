@@ -22620,15 +22620,15 @@ window.__boleto = __boleto;
   function soDig(v) { return String(v || "").replace(/\D/g, "").replace(/^0+/, ""); }
   function difereDoc(a, b) { return ["notaNum", "docNum", "nossoNumero", "linha", "barras"].some(function (k) { var x = soDig(a[k]), y = soDig(b[k]); return x && y && x !== y; }); }
   async function importarAgenda(itens) {
-    var atuais = await todos(), porId = {}, novos = 0, atual = 0, mantidos = 0, lote = [], arqs = {};
+    var atuais = await todos(), porId = {}, novos = 0, atual = 0, mantidos = 0, lote = [], arqs = {}, usados = {}; /* v200c: um boleto que já existe só recebe UM boleto parecido por vez */
     atuais.forEach(function (b) { porId[b.id] = b; });
     (itens || []).forEach(function (it) {
       var b = it && (it.boleto || it); if (!b || !b.id) return;
       Object.keys(it.arquivos || {}).forEach(function (k) { arqs[k] = it.arquivos[k]; });
       var ja = porId[b.id];
       if (!ja) { /* boleto que já existe com outro id (criado no app): junta em vez de duplicar */
-        ja = atuais.filter(function (x) { return x.origem !== b.origem && ((x.barras && x.barras === b.barras) || (chaveDup(x) === chaveDup(b) && x.vencimento && b.vencimento && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3 && !difereDoc(x, b))); })[0];
-        if (ja) { ja.drive = b.drive || ja.drive; ja.detalhes = ja.detalhes || b.detalhes; ja.parcela = ja.parcela || b.parcela; ja.notaNum = ja.notaNum || b.notaNum; if (b.status === "pago" && ja.status !== "pago") { ja.status = "pago"; ja.pagoEm = b.pagoEm; } lote.push(ja); mantidos++; return; }
+        ja = atuais.filter(function (x) { return !usados[x.id] && x.origem !== b.origem && ((x.barras && x.barras === b.barras) || (chaveDup(x) === chaveDup(b) && x.vencimento && b.vencimento && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3 && !difereDoc(x, b))); })[0];
+        if (ja) { ja.drive = b.drive || ja.drive; ja.detalhes = ja.detalhes || b.detalhes; ja.parcela = ja.parcela || b.parcela; ja.notaNum = ja.notaNum || b.notaNum; ["linha", "barras", "nossoNumero", "docNum"].forEach(function (k) { if (!ja[k] && b[k]) ja[k] = b[k]; }); usados[ja.id] = 1; if (b.status === "pago" && ja.status !== "pago") { ja.status = "pago"; ja.pagoEm = b.pagoEm; } lote.push(ja); mantidos++; return; }
         lote.push(b); porId[b.id] = b; novos++; return;
       }
       /* já importado antes: atualiza, mas não desfaz o que você marcou no app */
