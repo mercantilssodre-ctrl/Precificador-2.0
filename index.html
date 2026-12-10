@@ -27822,8 +27822,11 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function msg(t) { try { alert(t); } catch (e) {} }
   async function copiar(t) { var ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { try { var ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch (x) {} } if (!ok) { try { prompt("Copie:", t); } catch (e) {} } return ok; }
   var INICIO = "2026-11-01"; /* a tela de Boletos começa em 01/11/2026; os antigos continuam na Agenda */
-  async function lista() { try { return ((await window.__agendaDados.todos()) || []).filter(function (b) { return !b.vencimento || b.vencimento >= INICIO; }); } catch (e) { return []; } }
+  async function lista() { try { return ((window.__visDados ? window.__visDados.slice() : await window.__agendaDados.todos()) || []).filter(function (b) { return !b.vencimento || b.vencimento >= INICIO; }); } catch (e) { return []; } }
   function ehPago(b) { return b.status === "pago"; }
+  /* v199: pago à vista (dinheiro na hora, ou lançado pelo ➕ LANÇAR PAGAMENTO À VISTA) */
+  function ehAV(b) { return !!(b && (b.avista || b.origem === "avista" || b.forma === "dinheiro")); }
+  function avTxt(b) { var f = String(b.forma || "dinheiro"); return f === "pix" ? "⚡ Pix à vista" : f === "cartao" ? "💳 cartão à vista" : "💵 dinheiro à vista"; }
   function comprovantes(b) { return (b.drive || []).filter(function (a) { return a.tipo === "comprovante"; }); }
   function notas(b) { return (b.drive || []).filter(function (a) { return a.tipo !== "comprovante"; }); }
 
@@ -27898,7 +27901,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function chaveF(n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function assoc() { try { return JSON.parse(localStorage.getItem(KA) || "{}") || {}; } catch (e) { return {}; } }
   function grupoDe(b) { if (b.grupoApp) return b.grupoApp; var a = assoc(), k = chaveF(b.fornecedor); return a[k] || grupoPorApelido(b.fornecedor) || grupoPorApelido(b.beneficiario) || ""; }
-  function nomeB(b) { return grupoDe(b) || b.fornecedor || "Boleto"; }
+  function nomeB(b) { return b.nomeVis || grupoDe(b) || b.fornecedor || "Boleto"; }
   function fotoGrupo(g) { try { var gi = window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); return (gi && gi[g]) || ""; } catch (e) { return ""; } }
   function fotoB(b) { var g = grupoDe(b); return (g && fotoGrupo(g)) || grupoFoto(b.fornecedor); }
   function listaGrupos() { var S = {}; try { (typeof groups !== "undefined" && Array.isArray(groups) ? groups : []).forEach(function (g) { var n = typeof g === "string" ? g : (g && (g.nome || g.name)); if (n) S[n] = 1; }); } catch (e) {} (Array.isArray(window.db) ? window.db : []).forEach(function (r) { if (r && r.grupo) S[r.grupo] = 1; }); return Object.keys(S).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); }); }
@@ -27927,8 +27930,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function cartao(b, h) {
     var pago = ehPago(b), atr = !pago && b.vencimento && b.vencimento < h, f = fotoB(b), comp = comprovantes(b).length || b.arqComprovante;
     var pp = parc(b), tn = pp ? totalNota(b) : 0;
-    var sub = [pp ? "<b style=\"display:inline;font-size:11px;color:#facc15\">parcela " + pp.i + " de " + pp.n + "</b>" + (tn ? " · nota " + R(tn) : "") : "", b.notaNum ? "NF " + esc(b.notaNum) : "", !pp && b.parcela && b.parcela !== "1/1" ? "parcela " + esc(b.parcela) : "", pago ? "pago " + brC(b.pagoEm || b.vencimento) : (atr ? "venceu " + brC(b.vencimento) : "")].filter(Boolean).join(" · ");
-    return '<div class="bx-c' + (pago ? " ok" : "") + '" data-id="' + esc(b.id) + '"><div class="bx-lg"' + (f ? ' style="background-image:url(' + f + ')"' : "") + ">" + (f ? "" : "🏢") + '</div><div class="bx-t"><b>' + esc(nomeB(b)) + (atr ? '<span class="bx-tag">' + diasEntre(b.vencimento, h) + (diasEntre(b.vencimento, h) === 1 ? " dia" : " dias") + "</span>" : "") + "</b><small>" + (sub || "&nbsp;") + "</small>" + miniParc(b, h) + '</div><div class="bx-v"><b>' + R(b.valor) + '</b><span class="bx-pg">' + (pago ? "✓ PAGO" + (comp ? '<span class="bx-cp">🧾</span>' : "") : "✓ PAGAR") + "</span></div></div>";
+    var sub = [pp ? "<b style=\"display:inline;font-size:11px;color:#facc15\">parcela " + pp.i + " de " + pp.n + "</b>" + (tn ? " · nota " + R(tn) : "") : "", b.notaNum ? "NF " + esc(b.notaNum) : "", !pp && b.parcela && b.parcela !== "1/1" ? "parcela " + esc(b.parcela) : "", ehAV(b) ? avTxt(b) : "", pago ? "pago " + brC(b.pagoEm || b.vencimento) : (atr ? "venceu " + brC(b.vencimento) : "")].filter(Boolean).join(" · ");
+    return '<div class="bx-c' + (pago ? " ok" : "") + '" data-id="' + esc(b.id) + '"><div class="bx-lg"' + (f ? ' style="background-image:url(' + f + ')"' : "") + ">" + (f ? "" : "🏢") + '</div><div class="bx-t"><b>' + esc(nomeB(b)) + (atr ? '<span class="bx-tag">' + diasEntre(b.vencimento, h) + (diasEntre(b.vencimento, h) === 1 ? " dia" : " dias") + "</span>" : "") + "</b><small>" + (sub || "&nbsp;") + "</small>" + miniParc(b, h) + '</div><div class="bx-v"><b>' + R(b.valor) + '</b><span class="bx-pg' + (pago ? "" : " pp") + '">' + (pago ? "✓ PAGO" + (comp ? '<span class="bx-cp">🧾</span>' : "") : "✓ PAGAR") + "</span></div></div>";
   }
   async function pintar() {
     var t = $("bxTela"); if (!t) return;
@@ -27939,8 +27942,11 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       hj = L.filter(function (b) { return !ehPago(b) && b.vencimento === h; }),
       sem = L.filter(function (b) { return !ehPago(b) && b.vencimento >= h && b.vencimento <= sFim; }),
       pgm = L.filter(function (b) { return ehPago(b) && String(b.pagoEm || b.vencimento || "").slice(0, 7) === mes; });
+    /* v199: próximos 14 dias e pago à vista hoje */
+    var fimQ = new Date(dH); fimQ.setDate(fimQ.getDate() + 13); var qFim = iso(fimQ);
+    var qz = L.filter(function (b) { return !ehPago(b) && b.vencimento >= h && b.vencimento <= qFim; }),
+      avH = L.filter(function (b) { return ehPago(b) && ehAV(b) && String(b.pagoEm || b.vencimento || "") === h; });
     function soma(a) { return a.reduce(function (s, b) { return s + (Number(b.valor) || 0); }, 0); }
-    var cfN = conferir(L).n;
     if (!EST.dia) EST.dia = h;
     /* dias: todos os dias do mês escolhido, rolando para o lado */
     var porDia = {}; L.forEach(function (b) { if (b.vencimento) (porDia[b.vencimento] = porDia[b.vencimento] || []).push(b); });
@@ -27981,10 +27987,12 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         corpo += sel.length ? sel.map(function (b) { return cartao(b, h); }).join("") : '<div class="bx-vz">' + (EST.filtro === "pagos" ? "Nenhum boleto pago neste dia." : EST.filtro === "abertos" ? (base.length ? "Todos os boletos deste dia já estão pagos. ✅" : "Nenhum boleto neste dia.") : "Nenhum boleto neste dia.") + "</div>";
         if (EST.filtro !== "pagos") { var at2 = atr.filter(function (b) { return b.vencimento !== EST.dia; }).sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : 1; }); if (at2.length) corpo += '<div class="bx-h r">⚠️ Atrasados <span>' + R(soma(at2)) + "</span></div>" + at2.map(function (b) { return cartao(b, h); }).join(""); }
       }
+    } else if (EST.vista === "avista") {
+      corpo = avistaHtml(L, h);
     } else if (EST.vista === "conferir") {
       corpo = conferirHtml(L, h);
     } else {
-      var LL = EST.vista === "atrasados" ? atr : EST.vista === "hoje" ? hj : EST.vista === "semana" ? sem : pgm, tit = { atrasados: "⚠️ Atrasados", hoje: "📅 Vencem hoje", semana: "🗓️ Próximos 7 dias (até " + brC(sFim) + ")", pagos: "✅ Pagos no mês" }[EST.vista];
+      var LL = EST.vista === "atrasados" ? atr : EST.vista === "hoje" ? hj : EST.vista === "semana" ? sem : EST.vista === "quinzena" ? qz : pgm, tit = { atrasados: "⚠️ Atrasados", hoje: "📅 Vencem hoje", semana: "🗓️ Próximos 7 dias (até " + brC(sFim) + ")", quinzena: "🗓️ Próximos 14 dias (até " + brC(qFim) + ")", pagos: "✅ Pagos no mês" }[EST.vista];
       LL = LL.slice().sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : a.vencimento > b.vencimento ? 1 : b.valor - a.valor; });
       corpo += '<div class="bx-h' + (EST.vista === "atrasados" ? " r" : "") + '">' + tit + " · " + LL.length + " <span>" + R(soma(LL)) + '</span></div><div style="padding:0 14px"><button type="button" data-f="voltar" style="border:0;background:#13213d;color:#9cc7ff;border-radius:10px;padding:6px 11px;font:inherit;font-weight:800;font-size:12px">← voltar para os dias</button></div>';
       var ult = ""; LL.forEach(function (b) { if (b.vencimento !== ult) { ult = b.vencimento; var x = LL.filter(function (z) { return z.vencimento === ult; }); corpo += '<div class="bx-h" style="font-size:12.5px;color:#9cb2d8">' + SEM[dataDe(ult).getDay()] + " " + br(ult) + " · " + x.length + " <span>" + R(soma(x)) + "</span></div>"; } corpo += cartao(b, h); });
@@ -28015,14 +28023,17 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       if (!ord.length) corpo += '<div class="bx-vz">Nenhum boleto lançado ' + (EST.rec === "hoje" ? "hoje" : EST.rec === "30" ? "nos últimos 30 dias" : "nos últimos 7 dias") + ".</div>";
     }
     var sc = t.querySelector(".bx-sc"), pos = sc ? sc.scrollTop : 0, dpos = t.querySelector(".bx-dias") ? t.querySelector(".bx-dias").scrollLeft : null;
-    t.innerHTML = '<div class="bx-top"><span style="font-size:22px">🧾</span><b>Boletos</b><button type="button" class="bx-x" data-f="mais" style="margin-right:2px">⋯</button><button type="button" class="bx-x" data-f="fechar">✕</button></div><div class="bx-sc"><div class="bx-res">' +
+    var MV = window.__modoVer;
+    t.classList.toggle("ro", !!MV);
+    t.innerHTML = (MV ? '<div class="bx-top"><span style="font-size:22px">🧾</span><b>Boletos</b><small class="bx-quem">👤 ' + esc(MV.nome || "") + (MV.atualizado ? '<br>atualizado ' + esc(MV.atualizado) : "") + '</small><button type="button" class="bx-x" data-f="atualizar" style="margin-right:2px">🔄</button><button type="button" class="bx-x bx-sair" data-f="sair">Sair</button></div>' : '<div class="bx-top"><span style="font-size:22px">🧾</span><b>Boletos</b><button type="button" class="bx-x" data-f="mais" style="margin-right:2px">⋯</button><button type="button" class="bx-x" data-f="fechar">✕</button></div>') + '<div class="bx-sc"><div class="bx-res">' +
       '<button type="button" class="r' + (EST.vista === "atrasados" ? " on" : "") + '" data-v="atrasados"><small>⚠️ Atrasados</small><b>' + atr.length + "</b><i>" + R(soma(atr)) + "</i></button>" +
       '<button type="button" class="y' + (EST.vista === "hoje" ? " on" : "") + '" data-v="hoje"><small>📅 Vencem hoje</small><b>' + hj.length + "</b><i>" + R(soma(hj)) + "</i></button>" +
       '<button type="button" class="g' + (EST.vista === "pagos" ? " on" : "") + '" data-v="pagos"><small>✅ Pagos no mês</small><b>' + pgm.length + "</b><i>" + R(soma(pgm)) + "</i></button>" +
-      '<button type="button" class="cf' + (cfN ? "" : " z") + (EST.vista === "conferir" ? " on" : "") + '" data-v="conferir"><small>🔎 Conferir</small><b>' + cfN + "</b><i>" + (cfN ? (cfN === 1 ? "aviso" : "avisos") : "tudo certo") + "</i></button>" +
-      '<button type="button" class="' + (EST.vista === "semana" ? "on" : "") + '" data-v="semana" style="grid-column:1/-1"><small>🗓️ Próximos 7 dias</small><b>' + sem.length + "</b><i>" + R(soma(sem)) + "</i></button>" +
-      '<button type="button" class="nv' + (EST.vista === "recentes" ? " on" : "") + '" data-v="recentes"><small>🆕 Lançados recentes · últimos 7 dias</small><b>' + rec7.length + "</b><i>" + R(soma(rec7)) + " · " + nNotas(rec7) + (nNotas(rec7) === 1 ? " nota" : " notas") + "</i></button></div>" +
-      (EST.vista === "recentes" || EST.vista === "conferir" ? "" : mesBar + '<div class="bx-dias">' + chips + "</div>") + corpo + "</div>";
+      '<button type="button" class="av' + (EST.vista === "avista" ? " on" : "") + '" data-v="avista"><small>💵 Pago à vista hoje</small><b>' + avH.length + "</b><i>" + R(soma(avH)) + "</i></button>" +
+      '<button type="button" class="' + (EST.vista === "semana" ? "on" : "") + '" data-v="semana"><small>🗓️ Próximos 7 dias</small><b>' + sem.length + "</b><i>" + R(soma(sem)) + "</i></button>" +
+      '<button type="button" class="' + (EST.vista === "quinzena" ? "on" : "") + '" data-v="quinzena"><small>🗓️ Próximos 14 dias</small><b>' + qz.length + "</b><i>" + R(soma(qz)) + "</i></button>" +
+      '<button type="button" class="nv big' + (EST.vista === "recentes" ? " on" : "") + '" data-v="recentes"><small>🆕 Lançados recentes · últimos 7 dias</small><b>' + rec7.length + "</b><i>" + R(soma(rec7)) + " · " + nNotas(rec7) + (nNotas(rec7) === 1 ? " nota" : " notas") + "</i></button></div>" +
+      (EST.vista === "recentes" || EST.vista === "conferir" || EST.vista === "avista" ? "" : mesBar + '<div class="bx-dias">' + chips + "</div>") + corpo + "</div>";
     var nsc = t.querySelector(".bx-sc"); if (nsc) nsc.scrollTop = pos;
     var dv = t.querySelector(".bx-dias"), at = dv && dv.querySelector(".bx-d.a");
     if (dv) { if (dpos !== null && !EST.centrar) dv.scrollLeft = dpos; else if (at) dv.scrollLeft = Math.max(0, at.offsetLeft - dv.clientWidth / 2 + at.offsetWidth / 2); }
@@ -28034,6 +28045,14 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     EST.dia = hoje(); EST.mes = hoje().slice(0, 7); EST.vista = "dia"; EST.filtro = "abertos"; EST.centrar = true; EST.rec = "7"; EST.abertas = {};
     t.addEventListener("click", async function (e) {
       var x;
+      if (window.__modoVer) { /* v199: modo só visualizar — nada muda, só navega, abre e copia o código */
+        if ((x = e.target.closest("[data-f=sair],[data-f=atualizar],[data-f=mais],[data-f=fechar],[data-av],[data-cs],[data-du]"))) { var fv = x.getAttribute("data-f"); if (fv === "sair") return window.__modoVer.sair(); if (fv === "atualizar") return window.__modoVer.atualizar(); return; }
+        if ((x = e.target.closest("[data-rb]")) && x.getAttribute("data-rb") !== "cp") return;
+        if ((x = e.target.closest("[data-pq]"))) { var Lq0 = await lista(), bq0 = Lq0.filter(function (z) { return z.id === x.getAttribute("data-pq"); })[0]; if (bq0) folhaVer(bq0); return; }
+        if (!e.target.closest("[data-rb]") && (x = e.target.closest(".bx-c[data-id]"))) { var Lv0 = await lista(), bv0 = Lv0.filter(function (z) { return z.id === x.getAttribute("data-id"); })[0]; if (bv0) folhaVer(bv0); return; }
+      }
+      if ((x = e.target.closest("[data-avp]"))) { EST.avp = x.getAttribute("data-avp"); return pintar(); }
+      if ((x = e.target.closest("[data-av]"))) return lancarAV();
       if ((x = e.target.closest("[data-f]"))) { var f = x.getAttribute("data-f"); if (f === "fechar") return t.remove(); if (f === "mais") return maisOpcoes(); if (f === "voltar") { EST.vista = "dia"; EST.centrar = true; return pintar(); } EST.filtro = f; return pintar(); }
       if ((x = e.target.closest("[data-cs],[data-du]"))) return acaoConferir(x);
       if ((x = e.target.closest("[data-rr]"))) { EST.rec = x.getAttribute("data-rr"); return pintar(); }
@@ -28048,6 +28067,75 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     });
     await pintar();
     try { if (window.__agendaGoogle && window.__agendaGoogle.url && window.__agendaGoogle.url()) { var ult = +localStorage.getItem("sodre_agenda_gcal_ult") || 0; if (Date.now() - ult > 10 * 60000) window.__agendaGoogle.sinc(true).then(function () { pintar(); }).catch(function () {}); } } catch (e) {}
+  }
+
+  /* ---------- v199: 💵 pago à vista ---------- */
+  function avistaHtml(L, h) {
+    var p = EST.avp || "hoje", d7 = new Date(hojeD()); d7.setDate(d7.getDate() - 6); var i7 = iso(d7), mes = h.slice(0, 7);
+    var A = L.filter(function (b) { if (!ehPago(b) || !ehAV(b)) return false; var d = String(b.pagoEm || b.vencimento || ""); return p === "hoje" ? d === h : p === "7" ? d >= i7 && d <= h : d.slice(0, 7) === mes; })
+      .sort(function (a, b) { var x = a.pagoEm || a.vencimento || "", y = b.pagoEm || b.vencimento || ""; return x < y ? 1 : x > y ? -1 : (Number(b.criado) || 0) - (Number(a.criado) || 0); });
+    var tot = A.reduce(function (s0, b) { return s0 + (Number(b.valor) || 0); }, 0);
+    var s = '<div class="bx-h" style="color:#8ff0bd">💵 Pago à vista · ' + (p === "hoje" ? "hoje " + brC(h) : p === "7" ? "últimos 7 dias" : "no mês") + " · " + A.length + " <span>" + R(tot) + "</span></div>";
+    s += '<div class="bx-f">' + [["hoje", "Hoje"], ["7", "7 dias"], ["mes", "Mês"]].map(function (f) { return '<button type="button" data-avp="' + f[0] + '" class="' + (p === f[0] ? "a" : "") + '">' + f[1] + "</button>"; }).join("") + '<button type="button" data-f="voltar">← voltar</button></div>';
+    var ult = "";
+    A.forEach(function (b) { var d = b.pagoEm || b.vencimento || ""; if (p !== "hoje" && d !== ult) { ult = d; var x = A.filter(function (z) { return (z.pagoEm || z.vencimento) === d; }); s += '<div class="bx-h" style="font-size:12.5px;color:#9cb2d8">' + SEM[dataDe(d).getDay()] + " " + br(d) + " · " + x.length + " <span>" + R(x.reduce(function (s1, z) { return s1 + (Number(z.valor) || 0); }, 0)) + "</span></div>"; } s += cartao(b, h); });
+    if (!A.length) s += '<div class="bx-vz">Nenhum pagamento à vista ' + (p === "hoje" ? "hoje" : p === "7" ? "nos últimos 7 dias" : "neste mês") + ".</div>";
+    if (!window.__modoVer) s += '<div style="padding:12px 14px 4px"><button type="button" data-av="novo" class="bx-avn">➕ LANÇAR PAGAMENTO À VISTA</button></div>';
+    return s;
+  }
+  async function lancarAV() {
+    var o = $("bxAV"); if (o) o.remove();
+    var L = await lista(), nomes = {};
+    L.forEach(function (b) { var n = nomeB(b); if (n && n !== "Boleto") nomes[n] = 1; });
+    try { listaGrupos().forEach(function (g) { nomes[g] = 1; }); } catch (e) {}
+    var ops = Object.keys(nomes).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
+    o = document.createElement("div"); o.id = "bxAV";
+    o.innerHTML = '<div class="av-box"><div class="av-tt">💵 Lançar pagamento à vista</div>' +
+      '<label>🏢 Fornecedor<input id="avF" list="avFL" autocomplete="off" placeholder="toque e escolha da lista"><datalist id="avFL">' + ops.map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist></label>" +
+      '<label>💰 Valor (R$)<input id="avV" inputmode="decimal" placeholder="0,00"></label>' +
+      '<div class="av-lb">💳 Forma de pagamento</div><div class="av-fm"><button type="button" data-fm="dinheiro" class="a">💵 Dinheiro</button><button type="button" data-fm="pix">⚡ Pix</button><button type="button" data-fm="cartao">💳 Cartão</button></div>' +
+      '<label>📅 Dia<input id="avD" type="date" value="' + hoje() + '"></label>' +
+      '<label>📝 Nota / pedido (opcional)<input id="avN" placeholder="ex.: NF 2743338 ou Pedido 1953"></label>' +
+      '<label>📸 Foto da nota ou do recibo (opcional)<input id="avA" type="file" accept="image/*,application/pdf"></label>' +
+      '<div class="av-bt"><button type="button" data-ac="cancelar">CANCELAR</button><button type="button" class="ok" data-ac="salvar">✅ SALVAR</button></div></div>';
+    document.body.appendChild(o);
+    var forma = "dinheiro";
+    o.addEventListener("click", async function (e) {
+      var x;
+      if (e.target === o) return o.remove();
+      if ((x = e.target.closest("[data-fm]"))) { forma = x.getAttribute("data-fm"); [].forEach.call(o.querySelectorAll("[data-fm]"), function (y) { y.classList.toggle("a", y === x); }); return; }
+      if (!(x = e.target.closest("[data-ac]"))) return;
+      if (x.getAttribute("data-ac") === "cancelar") return o.remove();
+      var nome = String($("avF").value || "").trim().toUpperCase(), vtx = String($("avV").value || "").replace(/\s|R\$/g, ""), dia = $("avD").value || hoje();
+      var val = Number(vtx.indexOf(",") >= 0 ? vtx.replace(/\./g, "").replace(",", ".") : vtx);
+      if (!nome) return msg("Escolha o fornecedor.");
+      if (!(val > 0)) return msg("Digite o valor pago.");
+      x.disabled = true;
+      var b = { id: "av" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), origem: "avista", avista: true, forma: forma, status: "pago", valor: Math.round(val * 100) / 100, vencimento: dia, pagoEm: dia, fornecedor: nome, beneficiario: nome, grupo: nome, notaNum: String($("avN").value || "").trim(), parcela: "1/1", detalhes: avTxt({ forma: forma }) + " · lançado no app", criado: Date.now() };
+      var arq = null, f = $("avA").files && $("avA").files[0];
+      try { if (f) { arq = {}; var k = "c_" + b.id; arq[k] = await lerArq(f); b.arqComprovante = k; } await salvarB(b, arq); } catch (err) { x.disabled = false; return msg("Não consegui salvar: " + (err && err.message || err)); }
+      o.remove(); EST.vista = "avista"; EST.avp = dia === hoje() ? "hoje" : "mes"; await pintar(); badge();
+      msg("💵 Pagamento à vista salvo: " + nome + " · " + R(b.valor));
+    });
+  }
+  /* v199: detalhe só para ver (modo visualização) */
+  function folhaVer(b) {
+    var o = $("bxVer"); if (o) o.remove();
+    var h = hoje(), pago = ehPago(b), atr = !pago && b.vencimento && b.vencimento < h, cod = b.linha || b.barras || "";
+    var st = pago ? "🟢 PAGO" + (b.pagoEm ? " em " + br(b.pagoEm) : "") : atr ? "🔴 VENCIDO há " + diasEntre(b.vencimento, h) + " dia(s)" : b.vencimento === h ? "🟠 VENCE HOJE" : "🔵 A PAGAR · vence " + br(b.vencimento);
+    var lin = function (a, v) { return v ? '<div class="vr-l"><small>' + a + "</small><b>" + esc(v) + "</b></div>" : ""; };
+    o = document.createElement("div"); o.id = "bxVer";
+    o.innerHTML = '<div class="vr-box"><div class="vr-tt">' + esc(nomeB(b)) + '</div><div class="vr-v">' + R(b.valor) + '</div><div class="vr-st">' + st + "</div>" +
+      lin("Vencimento", br(b.vencimento)) + lin("Parcela", b.parcela && b.parcela !== "1/1" ? b.parcela : "") + lin("Nota", b.notaNum ? "NF " + b.notaNum : "") + lin("Forma", ehAV(b) ? avTxt(b) : b.forma === "pix" ? "⚡ Pix" : b.banco ? "Boleto · " + b.banco : "Boleto") +
+      lin("Comprovante", b.temComp || b.arqComprovante || comprovantes(b).length ? "🧾 comprovante anexado" : "") + lin("Observação", b.detalhes || "") +
+      (cod ? '<div class="vr-cod"><small>Código do boleto</small><code>' + esc(cod) + '</code><button type="button" data-vr="cp">📋 COPIAR CÓDIGO</button></div>' : "") +
+      '<button type="button" class="vr-x" data-vr="x">FECHAR</button></div>';
+    document.body.appendChild(o);
+    o.addEventListener("click", async function (e) {
+      var x = e.target.closest("[data-vr]");
+      if (e.target === o || (x && x.getAttribute("data-vr") === "x")) return o.remove();
+      if (x && x.getAttribute("data-vr") === "cp") { if (await copiar(cod)) msg("📋 Código copiado. Agora é só colar no app do banco."); }
+    });
   }
 
   /* ---------- folha de detalhe ---------- */
@@ -28498,7 +28586,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   /* o botão Agenda sai do Menu: a tela de Boletos faz tudo (os boletos continuam guardados) */
   var cssAg = document.createElement("style"); cssAg.textContent = "#agMenuBtn{display:none!important}"; document.head.appendChild(cssAg);
-  window.__bxTela = { mais: maisOpcoes, abrir: abrir, pintar: pintar, folha: folha, lerBoletos: lerBoletos, badge: badge, lerTodos: lerTodos, apelidos: apelidos, grupoPorApelido: grupoPorApelido, conferir: conferir };
+  window.__bxTela = { mais: maisOpcoes, abrir: abrir, pintar: pintar, folha: folha, lerBoletos: lerBoletos, badge: badge, lerTodos: lerTodos, apelidos: apelidos, grupoPorApelido: grupoPorApelido, conferir: conferir, nomeB: nomeB, ehAV: ehAV };
 })();
 
 </script>
@@ -30408,16 +30496,215 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function aviso(t) { var d = document.createElement("div"); d.textContent = t; d.style.cssText = "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:100001;background:#0f2a1c;border:1px solid #22c55e;color:#dcfce7;padding:10px 14px;border-radius:12px;font-weight:800;font-size:14px;max-width:86vw;text-align:center"; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); }
 })();
 </script>
+<script id="vis-boletos-v199">
+/* ===== v199 — 👀 ACESSO SÓ PARA VER OS BOLETOS (funcionária / chefe)
+   - Dono: Menu → 👀 Acesso boletos → cria um acesso por pessoa (código) e manda o link.
+     O app do dono manda para a nuvem só a lista de boletos (sem produtos, preços ou notas).
+   - Quem recebe o link abre /pagamentos.html e vê a tela de Boletos SÓ PARA OLHAR.
+     A nuvem só deixa o dono gravar; o código só lê. ===== */
+(function () {
+  "use strict";
+  if (window.__visBoletos) return; window.__visBoletos = true;
+  var SB = "https://zbospczbswoxrnyxqjzr.supabase.co", PUB = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP";
+  var KS = "sx_nuvem_sessao_v1", KA = "sx_vis_ativo_v1", KH = "sx_vis_hash_v1", KT = "sx_vis_ult_v1";
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function lerLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function gravarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function quando(t) { if (!t) return ""; var d = new Date(t); if (isNaN(d)) return ""; return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " às " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  var css = document.createElement("style"); css.id = "visCss";
+  css.textContent =
+    "html.modo-ver body>*:not(#bxTela):not(#bxVer):not(#visErro):not(script):not(style){display:none!important}" +
+    "html.modo-ver,html.modo-ver body{background:#050b18!important}" +
+    "#bxTela .bx-res .av{background:#0b1f14;border-color:#1f7a45}#bxTela .bx-res .av b{color:#4ade80}#bxTela .bx-res .av small{color:#a7f3c9}" +
+    "#bxTela .bx-res .nv.big{padding:15px 14px}#bxTela .bx-res .nv.big small{font-size:15px}#bxTela .bx-res .nv.big b{font-size:32px}#bxTela .bx-res .nv.big i{font-size:14px}" +
+    "#bxTela .bx-avn{width:100%;padding:14px;border-radius:14px;border:1.5px solid #35d07f;background:#0b1f14;color:#8ff0bd;font:inherit;font-weight:800;font-size:16px}" +
+    "#bxTela.ro .bx-pg.pp,#bxTela.ro .bx-rb button:not([data-rb=cp]){display:none!important}" +
+    "#bxTela .bx-quem{margin-left:auto;margin-right:8px;font-size:11px;line-height:1.25;color:#9cb2d8;text-align:right}#bxTela .bx-sair{width:auto!important;padding:0 14px!important;font-weight:800}" +
+    "#bxAV,#bxVer,#visPn{position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;font:14px/1.35 Inter,system-ui,sans-serif;color:#e8eefc}" +
+    "#bxAV .av-box,#bxVer .vr-box,#visPn .vp-box{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#0b1424;border:1px solid #233761;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}" +
+    "#bxAV .av-tt,#visPn .vp-tt{font-size:18px;font-weight:800;margin-bottom:10px}" +
+    "#bxAV label{display:block;font-size:12.5px;color:#9cb2d8;margin:10px 0 0}#bxAV input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:12px;border-radius:12px;border:1px solid #233761;background:#050b18;color:#fff;font:inherit;font-size:16px}" +
+    "#bxAV .av-lb{font-size:12.5px;color:#9cb2d8;margin:10px 0 4px}#bxAV .av-fm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}" +
+    "#bxAV .av-fm button,#bxAV .av-bt button,#visPn button{padding:12px 8px;border-radius:12px;border:1px solid #233761;background:#13213d;color:#cfe0ff;font:inherit;font-weight:800}" +
+    "#bxAV .av-fm button.a{background:#0b1f14;border-color:#35d07f;color:#8ff0bd}#bxAV .av-bt{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:16px}#bxAV .av-bt .ok,#visPn .ok{background:#16a34a;border-color:#16a34a;color:#fff}" +
+    "#bxVer .vr-tt{font-size:19px;font-weight:800}#bxVer .vr-v{font-size:28px;font-weight:900;color:#4ade80;margin:2px 0}#bxVer .vr-st{font-weight:800;margin-bottom:8px}" +
+    "#bxVer .vr-l{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #16233d}#bxVer .vr-l small{color:#9cb2d8}#bxVer .vr-l b{text-align:right}" +
+    "#bxVer .vr-cod{margin-top:10px;padding:10px;border-radius:12px;background:#050b18;border:1px solid #233761}#bxVer .vr-cod small{color:#9cb2d8}#bxVer code{display:block;word-break:break-all;font-size:13px;margin:4px 0 8px;color:#fff}" +
+    "#bxVer button{width:100%;padding:13px;border-radius:12px;border:1px solid #233761;background:#13213d;color:#cfe0ff;font:inherit;font-weight:800;margin-top:6px}#bxVer [data-vr=cp]{background:#0f2b57;border-color:#3b82f6;color:#fff}" +
+    "#visPn .vp-it{padding:10px;border:1px solid #233761;border-radius:12px;margin:8px 0;background:#0d1628}#visPn .vp-it b{font-size:15px}#visPn .vp-it small{display:block;color:#9cb2d8}#visPn .vp-it.off{opacity:.5}" +
+    "#visPn .vp-cod{font:900 24px ui-monospace,monospace;letter-spacing:2px;text-align:center;padding:12px;border:2px dashed #35d07f;border-radius:14px;margin:10px 0;color:#8ff0bd}" +
+    "#visPn .vp-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}#visPn .vp-w{width:100%;margin-top:8px}#visPn p{color:#c9d6f2;margin:6px 0}" +
+    "#visErro{position:fixed;inset:0;z-index:2147483300;background:#050b18;color:#e8eefc;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font:16px/1.4 Inter,system-ui,sans-serif}#visErro button{margin-top:16px;padding:14px 18px;border-radius:12px;border:1px solid #3b82f6;background:#0f2b57;color:#fff;font:inherit;font-weight:800}";
+  document.head.appendChild(css);
+
+  async function rpcAnon(fn, corpo) {
+    var r = await fetch(SB + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + PUB, "Content-Type": "application/json" }, body: JSON.stringify(corpo || {}) });
+    var tx = ""; try { tx = await r.text(); } catch (e) {}
+    if (!r.ok) { var e = new Error(tx.indexOf("acesso_negado") >= 0 ? "acesso_negado" : "nuvem " + r.status); e.status = r.status; throw e; }
+    return tx ? JSON.parse(tx) : null;
+  }
+
+  /* ================= MODO SÓ VISUALIZAR (celular da funcionária / do chefe) ================= */
+  var mh = /[#&]ver=([A-Za-z0-9\-]{8,40})/.exec(location.hash || "");
+  if (mh) {
+    var COD = mh[1].replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    document.documentElement.classList.add("modo-ver");
+    var MV = window.__modoVer = { nome: "", atualizado: "", codigo: COD };
+    MV.sair = function () { if (confirm("Sair deste aparelho? Para entrar de novo vai precisar do código.")) location.replace("/pagamentos.html?sair=1"); };
+    var carregando = false;
+    MV.atualizar = async function (quieto) {
+      if (carregando) return; carregando = true;
+      try {
+        var r = await rpcAnon("vis_ver", { p_codigo: COD });
+        window.__visDados = (r && r.dados) || []; MV.nome = (r && r.nome) || ""; MV.atualizado = r && r.atualizado ? quando(r.atualizado) : "ainda não enviado";
+        var e0 = $("visErro"); if (e0) e0.remove();
+        if (window.__bxTela) { if (!$("bxTela")) await window.__bxTela.abrir(); else await window.__bxTela.pintar(); }
+      } catch (e) {
+        if (e.message === "acesso_negado") return erro("🔒 Este acesso foi desligado.<br><small>Fale com o Joel para receber um código novo.</small>", true);
+        if (!quieto || !window.__visDados) erro("📶 Sem internet ou a nuvem não respondeu.<br><small>Confira a internet e toque em TENTAR DE NOVO.</small>", false);
+      } finally { carregando = false; }
+    };
+    function erro(t, sair) {
+      var o = $("visErro"); if (!o) { o = document.createElement("div"); o.id = "visErro"; document.body.appendChild(o); }
+      o.innerHTML = "<div>" + t + "</div>" + (sair ? '<button type="button" id="visSair">DIGITAR OUTRO CÓDIGO</button>' : '<button type="button" id="visTenta">🔄 TENTAR DE NOVO</button>');
+      var b1 = $("visSair"); if (b1) b1.onclick = function () { location.replace("/pagamentos.html?sair=1"); };
+      var b2 = $("visTenta"); if (b2) b2.onclick = function () { MV.atualizar(); };
+    }
+    (function inicia(n) { if (window.__bxTela && document.body) { MV.atualizar(); } else if (n < 80) setTimeout(function () { inicia(n + 1); }, 150); })(0);
+    setInterval(function () { if (document.visibilityState === "visible") MV.atualizar(true); }, 120000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") MV.atualizar(true); });
+    return;
+  }
+
+  /* ================= DONO: manda a lista de boletos para a nuvem ================= */
+  function sessao() { return lerLS(KS, null); }
+  async function token() {
+    var s = sessao(); if (!s || !s.access_token) throw new Error("sem_login");
+    if ((s.expires_at || 0) - 90 > Date.now() / 1000) return s;
+    var r = await fetch(SB + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.access_token) throw new Error("sem_login");
+    var n = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user && j.user.id, email: j.user && j.user.email } };
+    gravarLS(KS, n); return n;
+  }
+  async function rpc(fn, corpo) {
+    var s = await token();
+    var r = await fetch(SB + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" }, body: JSON.stringify(corpo || {}) });
+    var tx = ""; try { tx = await r.text(); } catch (e) {}
+    if (!r.ok) { var e = new Error(r.status === 404 || tx.indexOf("PGRST202") >= 0 ? "falta_instalar" : tx.indexOf("so_o_dono") >= 0 ? "so_o_dono" : "nuvem " + r.status + " " + tx.slice(0, 120)); e.status = r.status; throw e; }
+    return tx ? JSON.parse(tx) : null;
+  }
+  function hashTx(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h) + ":" + t.length; }
+  async function fotografia() {
+    var L = []; try { L = (await window.__agendaDados.todos()) || []; } catch (e) { return null; }
+    var X = window.__bxTela || {};
+    return L.filter(function (b) { return b && b.status !== "excluido" && (!b.vencimento || b.vencimento >= "2026-11-01"); }).map(function (b) {
+      var o = { id: b.id, nomeVis: X.nomeB ? X.nomeB(b) : (b.grupo || b.fornecedor || "Boleto"), fornecedor: b.fornecedor || "", valor: Number(b.valor) || 0, vencimento: b.vencimento || "", status: b.status || "aberto",
+        pagoEm: b.pagoEm || "", parcela: b.parcela || "", notaNum: b.notaNum || "", forma: b.forma || "", banco: b.banco || "", linha: b.linha || "", barras: b.barras || "", detalhes: String(b.detalhes || "").slice(0, 300),
+        criado: Number(b.criado) || 0, avista: !!(X.ehAV && X.ehAV(b)), origem: b.origem || "", totalNota: Number(b.totalNota) || 0,
+        temComp: !!(b.arqComprovante || (b.drive || []).some(function (a) { return a && a.tipo === "comprovante"; })) };
+      return o;
+    });
+  }
+  var enviando = false;
+  async function publicar(forcar) {
+    if (enviando || !window.__agendaDados) return null;
+    if (!forcar && lerLS(KA, "") !== "1") return null;
+    if (!sessao()) return null;
+    enviando = true;
+    try {
+      var F = await fotografia(); if (!F) return null;
+      var tx = JSON.stringify(F), hs = hashTx(tx);
+      if (!forcar && lerLS(KH, "") === hs) return null;
+      await rpc("vis_publicar", { p_dados: F });
+      gravarLS(KH, hs); gravarLS(KT, Date.now());
+      return F.length;
+    } finally { enviando = false; }
+  }
+  setTimeout(function () { publicar().catch(function () {}); }, 9000);
+  setInterval(function () { if (document.visibilityState === "visible") publicar().catch(function () {}); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") publicar().catch(function () {}); });
+
+  /* ================= DONO: painel 👀 Acesso boletos (no Menu) ================= */
+  var LINK = "https://sodreprecificador.com.br/pagamentos.html";
+  function painel(html) {
+    var o = $("visPn"); if (!o) { o = document.createElement("div"); o.id = "visPn"; document.body.appendChild(o); o.addEventListener("click", clique); }
+    o.innerHTML = '<div class="vp-box"><div class="vp-tt">👀 Acesso para ver os boletos</div>' + html + '<button type="button" class="vp-w" data-p="fechar">FECHAR</button></div>';
+  }
+  async function abrir() {
+    if (!sessao()) return painel("<p>Para criar acessos, primeiro entre na <b>☁️ Nuvem</b> (Menu → Segurança → ☁️ Nuvem).</p>");
+    painel("<p>Carregando…</p>");
+    var L;
+    try { L = (await rpc("vis_acessos", {})) || []; }
+    catch (e) {
+      if (e.message === "falta_instalar") return painel("<p>⚙️ Falta <b>um passo só uma vez</b> na nuvem: colar o texto de instalação no <b>SQL Editor do Supabase</b> e tocar em <b>RUN</b>.</p><p>O Claude te mandou o arquivo <b>acesso_boletos.sql</b> e o passo a passo.</p>");
+      if (e.message === "so_o_dono") return painel("<p>Só o aparelho dono da nuvem pode criar acessos.</p>");
+      return painel("<p>⚠️ Não consegui falar com a nuvem (" + esc(e.message) + "). Confira a internet e tente de novo.</p>");
+    }
+    var ativos = L.filter(function (a) { return a.ativo; });
+    gravarLS(KA, ativos.length ? "1" : "");
+    var ult = lerLS(KT, 0);
+    painel("<p>Quem tem acesso <b>só olha</b> a tela de Boletos (não vê produtos, preços nem notas, e não muda nada).</p>" +
+      (L.length ? L.map(function (a) { return '<div class="vp-it' + (a.ativo ? "" : " off") + '"><b>👤 ' + esc(a.nome) + "</b><small>" + (a.ativo ? "✅ ativo" : "🚫 desligado") + " · criado " + esc(quando(a.criado)) + (a.ultimo_uso ? " · abriu " + esc(quando(a.ultimo_uso)) : " · ainda não abriu") + "</small>" + (a.ativo ? '<button type="button" class="vp-w" data-tira="' + a.id + '" data-nome="' + esc(a.nome) + '">🚫 TIRAR ACESSO</button>' : "") + "</div>"; }).join("") : "<p>Nenhum acesso criado ainda.</p>") +
+      '<button type="button" class="vp-w ok" data-p="criar">➕ CRIAR ACESSO</button>' +
+      (ativos.length ? '<button type="button" class="vp-w" data-p="enviar">☁️ ENVIAR BOLETOS AGORA</button><p><small>Os boletos vão sozinhos para a nuvem a cada minuto com o app aberto. Último envio: ' + (ult ? quando(ult) : "ainda não") + "</small></p>" : ""));
+  }
+  async function clique(e) {
+    var o = $("visPn"), x;
+    if (e.target === o) return o.remove();
+    if ((x = e.target.closest("[data-tira]"))) {
+      if (!confirm("Tirar o acesso de " + x.getAttribute("data-nome") + "? O celular dessa pessoa para de mostrar os boletos.")) return;
+      try { await rpc("vis_tirar", { p_id: Number(x.getAttribute("data-tira")) }); } catch (er) { alert("Não consegui: " + er.message); }
+      return abrir();
+    }
+    if (!(x = e.target.closest("[data-p]"))) return;
+    var p = x.getAttribute("data-p");
+    if (p === "fechar") return o.remove();
+    if (p === "enviar") { x.disabled = true; x.textContent = "☁️ enviando…"; try { var n = await publicar(true); alert("☁️ Pronto: " + n + " boletos enviados."); } catch (er) { alert("Não consegui enviar: " + er.message); } return abrir(); }
+    if (p === "criar") {
+      var nome = prompt("Nome de quem vai usar (ex.: Funcionária, Chefe):", ""); if (nome == null) return;
+      nome = String(nome).trim() || "Funcionário";
+      var cod;
+      try { cod = await rpc("vis_criar", { p_nome: nome }); } catch (er) { return alert("Não consegui criar: " + er.message); }
+      cod = String(cod || "").replace(/"/g, "");
+      gravarLS(KA, "1");
+      try { await publicar(true); } catch (er) {}
+      var fmt = cod.replace(/(.{4})(?=.)/g, "$1-"), link = LINK + "#c=" + cod;
+      var txt = "Olá! Este é o seu acesso para ver os boletos da Mercantil Sodré (só visualização).\n\n1) Abra este link: " + link + "\n2) Se pedir, o código é: " + fmt + "\n\nNo iPhone: abra no Safari, toque em Compartilhar e em \"Adicionar à Tela de Início\".\nNo Android: no Chrome, toque nos 3 pontinhos e em \"Adicionar à tela inicial\".";
+      painel("<p>✅ Acesso criado para <b>" + esc(nome) + "</b>.</p><p>Mande o link para a pessoa. <b>Anote o código agora</b>: por segurança ele só aparece esta vez.</p>" +
+        '<div class="vp-cod">' + esc(fmt) + "</div>" +
+        '<div class="vp-row"><button type="button" id="vpCop">📋 COPIAR MENSAGEM</button><a id="vpWa" href="https://wa.me/?text=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener" style="text-decoration:none"><button type="button" class="ok" style="width:100%">📲 WHATSAPP</button></a></div>' +
+        '<button type="button" class="vp-w" data-p="voltar">← VOLTAR PARA A LISTA</button>');
+      $("vpCop").onclick = async function () { try { await navigator.clipboard.writeText(txt); alert("📋 Mensagem copiada."); } catch (er) { prompt("Copie a mensagem:", txt); } };
+      return;
+    }
+    if (p === "voltar") return abrir();
+  }
+  window.__visBoletosApi = { abrir: abrir, publicar: publicar, fotografia: fotografia };
+
+  /* botão no Menu (seção SEGURANÇA) */
+  function instalar() {
+    var m = $("navMore"); if (!m || $("visMenuBtn")) return !!$("visMenuBtn");
+    var b = document.createElement("button"); b.type = "button"; b.id = "visMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Acesso boletos</span>';
+    b.addEventListener("click", function () { try { m.classList.remove("open"); } catch (e) {} abrir(); });
+    m.appendChild(b); return true;
+  }
+  var k0 = 0, iv0 = setInterval(function () { if (instalar() || ++k0 > 40) clearInterval(iv0); }, 500);
+})();
+</script>
 <script id="menu-moderno">
 /* v164: Menu com visual moderno — mesmo tamanho e lugar; só o visual e a ordem mudam */
 (function () {
   var SEC = [
     ["COMPRAS E NOTAS", "v", ["calcMenuBtn", "Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "scanMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
-    ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn", "temaMenuBtn"]]
+    ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn", "visMenuBtn", "temaMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
-  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", cxMenuBtn: "📨", pcMenuBtn: "📥", scanMenuBtn: "📷", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨", calcMenuBtn: "🧮" };
+  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", visMenuBtn: "👀", cxMenuBtn: "📨", pcMenuBtn: "📥", scanMenuBtn: "📷", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨", calcMenuBtn: "🧮" };
   var css = document.createElement("style"); css.id = "menu-moderno-css";
   css.textContent =
     "#navMore.mm{max-height:592px!important;background:linear-gradient(165deg,rgba(17,27,50,.97),rgba(4,8,16,.98))!important;border:1px solid #2b3f66!important;box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 0 1px rgba(96,165,250,.08) inset!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-y:auto!important;align-content:start;scrollbar-width:none}" +
@@ -30591,7 +30878,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   var TABS = [
     ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
-    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["temaMenuBtn", "🎨", "Tema"]]]
+    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["visMenuBtn", "👀", "Acesso boletos"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
   var cur = 0, ov = null;
   function acha(k) {
