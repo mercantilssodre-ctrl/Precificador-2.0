@@ -33677,6 +33677,7 @@ html.cx190-on body{overflow:hidden!important}
       if (!t) continue;
       if (/^(VAL|VALIDADE|VENC|VENCIMENTO|VENCE|FAB|FABRICACAO|DATA|PESO|CONTEM)$/.test(t)) break;
       if (/^\d{1,2}[\/.\-]\d{1,2}([\/.\-]\d{2,4})?$/.test(t)) break; /* é uma data, não lote */
+      if (/^(VAL|VALIDADE|VENC|VENCIMENTO|VENCE|FAB|FABRICACAO|EXP)\d/.test(t) || /\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}/.test(t)) break; /* v198: "VAL15/03/2027" grudado */
       out.push(t);
     }
     var lote = out.join(" ").slice(0, 20).trim();
@@ -33719,9 +33720,14 @@ html.cx190-on body{overflow:hidden!important}
     if (esc1 && esc1.soMesAno) avisos.push("⚠️ Na foto só li mês/ano — preenchi o dia com o último dia do mês. Confira o dia.");
     /* ---- lote ---- */
     var lote = "", cap = null;
-    var mL = /\b(?:LOTE|LT)\b\s*[:.\-]?\s*([A-Z0-9][A-Z0-9\-\/\. ]{0,19})/.exec(S) || /\bL\s*[:.\-;]\s*([A-Z0-9][A-Z0-9\-\/\. ]{0,19})/.exec(S);
+    /* v198: a hora impressa ao lado do lote ("L0913A 14:32") não entra no lote */
+    var SL = S.replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b(?!\s*[\/.\-]\s*\d)/g, " ");
+    /* v198: aceita LOTE/LOT/LT (inclusive "LOTE/LOT:" e grudado no número: "LOTE2345") */
+    var mL = /\b(?:LOTE|LOT|LT)(?:\s*\/\s*(?:LOTE|LOT))?(?:\s*[:.\-;]\s*|\s+|(?=\d))([A-Z0-9][A-Z0-9\-\/\. ]{0,19})/.exec(SL) || /\bL\s*[:.\-;]\s*([A-Z0-9][A-Z0-9\-\/\. ]{0,19})/.exec(SL);
     if (mL) cap = mL[1];
     if (cap) lote = limpaLoteLido(cap);
+    /* v198: L grudado no número ("L2345B", "L0913A") — guarda como está impresso */
+    if (!lote) { var mG = /\bL(\d[A-Z0-9\-\/\.]{1,18})\b/.exec(SL); if (mG) lote = limpaLoteLido("L" + mG[1]); }
     if (!lote && window.__lotes && window.__lotes.doTexto) { try { lote = limpaLoteLido(window.__lotes.doTexto(textoBruto)); } catch (e) {} }
     return { validade: esc1 ? esc1.iso : "", soMesAno: !!(esc1 && esc1.soMesAno), deFab: deFab, lote: lote, avisos: avisos, candidatos: cands.length };
   }
