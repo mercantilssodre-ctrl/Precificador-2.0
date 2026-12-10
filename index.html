@@ -27826,7 +27826,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   async function lista() { try { return ((window.__visDados ? window.__visDados.slice() : await window.__agendaDados.todos()) || []).filter(function (b) { return !b.vencimento || b.vencimento >= INICIO; }); } catch (e) { return []; } }
   function ehPago(b) { return b.status === "pago"; }
   /* v199: pago à vista (dinheiro na hora, ou lançado pelo ➕ LANÇAR PAGAMENTO À VISTA) */
-  function ehAV(b) { return !!(b && (b.avista || b.origem === "avista" || b.forma === "dinheiro")); }
+  function ehAV(b) { return !!(b && (b.avista || b.origem === "avista" || b.forma === "dinheiro" || b.forma === "avista")); }
   function avTxt(b) { var f = String(b.forma || "dinheiro"); return f === "pix" ? "⚡ Pix à vista" : f === "cartao" ? "💳 cartão à vista" : "💵 dinheiro à vista"; }
   function comprovantes(b) { return (b.drive || []).filter(function (a) { return a.tipo === "comprovante"; }); }
   function notas(b) { return (b.drive || []).filter(function (a) { return a.tipo !== "comprovante"; }); }
@@ -27845,7 +27845,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     ".bx-d.v s{color:#f87171}.bx-d.v{border-color:#6b2633}.bx-d.p s{color:#9cb2d8}.bx-d.z{opacity:.55}.bx-d.a{background:#1d4ed8;border-color:#3b82f6}.bx-d.a small,.bx-d.a u,.bx-d.a s{color:#fff}" +
     ".bx-mes{display:flex;align-items:center;gap:6px;margin:10px 12px 0;padding:4px;border-radius:12px;background:#0d1628;border:1px solid #233761}.bx-mes button{border:0;background:#13213d;color:#7cc4ff;font-size:24px;font-weight:900;border-radius:10px;width:44px;height:40px;line-height:1}.bx-mes div{flex:1;text-align:center;min-width:0}.bx-mes b{display:block;font-size:15px;letter-spacing:.4px}.bx-mes small{font-size:10.5px;color:#9cb2d8}" +
     ".bx-d{position:relative}.bx-d em{position:absolute;top:3px;right:6px;font-style:normal;font-size:11px;font-weight:900}.bx-d .ck{color:#4ade80}.bx-d .ex{color:#f87171}.bx-d.a em{color:#fff}.bx-d.hj{border:2px solid #facc15}.bx-d.a.hj{border-color:#facc15}" +
-    ".bx-dia{margin:4px 12px 4px;border-radius:14px;padding:10px 12px;background:#0f2140;border:1px solid #3b82f6;display:flex;justify-content:space-between;align-items:center;gap:8px}.bx-dia small{display:block;font-size:11px;color:#9cb2d8}.bx-dia b{font-size:20px;font-weight:900}.bx-dia .gv{color:#4ade80}" +
+    ".bx-avl{display:flex;justify-content:space-between;align-items:center;gap:8px;width:calc(100% - 24px);margin:2px 12px 6px;padding:8px 12px;border-radius:12px;border:1px dashed #22c55e;background:#0b2416;color:#bbf7d0;font:inherit;font-size:12.5px;text-align:left}.bx-avl small{font-size:11px;color:#86efac;white-space:nowrap}" + ".bx-dia{margin:4px 12px 4px;border-radius:14px;padding:10px 12px;background:#0f2140;border:1px solid #3b82f6;display:flex;justify-content:space-between;align-items:center;gap:8px}.bx-dia small{display:block;font-size:11px;color:#9cb2d8}.bx-dia b{font-size:20px;font-weight:900}.bx-dia .gv{color:#4ade80}" +
     ".bx-f{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;scrollbar-width:none}.bx-f button{flex:0 0 auto;border:0;border-radius:10px;padding:6px 11px;font:inherit;font-size:12px;font-weight:800;background:#13213d;color:#9cc7ff}.bx-f .a{background:#4ade80;color:#05210f}" +
     ".bx-h{display:flex;justify-content:space-between;padding:10px 14px 2px;font-weight:900;font-size:14px}.bx-h span{color:#4ade80}.bx-h.r span{color:#f87171}" +
     ".bx-c{margin:6px 12px;border:1px solid #1f2f52;border-radius:14px;background:linear-gradient(180deg,#0c1730,#080f1f);padding:9px 10px;display:flex;gap:10px;align-items:center;cursor:pointer}" +
@@ -27942,7 +27942,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var atr = L.filter(function (b) { return !ehPago(b) && b.vencimento && b.vencimento < h; }),
       hj = L.filter(function (b) { return !ehPago(b) && b.vencimento === h; }),
       sem = L.filter(function (b) { return !ehPago(b) && b.vencimento >= h && b.vencimento <= sFim; }),
-      pgm = L.filter(function (b) { return ehPago(b) && String(b.pagoEm || b.vencimento || "").slice(0, 7) === mes; });
+      pgm = L.filter(function (b) { return ehPago(b) && !ehAV(b) && String(b.pagoEm || b.vencimento || "").slice(0, 7) === mes; });
     /* v199: próximos 14 dias e pago à vista hoje */
     var fimQ = new Date(dH); fimQ.setDate(fimQ.getDate() + 13); var qFim = iso(fimQ);
     var qz = L.filter(function (b) { return !ehPago(b) && b.vencimento >= h && b.vencimento <= qFim; }),
@@ -27950,11 +27950,11 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     function soma(a) { return a.reduce(function (s, b) { return s + (Number(b.valor) || 0); }, 0); }
     if (!EST.dia) EST.dia = h;
     /* dias: todos os dias do mês escolhido, rolando para o lado */
-    var porDia = {}; L.forEach(function (b) { if (b.vencimento) (porDia[b.vencimento] = porDia[b.vencimento] || []).push(b); });
+    var porDia = {}, avDia = {}; L.forEach(function (b) { if (ehAV(b)) { var dv0 = String(b.pagoEm || b.vencimento || ""); if (dv0) (avDia[dv0] = avDia[dv0] || []).push(b); return; } if (b.vencimento) (porDia[b.vencimento] = porDia[b.vencimento] || []).push(b); });
     if (!EST.mes) EST.mes = EST.dia.slice(0, 7);
     var my = EST.mes.split("-"), nd = new Date(+my[0], +my[1], 0).getDate(), dias = [];
     for (var di = 1; di <= nd; di++) dias.push(EST.mes + "-" + String(di).padStart(2, "0"));
-    var doMes = L.filter(function (b) { return String(b.vencimento || "").slice(0, 7) === EST.mes; }), pgM = doMes.filter(ehPago), abM = doMes.filter(function (b) { return !ehPago(b); });
+    var doMes = L.filter(function (b) { return !ehAV(b) && String(b.vencimento || "").slice(0, 7) === EST.mes; }), pgM = doMes.filter(ehPago), abM = doMes.filter(function (b) { return !ehPago(b); });
     var MESES = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
     var chips = dias.map(function (d) {
       var bs = porDia[d] || [], ab = bs.filter(function (b) { return !ehPago(b); }), dt = dataDe(d), cls = "bx-d";
@@ -27973,6 +27973,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (EST.vista === "dia") {
       var bd = porDia[EST.dia] || [], pg = bd.filter(ehPago), ab = bd.filter(function (b) { return !ehPago(b); }), dd = dataDe(EST.dia);
       corpo += '<div class="bx-dia"><div><small>' + SEML[dd.getDay()] + ", " + brC(EST.dia) + (EST.dia === h ? " · hoje" : "") + "</small><b>" + bd.length + (bd.length === 1 ? " boleto" : " boletos") + '</b></div><div style="text-align:right"><small>Total do dia</small><b class="gv">' + R(soma(bd)) + "</b><small>" + pg.length + (pg.length === 1 ? " pago" : " pagos") + " · " + ab.length + (ab.length === 1 ? " aberto" : " abertos") + (ab.length && pg.length ? " (" + R(soma(ab)) + ")" : "") + "</small></div></div>";
+      var avd = avDia[EST.dia] || []; if (avd.length) corpo += '<button type="button" data-v="avista" class="bx-avl"><span>💵 <b>' + avd.length + (avd.length === 1 ? " pago à vista" : " pagos à vista") + "</b> neste dia · " + R(soma(avd)) + "</span><small>fora da conta dos boletos ›</small></button>";
     }
     corpo += '<div class="bx-f">' + [["abertos", "Abertos"], ["pagos", "Pagos"], ["todos", "Todos"], ["empresa", "Por empresa"]].map(function (f) { return '<button type="button" data-f="' + f[0] + '" class="' + (EST.filtro === f[0] ? "a" : "") + '">' + f[1] + "</button>"; }).join("") + "</div>";
     if (EST.vista === "dia") {
