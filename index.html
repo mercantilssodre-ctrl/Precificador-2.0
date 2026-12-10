@@ -27849,7 +27849,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     ".bx-f{display:flex;gap:6px;padding:6px 12px;overflow-x:auto;scrollbar-width:none}.bx-f button{flex:0 0 auto;border:0;border-radius:10px;padding:6px 11px;font:inherit;font-size:12px;font-weight:800;background:#13213d;color:#9cc7ff}.bx-f .a{background:#4ade80;color:#05210f}" +
     ".bx-h{display:flex;justify-content:space-between;padding:10px 14px 2px;font-weight:900;font-size:14px}.bx-h span{color:#4ade80}.bx-h.r span{color:#f87171}" +
     ".bx-c{margin:6px 12px;border:1px solid #1f2f52;border-radius:14px;background:linear-gradient(180deg,#0c1730,#080f1f);padding:9px 10px;display:flex;gap:10px;align-items:center;cursor:pointer}" +
-    ".bx-lg{width:44px;height:44px;border-radius:11px;background:#0b1424 center/cover;display:grid;place-items:center;font-size:19px;flex:0 0 auto}.bx-t{flex:1;min-width:0}.bx-t b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bx-t small{font-size:11px;color:#8ea3c7;display:block}" +
+    ".bx-lg{width:44px;height:44px;border-radius:11px;background-color:#0b1424;background-position:center;background-size:cover;background-repeat:no-repeat;display:grid;place-items:center;font-size:19px;flex:0 0 auto}.bx-t{flex:1;min-width:0}.bx-t b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bx-t small{font-size:11px;color:#8ea3c7;display:block}" +
     ".bx-v{text-align:right;flex:0 0 auto}.bx-v b{display:block;font-size:15px}.bx-pg{display:inline-block;margin-top:3px;border-radius:9px;padding:3px 8px;font-size:10.5px;font-weight:900;background:#0f3220;color:#86efac;border:1px solid #1f6b40}" +
     ".bx-c.ok{opacity:.6}.bx-c.ok .bx-pg{background:#13213d;color:#9cb2d8;border-color:#233761}.bx-tag{font-size:10px;font-weight:900;border-radius:7px;padding:1px 6px;background:#3b1414;color:#fca5a5;margin-left:4px;vertical-align:middle}.bx-cp{font-size:10px;margin-left:4px}" +
     ".bx-vz{text-align:center;color:#8ea3c7;padding:18px 10px;font-size:13px}" +
@@ -27901,10 +27901,36 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   var KA = "sx_bx_assoc_v1";
   function chaveF(n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function assoc() { try { return JSON.parse(localStorage.getItem(KA) || "{}") || {}; } catch (e) { return {}; } }
-  function grupoDe(b) { if (b.grupoApp) return b.grupoApp; var a = assoc(), k = chaveF(b.fornecedor); return a[k] || grupoPorApelido(b.fornecedor) || grupoPorApelido(b.beneficiario) || ""; }
+  /* v200: empresa do boleto reconhecida sozinha — 1º o que você escolheu, 2º o grupo que veio com a nota, 3º apelidos, 4º o nome inteiro (sem acento, ignorando DISTRIBUIDORA/LTDA…). Na dúvida entre duas empresas, não chuta. */
+  var GDC = { t: 0, m: {} };
+  function gdAss() { var a = 0, c = 0; try { a = typeof groups !== "undefined" && groups ? groups.length : 0; var gi = window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); c = gi ? Object.keys(gi).length : 0; } catch (e) {} return a + ":" + c + ":" + (Array.isArray(window.db) ? window.db.length : 0); }
+  function gdCache() { var n = Date.now(), s = gdAss(); if (n - GDC.t > 4000 || GDC.s !== s) GDC = { t: n, s: s, m: {}, lg: null }; return GDC; }
+  function gruposIdx() { var C = gdCache(); if (C.lg) return C.lg; var L = []; try { L = listaGrupos(); } catch (e) {} var gi = null; try { gi = window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); } catch (e) {} if (gi) Object.keys(gi).forEach(function (k) { if (L.indexOf(k) < 0) L.push(k); }); C.lg = L.map(function (g) { return { g: g, k: chaveF(g), w: palavras(g) }; }); return C.lg; }
+  function grupoExato(nome) { var k = chaveF(nome); if (!k) return ""; var L = gruposIdx(); for (var i = 0; i < L.length; i++) if (L[i].k === k) return L[i].g; return ""; }
+  function grupoPorNome(nome) {
+    var W = palavras(nome); if (!W.length) return ""; var S = {}; W.forEach(function (w) { S[w] = 1; });
+    var best = null, empate = false;
+    gruposIdx().forEach(function (G) {
+      if (!G.w.length) return; var hit = G.w.filter(function (w) { return S[w]; }); if (!hit.length) return;
+      var cob = hit.length / G.w.length; if (!(cob >= 0.66 || hit.length >= 2)) return;
+      if (!hit.some(function (w) { return w.length >= 4; })) return;
+      var sc = cob * 10 + hit.length;
+      var ws = G.w.slice().sort().join(" ");
+      if (!best || sc > best.sc + 1e-9) { best = { g: G.g, sc: sc, ws: ws }; empate = false; }
+      else if (Math.abs(sc - best.sc) < 1e-9) { if (ws !== best.ws) empate = true; else if (!fotoGrupo(best.g) && fotoGrupo(G.g)) best.g = G.g; } /* mesmo nome escrito diferente (ex.: "D. SANTA MARIA" e "D.SANTA MARIA Ltda") = mesma empresa: fica a que tem foto */
+    });
+    return best && !empate ? best.g : "";
+  }
+  function grupoDe(b) {
+    if (b.grupoApp) return b.grupoApp; var a = assoc(), k = chaveF(b.fornecedor); if (a[k]) return a[k];
+    var ck = k + "|" + chaveF(b.beneficiario) + "|" + chaveF(b.grupo), C = gdCache(); if (C.m[ck] !== undefined) return C.m[ck];
+    var r = (b.grupo && grupoExato(b.grupo)) || grupoPorApelido(b.fornecedor) || grupoPorApelido(b.beneficiario) || grupoPorNome(b.fornecedor) || grupoPorNome(b.beneficiario) || (b.grupo ? grupoPorNome(b.grupo) : "") || b.grupo || "";
+    C.m[ck] = r; return r;
+  }
   function nomeB(b) { return b.nomeVis || grupoDe(b) || b.fornecedor || "Boleto"; }
-  function fotoGrupo(g) { try { var gi = window.__visLogos || window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); return (gi && gi[g]) || ""; } catch (e) { return ""; } }
-  function fotoB(b) { var g = grupoDe(b); return (g && fotoGrupo(g)) || grupoFoto(b.fornecedor); }
+  function fotoGrupo(g) { try { var gi = window.__visLogos || window.groupImages || (typeof groupImages !== "undefined" ? groupImages : null); if (!gi || !g) return ""; if (gi[g]) return gi[g]; var k = chaveF(g), ks = Object.keys(gi); for (var i = 0; i < ks.length; i++) if (chaveF(ks[i]) === k && gi[ks[i]]) return gi[ks[i]]; return ""; } catch (e) { return ""; } }
+  /* v200: a foto vem só da empresa reconhecida (não adivinha mais pela 1ª palavra — era isso que punha a foto da Trindade na Portuguesa) */
+  function fotoB(b) { var g = grupoDe(b); return g ? fotoGrupo(g) : ""; }
   function listaGrupos() { var S = {}; try { (typeof groups !== "undefined" && Array.isArray(groups) ? groups : []).forEach(function (g) { var n = typeof g === "string" ? g : (g && (g.nome || g.name)); if (n) S[n] = 1; }); } catch (e) {} (Array.isArray(window.db) ? window.db : []).forEach(function (r) { if (r && r.grupo) S[r.grupo] = 1; }); return Object.keys(S).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); }); }
   /* parcelas: "2 de 5" e o total da nota (da agenda ou somando as parcelas da mesma nota) */
   var ULT = [];
