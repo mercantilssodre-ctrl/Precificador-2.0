@@ -27940,6 +27940,20 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* parcelas: "2 de 5" e o total da nota (da agenda ou somando as parcelas da mesma nota) */
   var ULT = [];
   function parc(b) { var m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(b.parcela || "")); return m && +m[2] > 1 ? { i: +m[1], n: +m[2] } : null; }
+  /* v201: número do boleto (nosso número) — salvo ou tirado do código de barras (Bradesco, Itaú, BB) */
+  function dvBrad(s) { var t = 0, w = 2; for (var i = s.length - 1; i >= 0; i--) { t += +s[i] * w; w = w === 7 ? 2 : w + 1; } var r = t % 11; return r === 0 ? "0" : r === 1 ? "P" : String(11 - r); }
+  function numBoleto(b) {
+    var nn = String(b.nossoNumero || "").trim(); if (nn) return nn;
+    var br = String(b.barras || "").replace(/\D/g, ""), l = String(b.linha || "").replace(/\D/g, "");
+    if (br.length !== 44 && l.length === 47) br = l.slice(0, 4) + l[32] + l.slice(33, 47) + l.slice(4, 9) + l.slice(10, 20) + l.slice(21, 31);
+    if (br.length === 44) {
+      var bk = br.slice(0, 3), cl = br.slice(19);
+      if (bk === "237") { var nb = cl.slice(6, 17); return String(+cl.slice(4, 6)) + "/" + (nb.replace(/^0+/, "") || "0") + "-" + dvBrad(cl.slice(4, 17)); }
+      if (bk === "341") return cl.slice(0, 3) + "/" + cl.slice(3, 11) + "-" + cl[11];
+      if (bk === "001" && cl.slice(0, 6) === "000000") return cl.slice(6, 23);
+    }
+    return String(b.docNum || "").trim();
+  }
   function irmas(b) {
     var p = parc(b); if (!p) return [];
     var f0 = chaveF(nomeB(b)).split(" ")[0], f1 = chaveF(b.fornecedor).split(" ")[0];
@@ -27962,7 +27976,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function cartao(b, h) {
     var pago = ehPago(b), atr = !pago && b.vencimento && b.vencimento < h, f = fotoB(b), comp = comprovantes(b).length || b.arqComprovante;
     var pp = parc(b), tn = pp ? totalNota(b) : 0;
-    var sub = [pp ? "<b style=\"display:inline;font-size:11px;color:#facc15\">parcela " + pp.i + " de " + pp.n + "</b>" + (tn ? " · nota " + R(tn) : "") : "", b.notaNum ? "NF " + esc(b.notaNum) : "", !pp && b.parcela && b.parcela !== "1/1" ? "parcela " + esc(b.parcela) : "", ehAV(b) ? avTxt(b) : "", pago ? "pago " + brC(b.pagoEm || b.vencimento) : (atr ? "venceu " + brC(b.vencimento) : "")].filter(Boolean).join(" · ");
+    var sub = [pp ? "<b style=\"display:inline;font-size:11px;color:#facc15\">parcela " + pp.i + " de " + pp.n + "</b>" + (tn ? " · nota " + R(tn) : "") : "", b.notaNum ? "NF " + esc(b.notaNum) : "", numBoleto(b) ? "Boleto " + esc(numBoleto(b)) : "", !pp && b.parcela && b.parcela !== "1/1" ? "parcela " + esc(b.parcela) : "", ehAV(b) ? avTxt(b) : "", pago ? "pago " + brC(b.pagoEm || b.vencimento) : (atr ? "venceu " + brC(b.vencimento) : "")].filter(Boolean).join(" · ");
     return '<div class="bx-c' + (pago ? " ok" : "") + '" data-id="' + esc(b.id) + '"><div class="bx-lg"' + (f ? ' style="background-image:url(' + f + ')"' : "") + ">" + (f ? "" : "🏢") + '</div><div class="bx-t"><b>' + esc(nomeB(b)) + (atr ? '<span class="bx-tag">' + diasEntre(b.vencimento, h) + (diasEntre(b.vencimento, h) === 1 ? " dia" : " dias") + "</span>" : "") + "</b><small>" + (sub || "&nbsp;") + "</small>" + miniParc(b, h) + '</div><div class="bx-v"><b>' + R(b.valor) + '</b><span class="bx-pg' + (pago ? "" : " pp") + '">' + (pago ? "✓ PAGO" + (comp ? '<span class="bx-cp">🧾</span>' : "") : "✓ PAGAR") + "</span></div></div>";
   }
   async function pintar() {
@@ -28157,14 +28171,16 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var h = hoje(), pago = ehPago(b), atr = !pago && b.vencimento && b.vencimento < h, cd = dadosCodigo(b), cod = (cd && (cd.linha || cd.barras)) || b.linha || b.barras || "";
     var venc = b.vencimento === h ? "HOJE · " + brC(b.vencimento) : br(b.vencimento), P = parc(b), fA = fotoB(b);
     var html = '<div class="bx-sh"><div class="bx-gr"></div><div class="bx-hd"><div class="bx-lg" style="width:48px;height:48px' + (fA ? ";background-image:url(" + fA + ")" : "") + '">' + (fA ? "" : "🏢") + '</div><div style="flex:1;min-width:0"><b>' + esc(nomeB(b)) + "</b><small>" + [b.notaNum ? "NF " + esc(b.notaNum) : "", b.parcela ? "parcela " + esc(b.parcela) : "", b.banco ? esc(b.banco) : ""].filter(Boolean).join(" · ") + '</small></div><button type="button" class="bx-x" data-vr="x">✕</button></div>' +
-      '<div class="bx-vl"><div><small>' + (P ? "Valor da parcela " + P.i + " de " + P.n : "Valor") + "</small><b>" + R(b.valor) + "</b>" + (P && totalNota(b) ? '<small style="margin-top:2px">total da nota ' + R(totalNota(b)) + "</small>" : "") + '</div><div style="text-align:right"><small>' + (ehAV(b) ? "Pago em" : "Vencimento") + '</small><b class="' + (pago ? "" : atr ? "r" : "y") + '" style="' + (pago ? "color:#9cb2d8;font-size:17px" : "") + '">' + venc + "</b>" + (atr ? '<small style="color:#fca5a5">atrasado ' + diasEntre(b.vencimento, h) + " dia(s)</small>" : "") + "</div></div>";
-    if (pago) html += '<div class="bx-ok"><b>✅ PAGO' + (b.pagoEm ? " em " + br(b.pagoEm) : "") + "</b><small>" + (ehAV(b) ? avTxt(b) : b.forma === "pix" ? "PIX" : "Boleto") + " · " + (b.temComp || b.arqComprovante ? "comprovante anexado" : "sem comprovante ainda") + "</small></div>";
+      '<div class="bx-vl"><div><small>' + (P ? "Valor da parcela " + P.i + " de " + P.n : "Valor") + "</small><b>" + R(b.valor) + "</b>" + (P && totalNota(b) ? '<small style="margin-top:2px">total da nota ' + R(totalNota(b)) + "</small>" : "") + '</div><div style="text-align:right"><small>' + (ehAV(b) ? "Pago em" : "Vencimento") + '</small><b class="' + (pago ? "" : atr ? "r" : "y") + '" style="' + (pago ? "color:#9cb2d8;font-size:17px" : "") + '">' + venc + "</b>" + (atr ? '<small style="color:#fca5a5">atrasado ' + diasEntre(b.vencimento, h) + " dia(s)</small>" : "") + (numBoleto(b) ? '<small style="margin-top:4px;color:#cfe0ff">Nº do boleto<br><b style="display:inline;font-size:14px;color:#fff;letter-spacing:.3px">' + esc(numBoleto(b)) + "</b></small>" : "") + "</div></div>";
+    if (pago) html += '<div class="bx-ok"><b>✅ PAGO' + (b.pagoEm ? " em " + br(b.pagoEm) : "") + "</b><small>" + (ehAV(b) ? avTxt(b) : b.forma === "pix" ? "PIX" : "Boleto") + " · " + (b.temComp || b.arqComprovante || (b.drive || []).some(function (a) { return a && a.tipo === "comprovante"; }) ? "comprovante anexado" : "sem comprovante ainda") + "</small></div>";
     if (!pago && cod) {
       html += '<div class="bx-lb">CÓDIGO DE BARRAS — mostre no caixa ou leia com o app do banco</div>';
       html += (cd && cd.barras ? '<div class="bx-bc">' + itfSvg(cd.barras) + '<div class="bx-ld">' + esc(linhaFmt(cd.linha || cd.barras)) + "</div></div>" : '<div class="bx-bc"><div class="bx-ld">' + esc(linhaFmt(cod)) + "</div></div>") +
         '<div class="bx-bt"><button type="button" data-vr="cp">📋 COPIAR CÓDIGO</button></div>';
     }
     if (b.pix) html += '<div class="bx-lb">' + (pago ? "PIX" : "OU PAGUE POR PIX") + '</div><div class="bx-px"><small>CHAVE PIX</small><div><b>' + esc(b.pix) + '</b><button type="button" data-vr="px">📋 COPIAR PIX</button></div></div>';
+    var dv0 = (b.drive || []).filter(function (a) { return a && a.id; }), nv0 = dv0.filter(function (a) { return a.tipo !== "comprovante"; }), cv0 = dv0.filter(function (a) { return a.tipo === "comprovante"; });
+    if (dv0.length) html += '<div class="bx-lb">ARQUIVOS NO GOOGLE DRIVE</div>' + nv0.map(function (a) { return '<div class="bx-bt" style="margin-top:4px"><a href="' + linkDrive(a.id) + '" target="_blank" rel="noopener" style="background:#13213d;color:#cfe0ff">📄 VER NOTA / BOLETO</a></div>'; }).join("") + cv0.map(function (a) { return '<div class="bx-bt" style="margin-top:4px"><a href="' + linkDrive(a.id) + '" target="_blank" rel="noopener" style="background:#0f2a1c;color:#b7f5cf">🧾 VER COMPROVANTE</a></div>'; }).join("");
     if (b.detalhes) html += '<div class="bx-det">' + esc(b.detalhes) + "</div>";
     html += '<div class="bx-bt" style="margin-top:14px"><button type="button" class="n" data-vr="x">FECHAR</button></div></div>';
     o = document.createElement("div"); o.id = "bxVer"; o.innerHTML = html;
@@ -28189,7 +28205,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var gA = grupoDe(b), fA = fotoB(b);
     var html = '<div class="bx-sh"><div class="bx-gr"></div><div class="bx-hd"><div class="bx-lg" style="width:48px;height:48px' + (fA ? ";background-image:url(" + fA + ")" : "") + '">' + (fA ? "" : "🏢") + "</div><div style=\"flex:1;min-width:0\"><b>" + esc(nomeB(b)) + "</b><small>" + [b.notaNum ? "NF " + esc(b.notaNum) : "", b.parcela ? "parcela " + esc(b.parcela) : "", gA && b.fornecedor && chaveF(b.fornecedor) !== chaveF(gA) ? esc(b.fornecedor) : (b.beneficiario ? esc(b.beneficiario) : "")].filter(Boolean).join(" · ") + '</small></div><button type="button" class="bx-x" data-s="x">✕</button></div>' +
       '<button type="button" class="bx-emp2" data-s="emp"><span>🏢 Empresa no app: <b>' + (gA ? esc(gA) : "não ligada") + '</b></span><i>✏️ ' + (gA ? "TROCAR" : "LIGAR") + '</i></button>' +
-      '<div class="bx-vl"><div><small>' + (parc(b) ? "Valor da parcela " + parc(b).i + " de " + parc(b).n : "Valor") + '</small><b>' + R(b.valor) + "</b>" + (parc(b) && totalNota(b) ? '<small style="margin-top:2px">total da nota ' + R(totalNota(b)) + "</small>" : "") + '</div><div style="text-align:right"><small>Vencimento</small><b class="' + (pago ? "" : atr ? "r" : "y") + '" style="' + (pago ? "color:#9cb2d8;font-size:17px" : "") + '">' + venc + "</b>" + (atr ? '<small style="color:#fca5a5">atrasado ' + diasEntre(b.vencimento, h) + " dia(s)</small>" : "") + "</div></div>";
+      '<div class="bx-vl"><div><small>' + (parc(b) ? "Valor da parcela " + parc(b).i + " de " + parc(b).n : "Valor") + '</small><b>' + R(b.valor) + "</b>" + (parc(b) && totalNota(b) ? '<small style="margin-top:2px">total da nota ' + R(totalNota(b)) + "</small>" : "") + '</div><div style="text-align:right"><small>Vencimento</small><b class="' + (pago ? "" : atr ? "r" : "y") + '" style="' + (pago ? "color:#9cb2d8;font-size:17px" : "") + '">' + venc + "</b>" + (atr ? '<small style="color:#fca5a5">atrasado ' + diasEntre(b.vencimento, h) + " dia(s)</small>" : "") + (numBoleto(b) ? '<small style="margin-top:4px;color:#cfe0ff">Nº do boleto<br><b style="display:inline;font-size:14px;color:#fff;letter-spacing:.3px">' + esc(numBoleto(b)) + "</b></small>" : "") + "</div></div>";
     var IR = irmas(b);
     if (IR.length > 1) {
       html += '<div class="bx-lb">🧾 PARCELAS DESTA NOTA · toque para abrir</div><div class="bx-pcs">' + IR.map(function (x) {
@@ -30664,7 +30680,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       var lk = g || (ft ? "F " + String(b.fornecedor || "") : "");
       if (lk && ft && !fontes[lk]) fontes[lk] = ft;
       var o = { id: b.id, nomeVis: X.nomeB ? X.nomeB(b) : (b.grupo || b.fornecedor || "Boleto"), grupoApp: lk, fornecedor: b.fornecedor || "", beneficiario: b.beneficiario || "", valor: Number(b.valor) || 0, vencimento: b.vencimento || "", status: b.status || "aberto",
-        pagoEm: b.pagoEm || "", parcela: b.parcela || "", notaNum: b.notaNum || "", forma: b.forma || "", banco: b.banco || "", linha: b.linha || "", barras: b.barras || "", pix: b.pix || "", detalhes: String(b.detalhes || "").slice(0, 300),
+        pagoEm: b.pagoEm || "", parcela: b.parcela || "", notaNum: b.notaNum || "", forma: b.forma || "", banco: b.banco || "", linha: b.linha || "", barras: b.barras || "", nossoNumero: b.nossoNumero || "", docNum: b.docNum || "", drive: (b.drive || []).filter(function (a) { return a && a.id; }).map(function (a) { return { id: a.id, tipo: a.tipo || "", titulo: String(a.titulo || "").slice(0, 60) }; }), pix: b.pix || "", detalhes: String(b.detalhes || "").slice(0, 300),
         criado: Number(b.criado) || 0, avista: !!(X.ehAV && X.ehAV(b)), origem: b.origem || "", totalNota: Number(b.totalNota) || 0,
         temComp: !!(b.arqComprovante || (b.drive || []).some(function (a) { return a && a.tipo === "comprovante"; })) };
       return o;
