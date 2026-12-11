@@ -29828,14 +29828,17 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   function jaLancada(L) {
     var f = feitos(); if (f[L.id]) return f[L.id];
+    if (L.complementoDe) return 0; /* v205: complemento de nota já lançada não é repetição */
     var n = String(L.notaNum || ""); if (!n) return 0;
-    var r = DB().filter(function (x) { return x && x.grupo === L.grupo && String(x.notaNum || "").replace(/\D/g, "") === n.replace(/\D/g, ""); })[0];
+    var nd = n.replace(/\D/g, ""), nt = norm(n); /* v205: número sem algarismo só bate com o mesmo texto */
+    var r = DB().filter(function (x) { if (!x || x.grupo !== L.grupo) return false; var xn = String(x.notaNum || ""); return nd ? xn.replace(/\D/g, "") === nd : (!!xn && norm(xn) === nt); })[0];
     return r ? (Number(r.raw) || 1) : 0;
   }
   function conferencia(L, A, ag) {
     var novos = A.filter(function (x) { return x.novo; }).length, soma = (L.itens || []).reduce(function (s, x) { return s + Number(x.total || 0); }, 0), bate = Math.abs(soma - Number(L.total || soma)) < 0.05;
     var h = "<h3>📄 Conferir antes de salvar</h3><div class=\"sb\">Nota " + esc(L.fornecedor || L.grupo) + " · NF " + esc(L.notaNum || "—") + " · " + esc(br(L.data)) + "</div>" +
       '<div class="g">Vai entrar no grupo:<b>🏢 ' + esc(L.grupo) + "</b></div>" +
+      (L.complementoDe ? '<div class="g" style="background:#1e1b4b;border-color:#818cf8;color:#c7d2fe">➕ COMPLEMENTO DA NF ' + esc(L.complementoDe.notaNum || "") + '<b style="font-size:15px">' + (origemComplemento(L) ? "Os produtos entram ligados à mesma nota 📎 (já lançada). Nada da nota antiga muda." : "⚠️ Não achei a NF " + esc(L.complementoDe.notaNum || "") + " neste aparelho: os produtos entram com a nota deste arquivo.") + "</b></div>" : "") +
       '<div class="sec">📦 PRODUTOS (' + A.length + ")</div>" +
       A.map(function (x) {
         var var_ = x.novo ? '<span class="tg nv">NOVO' + (x.outro ? " neste grupo" : " · sem foto") + "</span>" + (x.outro ? ' <span class="eq">(já existe em ' + esc(x.outro) + ")</span>" : "")
@@ -29869,6 +29872,13 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (n) { try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
     return n;
   }
+  /* v205: complemento — acha a nota já lançada (mesmo grupo) para ligar os produtos novos a ela */
+  function origemComplemento(L) {
+    var C = L.complementoDe; if (!C) return null;
+    var id = String(C.notaId || ""), nd = String(C.notaNum || "").replace(/\D/g, "");
+    var r = DB().filter(function (x) { return x && x.grupo === L.grupo && x.notaId && (id ? String(x.notaId) === id : (nd && String(x.notaNum || "").replace(/\D/g, "") === nd)); })[0];
+    return r ? { notaId: r.notaId, notaNum: String(r.notaNum || C.notaNum || "") } : null;
+  }
   async function lancar(L, ag) {
     if (typeof window.switchGroup === "function") window.switchGroup(L.grupo);
     await espera(400);
@@ -29876,7 +29886,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var antes = {}; DB().forEach(function (r) { if (r) antes[String(r.id)] = 1; });
     bt.value = (L.itens || []).map(function (x) { return String(x.nome).replace(/,/g, ".") + ", " + x.qtd + ", " + Number(x.total).toFixed(2).replace(".", ","); }).join("\n");
     var nEl = $("lnNum"), vEl = $("lnVal"), fEl = $("lnFile"), f = arquivoPdf(L.notaPdf);
-    if (nEl) nEl.value = String(L.notaNum || "");
+    var CO = origemComplemento(L); if (CO) f = null;
+    if (nEl) nEl.value = String(CO ? CO.notaNum : (L.notaNum || ""));
     if (vEl) vEl.value = Number(L.total || 0).toFixed(2).replace(".", ",");
     if (fEl && f) { try { var dt = new DataTransfer(); dt.items.add(f); fEl.files = dt.files; } catch (e) {} }
     var vigia = setInterval(function () { var s = $("lcSh"); if (s) { var b = s.querySelector('[data-lc="sim"]'); if (b) b.click(); } }, 150);
@@ -29885,6 +29896,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var novos = [];
     for (var i = 0; i < 40; i++) { await espera(250); novos = DB().filter(function (r) { return r && !antes[String(r.id)]; }); if (novos.length >= (L.itens || []).length) break; }
     for (var j = 0; j < 30 && f; j++) { await espera(250); if (novos.every(function (r) { return r.notaId; })) break; }
+    if (CO) { novos.forEach(function (r) { r.notaId = CO.notaId; r.notaNum = CO.notaNum; r.complementoDe = CO.notaNum; }); try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
     var nc = 0; try { nc = gravarEans(L); } catch (e) {}
     var nb = 0; if (ag.length && window.__agendaImportar) { var ri = await window.__agendaImportar(ag); nb = ri.novos + ri.atualizados + ri.juntados; try { if (window.__agendaDados && window.__agendaDados.limparCache) window.__agendaDados.limparCache(); } catch (e) {} try { if (window.__bxTela) window.__bxTela.badge(); } catch (e) {} }
     return { produtos: novos.length, nota: novos.some(function (r) { return r.notaId; }), boletos: nb, codigos: nc };
@@ -32226,13 +32238,15 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   function jaLancada(L) {
     try { var f = JSON.parse(localStorage.getItem("sx_nota_completa_v1") || "{}"); if (f[L.id]) return true; } catch (e) {}
-    var n = String(L.notaNum || "").replace(/\D/g, ""); if (!n) return false;
-    return DB().some(function (x) { return x && x.grupo === L.grupo && String(x.notaNum || "").replace(/\D/g, "") === n; });
+    if (L.complementoDe) return false; /* v205: complemento de nota já lançada */
+    var t = String(L.notaNum || ""), n = t.replace(/\D/g, ""), nt = norm(t); if (!t) return false;
+    return DB().some(function (x) { if (!x || x.grupo !== L.grupo) return false; var xn = String(x.notaNum || ""); return n ? xn.replace(/\D/g, "") === n : (!!xn && norm(xn) === nt); });
   }
   function motivos(L) {
     var out = [], d = DB();
     if (!grupoExiste(L.grupo)) return ["o grupo \"" + L.grupo + "\" não existe neste aparelho"];
     if (jaLancada(L)) return [];
+    if (L.complementoDe) out.push("complemento da NF " + (L.complementoDe.notaNum || "") + " (nota já lançada): confira e salve");
     var novos = [], caros = [];
     (L.itens || []).forEach(function (it) {
       var k = norm(it.nome), m = null;
