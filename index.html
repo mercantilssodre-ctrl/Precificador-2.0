@@ -32315,7 +32315,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     "#cxSh .cx{width:100%;max-width:560px;max-height:90vh;overflow:auto;background:#0b111c;color:#e8edf5;border-radius:18px 18px 0 0;border:1.5px solid #22c55e;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 14px)}" +
     "#cxSh h3{margin:0 0 2px;font-size:19px}#cxSh .sb{font-size:13px;color:#94a3b8}#cxSh .it{display:flex;justify-content:space-between;gap:8px;background:#0d1420;border:1px solid #1e293b;border-radius:10px;padding:10px;margin-top:8px;font-size:14px}" +
     "#cxSh .it.w{border-color:#f59e0b;background:#1f1503}#cxSh .st{white-space:nowrap;font-weight:900;font-size:13px;text-align:right}#cxSh .ok2{color:#4ade80}#cxSh .es{color:#facc15}#cxSh .er{color:#f87171}#cxSh .nv{color:#93c5fd}" +
-    "#cxSh .rs{font-size:12.5px;color:#cbd5e1;margin-top:4px}#cxSh .bts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}#cxSh .one{grid-column:1/3}#cxSh .lan{margin-top:8px;width:100%}#cxSh .cxb2{display:flex;gap:8px}#cxSh .cxb2 .lan{flex:1}#cxSh button.lx{background:#3b0d0d;border-color:#7f1d1d;color:#fecaca}#cxSh button.vm{background:#dc2626;border-color:#dc2626;color:#fff}#cxSh .tr{color:#94a3b8}";
+    "#cxSh .rs{font-size:12.5px;color:#cbd5e1;margin-top:4px}#cxSh .bts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}#cxSh .one{grid-column:1/3}#cxSh .lan{margin-top:8px;width:100%}#cxSh .cxb2{display:flex;gap:8px}#cxSh .cxok b{color:#4ade80;font-size:17px}#cxSh details.cxfeitas{margin-top:10px}#cxSh details.cxfeitas>summary{cursor:pointer;list-style:none;padding:12px 14px;border:1px solid #334155;border-radius:14px;color:#cbd5e1;font-weight:800;font-size:15px}#cxSh details.cxfeitas>summary::-webkit-details-marker{display:none}#cxSh details.cxfeitas>summary:after{content:' ›';float:right}#cxSh details.cxfeitas[open]>summary:after{content:' ˅'}#cxSh details.cxfeitas[open]>summary{margin-bottom:8px}#cxSh .cxb2 .lan{flex:1}#cxSh button.lx{background:#3b0d0d;border-color:#7f1d1d;color:#fecaca}#cxSh button.vm{background:#dc2626;border-color:#dc2626;color:#fff}#cxSh .tr{color:#94a3b8}";
   document.head.appendChild(css);
   function toast(titulo, texto, aviso) {
     var o = $("cxToast"); if (o) o.remove();
@@ -32401,6 +32401,14 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       (bLan || bTir ? '<div class="cxb2">' + bLan + bTir + "</div>" : "") +
       '</div><div class="st ' + cls + '">' + txt + "</div></div>";
   }
+  /* v207: em cima só o que precisa de você; as já resolvidas ficam guardadas num botão */
+  function listaSeparada(lst, erro) {
+    var pend = lst.filter(function (x) { return x.status !== "aplicado"; }), feitas = lst.filter(function (x) { return x.status === "aplicado"; });
+    var h = pend.map(linha).join("");
+    if (!pend.length && lst.length && !erro) h += '<div class="it cxok"><div><b>Tudo em dia ✅</b><br><span class="sb">Nada esperando você.</span></div></div>';
+    if (feitas.length) h += '<details class="cxfeitas"><summary>✅ Já resolvidas (' + feitas.length + ')</summary>' + feitas.map(linha).join("") + "</details>";
+    return h;
+  }
   async function abrir() {
     if (!sessao()) {
       var r0 = await folha('<h3>📥 Caixa de entrada do Claude</h3><div class="sb" style="margin-top:6px;font-size:14px">Para receber as notas sozinho, entre na <b>☁️ Nuvem</b> com seu e-mail (Menu → Nuvem).</div>', [["nuvem", "☁️ ABRIR NUVEM", "ok"], ["x", "FECHAR"]]);
@@ -32414,7 +32422,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     lst.forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } });
     var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' +
       (erro ? '<div class="it w"><div>⚠️ Não consegui falar com a nuvem.<div class="rs">' + esc(/caixa_entrada|42P01|PGRST/.test(erro) ? "A caixa de entrada ainda não foi criada no Supabase." : erro) + "</div></div></div>" : "") +
-      (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + lst.map(linha).join("");
+      (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + listaSeparada(lst, erro);
     var r = await folha(html, [["buscar", "🔄 BUSCAR AGORA", "az"], ["x", "FECHAR"]]);
     if (r === "buscar") { var b = await buscar(true); if (!b.ok && b.txt !== "sem_login") await folha('<h3>⚠️ Não consegui buscar</h3><div class="sb">' + esc(b.txt) + "</div>", [["x", "FECHAR", "one"]]); else if (b.ok && !b.n && !b.esperando) toast("Caixa em dia", "Nenhuma novidade agora."); abrir(); return; }
     if (r && r.indexOf("lan:") === 0) await lancarManual(r.slice(4));
