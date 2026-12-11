@@ -34346,29 +34346,34 @@ html.cx190-on body{overflow:hidden!important}
 #dbx .bt.su{background:linear-gradient(180deg,#7c3aed,#5b21b6)}
 #dbx .bt.wa{background:linear-gradient(180deg,#16a34a,#15803d)}
 #dbx .bt.cp{background:#14213d;border:1px solid #2b3f66}
-#dbx textarea{width:100%;box-sizing:border-box;min-height:210px;background:#0a1329;border:1px solid #233761;color:#fff;border-radius:12px;padding:10px;font-size:14px;margin-top:6px;font-family:inherit}
+#dbx .bt.ft{background:linear-gradient(180deg,#0ea5e9,#0369a1)}
+#dbx .fm{display:flex;align-items:center;gap:8px;margin-top:4px}
+#dbx .fm b{flex:1;text-align:center;font-size:16px;font-weight:900;text-transform:uppercase}
+#dbx .fm button{background:#14213d;border:1px solid #2b3f66;color:#fff;border-radius:10px;padding:8px 16px;font-size:16px;font-weight:900}
+#dbx textarea{width:100%;box-sizing:border-box;min-height:170px;background:#0a1329;border:1px solid #233761;color:#fff;border-radius:12px;padding:10px;font-size:14px;margin-top:6px;font-family:inherit}
 #dbx .ok{font-size:12px;color:#4ade80;font-weight:800;min-height:16px;margin-top:6px;text-align:center}
 </style>
 <script id="v202js">
-/* v202/v203: Dias para boleto — conta os boletos de TODAS as empresas em cada dia, mostra os dias com menos boletos e manda para o vendedor */
+/* v202–v204: Dias para boleto — conta os boletos de TODAS as empresas em cada dia, mostra os dias com menos boletos
+   e manda para o vendedor por escrito (só data + dia da semana) ou como FOTO do calendário (1 ou 2 meses, só as cores) */
 (function () {
   "use strict";
   if (window.__v202) return; window.__v202 = true;
   function $(i) { return document.getElementById(i); }
   function p2(n) { return ("0" + n).slice(-2); }
   function iso(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
-  function br(s) { return s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4); }
+  function br(s) { return s.slice(8, 10) + "/" + s.slice(5, 7); }
   function R(n) { return "R$ " + Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function num(t) { var s = String(t || "").replace(/[^\d,.]/g, ""); if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", "."); var n = parseFloat(s); return isFinite(n) ? n : 0; }
   function qt(n) { return n === 0 ? "nenhum boleto" : n === 1 ? "1 boleto" : n + " boletos"; }
   var SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
   var MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   var FER = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"]; /* feriados nacionais: banco fechado */
-  var MIN_DIAS = 7, N_OPC = 5;
-  var S = { forn: "", valor: 0, n: 3, modo: "opcoes", sel: [], qtd: {}, carga: {}, forns: [] };
+  var MIN_DIAS = 7, N_OPC = 5, N_MESES = 4;
+  var S = { forn: "", sel: [], qtd: {}, carga: {}, forns: [], mes: 0 };
   function feriado(k) { return FER.indexOf(k.slice(5)) >= 0; }
   function dataDe(s) { return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); }
   function cor(q) { return q === 0 ? "z" : q === 1 ? "v" : q <= 3 ? "a" : "r"; }
+  function hoje() { var h = new Date(); h.setHours(0, 0, 0, 0); return h; }
   async function carregar() {
     var l = []; try { l = (window.__visDados ? window.__visDados.slice() : await window.__agendaDados.todos()) || []; } catch (e) {}
     var c = {}, q = {}, f = {};
@@ -34380,53 +34385,76 @@ html.cx190-on body{overflow:hidden!important}
     });
     S.carga = c; S.qtd = q; S.forns = Object.keys(f).sort();
   }
-  function dias() { /* do começo deste mês até o fim do 3º mês */
-    var h = new Date(); h.setHours(0, 0, 0, 0);
-    var fim = new Date(h.getFullYear(), h.getMonth() + 3, 0), out = [];
-    for (var d = new Date(h.getFullYear(), h.getMonth(), 1); d <= fim; d.setDate(d.getDate() + 1)) out.push(new Date(d));
-    return { h: h, l: out };
-  }
-  function uteis() { /* dias úteis a partir de 7 dias depois de hoje */
-    var D = dias(), min = new Date(D.h); min.setDate(min.getDate() + MIN_DIAS);
-    return D.l.filter(function (d) { return d >= min && d.getDay() !== 0 && d.getDay() !== 6; }).map(iso).filter(function (k) { return !feriado(k); });
+  function diasDoMes(i) { var h = hoje(), d = new Date(h.getFullYear(), h.getMonth() + i, 1), out = []; for (var m = d.getMonth(); d.getMonth() === m; d.setDate(d.getDate() + 1)) out.push(new Date(d)); return out; }
+  function todos() { var l = []; for (var i = 0; i < N_MESES; i++) l = l.concat(diasDoMes(i)); return l; }
+  function uteis() { /* dias úteis a partir de 7 dias depois de hoje (até o fim do 3º mês) */
+    var min = hoje(); min.setDate(min.getDate() + MIN_DIAS);
+    var l = []; for (var i = 0; i < 3; i++) l = l.concat(diasDoMes(i));
+    return l.filter(function (d) { return d >= min && d.getDay() !== 0 && d.getDay() !== 6; }).map(iso).filter(function (k) { return !feriado(k); });
   }
   function ordem(x, y) { return (S.qtd[x] || 0) - (S.qtd[y] || 0) || (S.carga[x] || 0) - (S.carga[y] || 0) || (x < y ? -1 : 1); }
   function melhores(n) { return uteis().sort(ordem).slice(0, n); }
-  function sugerir() {
-    if (S.modo === "opcoes") { S.sel = melhores(N_OPC).sort(); return; }
-    var D = dias(), cand = uteis(), n = S.n || 1, esc = [], gap = 4;
-    /* dias fechados: uma parcela a cada ~7 dias, no dia com MENOS boletos de cada semana */
-    for (var i = 0; i < n; i++) {
-      var a = new Date(D.h); a.setDate(a.getDate() + 7 * (i + 1) + 4);
-      var b = new Date(a); b.setDate(b.getDate() + 6);
-      var longe = function (k) { return esc.every(function (e) { return Math.abs((dataDe(e) - dataDe(k)) / 864e5) >= gap; }); };
-      var jan = cand.filter(function (k) { var d = dataDe(k); return d >= a && d <= b && longe(k); });
-      if (!jan.length) jan = cand.filter(function (k) { return esc.indexOf(k) < 0 && longe(k) && (!esc.length || k > esc[esc.length - 1]); });
-      jan.sort(ordem);
-      if (jan[0]) esc.push(jan[0]);
-    }
-    S.sel = esc.sort();
-  }
+  function sugerir() { S.sel = melhores(N_OPC).sort(); }
   function mensagem() {
-    var t = "Olá! Aqui é da Mercantil Sodré.\n", ped = "Para o pedido" + (S.forn ? " (" + S.forn + ")" : "");
-    if (S.modo === "opcoes") {
-      t += ped + (S.n > 1 ? ", em " + S.n + " parcelas" : "") + ", tenho estes dias disponíveis para o vencimento dos boletos:\n";
-      S.sel.forEach(function (k) { t += "• " + br(k).slice(0, 5) + " (" + SEM[dataDe(k).getDay()] + ")\n"; });
-      if (S.valor > 0) t += "\nValor aproximado do pedido: " + R(S.valor) + "\n";
-      return t + "\nQuais desses dias dá para você fazer? Obrigado!";
+    var t = "Olá! Aqui é da Mercantil Sodré.\n";
+    t += "Para o pedido" + (S.forn ? " (" + S.forn + ")" : "") + ", tenho estes dias disponíveis para o vencimento dos boletos:\n";
+    S.sel.forEach(function (k) { t += "• " + br(k) + " – " + SEM[dataDe(k).getDay()] + "\n"; });
+    return t + "Qual desses dias dá para você agendar? Obrigado!";
+  }
+  function nomeMes(i) { var d = diasDoMes(i)[0]; return MES[d.getMonth()] + " " + d.getFullYear(); }
+  /* ---------- FOTO do calendário (só cores, sem valores) ---------- */
+  function corVend(k, d) {
+    var h = iso(hoje()), q = S.qtd[k] || 0;
+    if (k <= h || d.getDay() === 0 || d.getDay() === 6 || feriado(k)) return null;
+    return q <= 1 ? "#16a34a" : q <= 3 ? "#f59e0b" : "#dc2626";
+  }
+  function foto(ini, n) {
+    var W = 1080, cel = 132, gap = 10, x0 = (W - (7 * cel + 6 * gap)) / 2, topo = 190, rod = 250;
+    function blocoH(i) { var ds = diasDoMes(i); return 160 + Math.ceil((ds[0].getDay() + ds.length) / 7) * (cel + gap); }
+    var tot = 0; for (var j = 0; j < n; j++) tot += blocoH(ini + j);
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = topo + tot + rod;
+    var c = cv.getContext("2d");
+    c.fillStyle = "#ffffff"; c.fillRect(0, 0, W, cv.height);
+    c.fillStyle = "#0f172a"; c.font = "900 54px system-ui, sans-serif"; c.textAlign = "center"; c.fillText("MERCANTIL SODRÉ", W / 2, 80);
+    c.fillStyle = "#334155"; c.font = "700 36px system-ui, sans-serif"; c.fillText("Dias para vencimento de boletos" + (S.forn ? " · " + S.forn : ""), W / 2, 135);
+    var y = topo;
+    for (var m = 0; m < n; m++) {
+      var ds = diasDoMes(ini + m);
+      c.fillStyle = "#1e3a8a"; c.font = "900 46px system-ui, sans-serif"; c.textAlign = "center"; c.fillText(nomeMes(ini + m).toUpperCase(), W / 2, y + 55);
+      c.fillStyle = "#64748b"; c.font = "800 30px system-ui, sans-serif";
+      ["D", "S", "T", "Q", "Q", "S", "S"].forEach(function (t, i) { c.fillText(t, x0 + i * (cel + gap) + cel / 2, y + 120); });
+      var yy = y + 140, col = ds[0].getDay();
+      ds.forEach(function (d) {
+        var k = iso(d), cx = x0 + col * (cel + gap), cr = corVend(k, d);
+        c.fillStyle = cr || "#e2e8f0";
+        c.beginPath(); if (c.roundRect) c.roundRect(cx, yy, cel, cel, 18); else c.rect(cx, yy, cel, cel); c.fill();
+        c.fillStyle = cr ? "#ffffff" : "#94a3b8"; c.font = "900 46px system-ui, sans-serif"; c.textAlign = "center"; c.fillText(String(d.getDate()), cx + cel / 2, yy + cel / 2 + 16);
+        if (++col > 6) { col = 0; yy += cel + gap; }
+      });
+      y += blocoH(ini + m);
     }
-    t += ped + ", favor gerar os boletos com vencimento nestes dias:\n";
-    S.sel.forEach(function (k, i) { t += "• " + (S.sel.length > 1 ? (i + 1) + "ª parcela: " : "") + br(k) + " (" + SEM[dataDe(k).getDay()] + ")\n"; });
-    if (S.valor > 0) t += "\nValor aproximado do pedido: " + R(S.valor) + (S.sel.length > 1 ? " — " + S.sel.length + " parcelas de " + R(S.valor / S.sel.length) : "") + "\n";
-    return t + "\nObrigado!";
+    var ly = y + 40, itens = [["#16a34a", "Verde: livre"], ["#f59e0b", "Laranja: mais ou menos"], ["#dc2626", "Vermelho: evitar (só se não tiver outro jeito)"], ["#e2e8f0", "Cinza: sábado, domingo, feriado ou já passou"]];
+    c.textAlign = "left"; c.font = "700 32px system-ui, sans-serif";
+    itens.forEach(function (it, i) { c.fillStyle = it[0]; c.fillRect(x0, ly + i * 50, 34, 34); c.fillStyle = "#0f172a"; c.fillText(it[1], x0 + 50, ly + i * 50 + 29); });
+    return cv;
+  }
+  function compartilharFoto(n) {
+    var cv = foto(S.mes, n), nome = "dias-boleto-" + nomeMes(S.mes).replace(/\s+/g, "-") + (n > 1 ? "-e-" + nomeMes(S.mes + 1).replace(/\s+/g, "-") : "") + ".png";
+    cv.toBlob(async function (bl) {
+      var f = null; try { f = new File([bl], nome, { type: "image/png" }); } catch (e) {}
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+        try { await navigator.share({ files: [f], text: "Dias para vencimento de boletos — verde: livre · laranja: mais ou menos · vermelho: evitar" }); $("dbxOk").textContent = "Foto enviada ✔"; return; } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      $("dbxOk").textContent = "Foto salva no celular ✔ — mande pelo WhatsApp como imagem.";
+    }, "image/png");
   }
   function pintar() {
     var w = $("dbx"); if (!w) return;
-    var D = dias(), hk = iso(D.h), h = "";
-    var meses = {}; D.l.forEach(function (d) { var k = d.getFullYear() + "-" + d.getMonth(); (meses[k] = meses[k] || []).push(d); });
-    Object.keys(meses).forEach(function (k) {
-      var ds = meses[k], d0 = ds[0];
-      h += '<div class="mes"><h4>' + MES[d0.getMonth()] + " " + d0.getFullYear() + '</h4><div class="gr">' + ["D", "S", "T", "Q", "Q", "S", "S"].map(function (x) { return "<i>" + x + "</i>"; }).join("");
+    var hk = iso(hoje()), h = "";
+    for (var mi = 0; mi < N_MESES; mi++) {
+      var ds = diasDoMes(mi), d0 = ds[0];
+      h += '<div class="mes"><h4>' + nomeMes(mi) + '</h4><div class="gr">' + ["D", "S", "T", "Q", "Q", "S", "S"].map(function (x) { return "<i>" + x + "</i>"; }).join("");
       for (var i = 0; i < d0.getDay(); i++) h += "<span></span>";
       ds.forEach(function (d) {
         var key = iso(d), q = S.qtd[key] || 0, passado = key <= hk, fds = d.getDay() === 0 || d.getDay() === 6 || feriado(key);
@@ -34435,48 +34463,51 @@ html.cx190-on body{overflow:hidden!important}
         h += '<div class="d ' + c + (S.sel.indexOf(key) >= 0 ? " s" : "") + '"' + (passado ? "" : ' data-k="' + key + '"') + "><b>" + d.getDate() + "</b><small>" + tx + "</small></div>";
       });
       h += "</div></div>";
-    });
+    }
     $("dbxCal").innerHTML = h;
     $("dbxMel").innerHTML = '<div class="t">⭐ MELHORES DIAS — MENOS BOLETOS (todas as empresas)</div>' + melhores(8).map(function (k) {
       var q = S.qtd[k] || 0, on = S.sel.indexOf(k) >= 0;
-      return '<div class="it' + (on ? " s" : "") + '" data-k="' + k + '"><i>' + (on ? "☑" : "☐") + "</i><span>" + (q ? "" : "⭐ ") + br(k).slice(0, 5) + " " + SEM[dataDe(k).getDay()].slice(0, 3) + " · " + qt(q) + "</span><small>" + (q ? R(S.carga[k]) : "") + "</small></div>";
+      return '<div class="it' + (on ? " s" : "") + '" data-k="' + k + '"><i>' + (on ? "☑" : "☐") + "</i><span>" + (q ? "" : "⭐ ") + br(k) + " " + SEM[dataDe(k).getDay()] + " · " + qt(q) + "</span><small>" + (q ? R(S.carga[k]) : "") + "</small></div>";
     }).join("");
-    $("dbxEsc").innerHTML = S.sel.length ? S.sel.map(function (k) { return "<span>" + br(k).slice(0, 5) + " " + SEM[dataDe(k).getDay()].slice(0, 3) + ' <em data-t="' + k + '">✕</em></span>'; }).join("") : '<span style="opacity:.7">nenhum — toque nos dias</span>';
+    $("dbxEsc").innerHTML = S.sel.length ? S.sel.map(function (k) { return "<span>" + br(k) + " " + SEM[dataDe(k).getDay()].slice(0, 3) + ' <em data-t="' + k + '">✕</em></span>'; }).join("") : '<span style="opacity:.7">nenhum — toque nos dias</span>';
     $("dbxMsg").value = mensagem();
-    [].forEach.call(w.querySelectorAll(".pc span"), function (s) { s.classList.toggle("on", +s.dataset.n === S.n); });
-    [].forEach.call(w.querySelectorAll(".md div"), function (s) { s.classList.toggle("on", s.dataset.m === S.modo); });
+    $("dbxM1").textContent = nomeMes(S.mes); $("dbxM2").textContent = nomeMes(S.mes).split(" ")[0] + " + " + nomeMes(S.mes + 1).split(" ")[0];
   }
   async function abrir() {
     if ($("dbx")) return;
     var w = document.createElement("div"); w.id = "dbx";
     w.innerHTML = '<div class="dh"><b>📅 Dias para boleto</b><button type="button" data-a="x">Fechar</button></div><div class="dc">' +
       '<label>EMPRESA (opcional — só para sair o nome na mensagem)</label><input id="dbxF" list="dbxFL" placeholder="ex.: ARMAZÉM MATEUS" autocomplete="off"><datalist id="dbxFL"></datalist>' +
-      '<label>VALOR DO PEDIDO (opcional)</label><input id="dbxV" inputmode="decimal" placeholder="R$ 0,00">' +
-      '<label>PARCELAS</label><div class="pc">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<span data-n="' + n + '">' + n + "</span>"; }).join("") + "</div>" +
-      '<label>COMO MANDAR PARA O VENDEDOR</label><div class="md"><div data-m="opcoes"><b>Opções para ele escolher</b><small>"tenho estes dias livres"</small></div><div data-m="fechados"><b>Dias fechados</b><small>"favor gerar nestes dias"</small></div></div>' +
       '<div class="mh" id="dbxMel"></div>' +
-      '<button type="button" class="bt su" data-a="sug">💡 SUGERIR DIAS SOZINHO</button>' +
       '<div class="lg"><span style="--c:#22c55e">⭐ nenhum boleto</span><span style="--c:#166534">1 boleto</span><span style="--c:#ca8a04">2 ou 3</span><span style="--c:#dc2626">4 ou mais</span><span style="--c:#60a5fa">escolhido</span></div>' +
       '<div id="dbxCal"></div>' +
       '<div class="esc"><div class="t">DIAS ESCOLHIDOS</div><div class="ch" id="dbxEsc"></div></div>' +
-      '<label>MENSAGEM PARA O VENDEDOR (pode mudar o texto)</label><textarea id="dbxMsg"></textarea>' +
-      '<button type="button" class="bt wa" data-a="wa">📤 ENVIAR PARA O VENDEDOR (WhatsApp)</button>' +
-      '<button type="button" class="bt cp" data-a="cp">📋 COPIAR MENSAGEM</button><div class="ok" id="dbxOk"></div></div>';
+      '<label>MENSAGEM POR ESCRITO (pode mudar o texto)</label><textarea id="dbxMsg"></textarea>' +
+      '<button type="button" class="bt wa" data-a="wa">📤 MANDAR POR ESCRITO (WhatsApp)</button>' +
+      '<button type="button" class="bt cp" data-a="cp">📋 COPIAR MENSAGEM</button>' +
+      '<label>FOTO DO CALENDÁRIO PARA O VENDEDOR (só as cores, sem valores)</label>' +
+      '<div class="fm"><button type="button" data-a="ant">◀</button><b id="dbxM1"></b><button type="button" data-a="prox">▶</button></div>' +
+      '<button type="button" class="bt ft" data-a="f1">📷 FOTO DE 1 MÊS</button>' +
+      '<button type="button" class="bt ft" data-a="f2">📷 FOTO DE 2 MESES (<span id="dbxM2"></span>)</button>' +
+      '<div class="ok" id="dbxOk"></div></div>';
     document.body.appendChild(w);
     await carregar();
     $("dbxFL").innerHTML = S.forns.map(function (f) { return '<option value="' + f.replace(/"/g, "&quot;") + '">'; }).join("");
-    $("dbxF").value = S.forn; $("dbxV").value = S.valor ? S.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "";
+    $("dbxF").value = S.forn;
     $("dbxF").addEventListener("input", function () { S.forn = this.value.trim(); $("dbxMsg").value = mensagem(); });
-    $("dbxV").addEventListener("input", function () { S.valor = num(this.value); $("dbxMsg").value = mensagem(); });
     w.addEventListener("click", function (e) {
-      var a = e.target.closest("[data-a]"), d = e.target.closest("[data-k]"), n = e.target.closest(".pc span"), t = e.target.closest("[data-t]"), m = e.target.closest(".md div");
-      if (a && a.dataset.a === "x") { w.remove(); return; }
-      if (a && a.dataset.a === "sug") { sugerir(); pintar(); return; }
-      if (a && a.dataset.a === "wa") { if (!S.sel.length) { $("dbxOk").textContent = "Escolha pelo menos um dia."; return; } window.open("https://wa.me/?text=" + encodeURIComponent($("dbxMsg").value), "_blank"); return; }
-      if (a && a.dataset.a === "cp") { var tx = $("dbxMsg").value; (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(function () { $("dbxOk").textContent = "Mensagem copiada ✔"; }, function () { $("dbxMsg").select(); document.execCommand("copy"); $("dbxOk").textContent = "Mensagem copiada ✔"; }); return; }
+      var a = e.target.closest("[data-a]"), d = e.target.closest("[data-k]"), t = e.target.closest("[data-t]");
+      if (a) {
+        var q = a.dataset.a;
+        if (q === "x") { w.remove(); return; }
+        if (q === "wa") { if (!S.sel.length) { $("dbxOk").textContent = "Escolha pelo menos um dia."; return; } window.open("https://wa.me/?text=" + encodeURIComponent($("dbxMsg").value), "_blank"); return; }
+        if (q === "cp") { var tx = $("dbxMsg").value; (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(function () { $("dbxOk").textContent = "Mensagem copiada ✔"; }, function () { $("dbxMsg").select(); document.execCommand("copy"); $("dbxOk").textContent = "Mensagem copiada ✔"; }); return; }
+        if (q === "ant") { S.mes = Math.max(0, S.mes - 1); pintar(); return; }
+        if (q === "prox") { S.mes = Math.min(N_MESES - 2, S.mes + 1); pintar(); return; }
+        if (q === "f1") { compartilharFoto(1); return; }
+        if (q === "f2") { compartilharFoto(2); return; }
+      }
       if (t) { S.sel = S.sel.filter(function (k) { return k !== t.dataset.t; }); pintar(); return; }
-      if (m) { S.modo = m.dataset.m; sugerir(); pintar(); return; }
-      if (n) { S.n = +n.dataset.n; if (S.modo === "fechados") sugerir(); pintar(); return; }
       if (d) { var k = d.dataset.k, i = S.sel.indexOf(k); if (i >= 0) S.sel.splice(i, 1); else S.sel.push(k); S.sel.sort(); pintar(); }
     });
     if (!S.sel.length) sugerir();
@@ -34490,7 +34521,7 @@ html.cx190-on body{overflow:hidden!important}
     m.appendChild(b);
   }
   instalar(); var k = 0, iv = setInterval(function () { instalar(); if (++k > 30) clearInterval(iv); }, 1000);
-  window.__diasBoleto = { abrir: abrir, sugerir: sugerir, estado: S, mensagem: mensagem, melhores: melhores };
+  window.__diasBoleto = { abrir: abrir, sugerir: sugerir, estado: S, mensagem: mensagem, melhores: melhores, foto: foto };
 })();
 </script>
 </body>
