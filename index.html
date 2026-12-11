@@ -28172,6 +28172,11 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var venc = b.vencimento === h ? "HOJE · " + brC(b.vencimento) : br(b.vencimento), P = parc(b), fA = fotoB(b);
     var html = '<div class="bx-sh"><div class="bx-gr"></div><div class="bx-hd"><div class="bx-lg" style="width:48px;height:48px' + (fA ? ";background-image:url(" + fA + ")" : "") + '">' + (fA ? "" : "🏢") + '</div><div style="flex:1;min-width:0"><b>' + esc(nomeB(b)) + "</b><small>" + [b.notaNum ? "NF " + esc(b.notaNum) : "", b.parcela ? "parcela " + esc(b.parcela) : "", b.banco ? esc(b.banco) : ""].filter(Boolean).join(" · ") + '</small></div><button type="button" class="bx-x" data-vr="x">✕</button></div>' +
       '<div class="bx-vl"><div><small>' + (P ? "Valor da parcela " + P.i + " de " + P.n : "Valor") + "</small><b>" + R(b.valor) + "</b>" + (P && totalNota(b) ? '<small style="margin-top:2px">total da nota ' + R(totalNota(b)) + "</small>" : "") + '</div><div style="text-align:right"><small>' + (ehAV(b) ? "Pago em" : "Vencimento") + '</small><b class="' + (pago ? "" : atr ? "r" : "y") + '" style="' + (pago ? "color:#9cb2d8;font-size:17px" : "") + '">' + venc + "</b>" + (atr ? '<small style="color:#fca5a5">atrasado ' + diasEntre(b.vencimento, h) + " dia(s)</small>" : "") + (numBoleto(b) ? '<small style="margin-top:4px;color:#cfe0ff">Nº do boleto<br><b style="display:inline;font-size:14px;color:#fff;letter-spacing:.3px">' + esc(numBoleto(b)) + "</b></small>" : "") + "</div></div>";
+    var IRv = irmas(b); /* v201b: parcelas da nota também na tela da funcionária */
+    if (IRv.length > 1) html += '<div class="bx-lb">🧾 PARCELAS DESTA NOTA · toque para abrir</div><div class="bx-pcs">' + IRv.map(function (x) {
+      var px = parc(x), ok = ehPago(x), at = !ok && x.vencimento < h, cls = "bx-pq" + (x.id === b.id ? " eu" : "") + (ok ? " ok" : at ? " at" : "");
+      return '<button type="button" class="' + cls + '" data-vr="pq" data-id="' + esc(x.id) + '"><i>' + px.i + "ª</i><b>" + brC(x.vencimento) + "</b><u>" + R(x.valor) + "</u><s>" + (ok ? "✅ pago" : at ? "⚠️ atrasada" : x.id === b.id ? "● esta" : "a pagar") + "</s></button>";
+    }).join("") + (IRv.length < parc(b).n ? '<div class="bx-pq fal"><i>…</i><b>faltam ' + (parc(b).n - IRv.length) + '</b><u>não achei</u></div>' : "") + "</div>";
     if (pago) html += '<div class="bx-ok"><b>✅ PAGO' + (b.pagoEm ? " em " + br(b.pagoEm) : "") + "</b><small>" + (ehAV(b) ? avTxt(b) : b.forma === "pix" ? "PIX" : "Boleto") + " · " + (b.temComp || b.arqComprovante || (b.drive || []).some(function (a) { return a && a.tipo === "comprovante"; }) ? "comprovante anexado" : "sem comprovante ainda") + "</small></div>";
     if (!pago && cod) {
       html += '<div class="bx-lb">CÓDIGO DE BARRAS — mostre no caixa ou leia com o app do banco</div>';
@@ -28190,6 +28195,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       if (e.target === o || a === "x") return o.remove();
       if (a === "cp") { if (await copiar(cod)) msg("✅ Código copiado. Abra o app do banco e cole em Pagar boleto."); }
       if (a === "px") { if (await copiar(b.pix)) msg("✅ PIX copiado."); }
+      if (a === "pq") { var idv = x.getAttribute("data-id"); if (idv === b.id) return; var nv = ULT.filter(function (z) { return z.id === idv; })[0]; if (nv) folhaVer(nv); }
     });
   }
 
