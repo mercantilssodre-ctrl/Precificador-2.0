@@ -30788,12 +30788,12 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
 /* v164: Menu com visual moderno — mesmo tamanho e lugar; só o visual e a ordem mudam */
 (function () {
   var SEC = [
-    ["COMPRAS E NOTAS", "v", ["calcMenuBtn", "Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "scanMenuBtn", "pdMenuBtn", "pvMenuBtn", "aumMenuBtn"]],
+    ["COMPRAS E NOTAS", "v", ["calcMenuBtn", "Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "scanMenuBtn", "pdMenuBtn", "pvMenuBtn", "dbMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
     ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn", "visMenuBtn", "temaMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
-  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", visMenuBtn: "👀", cxMenuBtn: "📨", pcMenuBtn: "📥", scanMenuBtn: "📷", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨", calcMenuBtn: "🧮" };
+  var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", visMenuBtn: "👀", cxMenuBtn: "📨", pcMenuBtn: "📥", scanMenuBtn: "📷", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨", calcMenuBtn: "🧮", dbMenuBtn: "📅" };
   var css = document.createElement("style"); css.id = "menu-moderno-css";
   css.textContent =
     "#navMore.mm{max-height:592px!important;background:linear-gradient(165deg,rgba(17,27,50,.97),rgba(4,8,16,.98))!important;border:1px solid #2b3f66!important;box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 0 1px rgba(96,165,250,.08) inset!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-y:auto!important;align-content:start;scrollbar-width:none}" +
@@ -30965,7 +30965,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   if (window.__v170) return; window.__v170 = true;
   function $(i) { return document.getElementById(i); }
   var TABS = [
-    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["aumMenuBtn", "🔺", "Aumentos"]]],
+    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
     ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["visMenuBtn", "👀", "Acesso boletos"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
@@ -34294,6 +34294,169 @@ html.cx190-on body{overflow:hidden!important}
 
   /* API para testes/conferência */
   window.__validadeFotoV197api = { parse: parseValidade, abrir: abrir, produtoAtual: produtoAtual, aplicar: aplicarNoProduto };
+})();
+</script>
+<style id="v202css">
+#dbx{position:fixed;inset:0;z-index:100000;background:#050a16;color:#e2e8f3;overflow-y:auto;font-family:system-ui,-apple-system,sans-serif;-webkit-overflow-scrolling:touch}
+#dbx .dh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(180deg,#0d1730,#070d1b);border-bottom:1px solid #1d2b48}
+#dbx .dh b{flex:1;font-size:17px;font-weight:900}
+#dbx .dh button{background:#14213d;border:1px solid #2b3f66;color:#fff;border-radius:10px;padding:7px 12px;font-weight:800;font-size:14px}
+#dbx .dc{padding:12px 14px 30px;max-width:560px;margin:0 auto}
+#dbx label{display:block;font-size:12px;font-weight:800;color:#9cb2d8;margin:10px 0 4px;letter-spacing:.03em}
+#dbx input{width:100%;box-sizing:border-box;background:#0a1329;border:1px solid #233761;color:#fff;border-radius:12px;padding:10px 12px;font-size:16px}
+#dbx .pc{display:flex;gap:6px;flex-wrap:wrap}
+#dbx .pc span{min-width:40px;text-align:center;padding:8px 10px;border-radius:20px;border:1px solid #2b3f66;background:#0c1730;font-weight:900;cursor:pointer}
+#dbx .pc span.on{background:#2563eb!important;border-color:#60a5fa!important;color:#fff!important}
+#dbx .mes{margin-top:14px;border:1px solid #1f2f52;border-radius:14px;padding:8px;background:#0a1329}
+#dbx .mes h4{margin:2px 4px 8px;font-size:14px;font-weight:900;color:#cfe0ff;text-transform:uppercase}
+#dbx .gr{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#dbx .gr i{font-style:normal;text-align:center;font-size:10px;font-weight:900;color:#7c8db0}
+#dbx .d{position:relative;border-radius:10px;min-height:46px;padding:3px 1px;text-align:center;border:1px solid transparent;cursor:pointer;box-sizing:border-box}
+#dbx .d b{display:block;font-size:14px;font-weight:900}
+#dbx .d small{display:block;font-size:9.5px;font-weight:800;opacity:.9;margin-top:1px}
+#dbx .d.v{background:#0f3d24;border-color:#166534}
+#dbx .d.a{background:#4a3a07;border-color:#a16207}
+#dbx .d.r{background:#4c1111;border-color:#b91c1c}
+#dbx .d.x{opacity:.32;cursor:default}
+#dbx .d.fs{background:#151b28;border-color:#232b3b;color:#7c8db0}
+#dbx .d.s{outline:3px solid #60a5fa;outline-offset:-1px}
+#dbx .d.s:after{content:'✅';position:absolute;top:-6px;right:-4px;font-size:12px}
+#dbx .lg{display:flex;flex-wrap:wrap;gap:8px 12px;margin:10px 2px 0;font-size:11.5px;color:#9cb2d8;font-weight:700}
+#dbx .lg span:before{content:'';display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
+#dbx .esc{margin-top:14px;border:1px solid #2b3f66;border-radius:14px;padding:10px;background:#0c1730}
+#dbx .esc .t{font-size:12px;font-weight:900;color:#9cb2d8;margin-bottom:6px}
+#dbx .esc .ch{display:flex;flex-wrap:wrap;gap:6px}
+#dbx .esc .ch span{background:#14213d;border:1px solid #2b3f66;border-radius:10px;padding:6px 9px;font-weight:800;font-size:13px}
+#dbx .esc .ch span em{font-style:normal;color:#f87171;margin-left:6px;cursor:pointer}
+#dbx .bt{display:block;width:100%;margin-top:10px;padding:13px;border-radius:14px;border:0;font-size:15px;font-weight:900;color:#fff;cursor:pointer}
+#dbx .bt.su{background:linear-gradient(180deg,#7c3aed,#5b21b6)}
+#dbx .bt.wa{background:linear-gradient(180deg,#16a34a,#15803d)}
+#dbx .bt.cp{background:#14213d;border:1px solid #2b3f66}
+#dbx textarea{width:100%;box-sizing:border-box;min-height:210px;background:#0a1329;border:1px solid #233761;color:#fff;border-radius:12px;padding:10px;font-size:14px;margin-top:6px;font-family:inherit}
+#dbx .ok{font-size:12px;color:#4ade80;font-weight:800;min-height:16px;margin-top:6px;text-align:center}
+</style>
+<script id="v202js">
+/* v202: Dias para boleto — mostra os dias livres/pesados de boleto e manda os dias escolhidos para o vendedor */
+(function () {
+  "use strict";
+  if (window.__v202) return; window.__v202 = true;
+  function $(i) { return document.getElementById(i); }
+  function p2(n) { return ("0" + n).slice(-2); }
+  function iso(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  function br(s) { return s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4); }
+  function R(n) { return "R$ " + Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function curto(n) { n = Math.round(n || 0); if (!n) return ""; if (n >= 1000) return (n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "k"; return String(n); }
+  function num(t) { var s = String(t || "").replace(/[^\d,.]/g, ""); if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", "."); var n = parseFloat(s); return isFinite(n) ? n : 0; }
+  var SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  var MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var LIM_V = 1000, LIM_R = 3000; /* até R$ 1.000 no dia = livre · até R$ 3.000 = médio · acima = pesado */
+  var S = { forn: "", valor: 0, n: 3, sel: [], carga: {}, forns: [] };
+  var FER = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"]; /* feriados nacionais: banco fechado */
+  function feriado(k) { return FER.indexOf(k.slice(5)) >= 0; }
+  function dataDe(s) { return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); }
+  function parcela() { return S.n ? S.valor / S.n : 0; }
+  function cargaCom(k) { return (S.carga[k] || 0) + (S.sel.indexOf(k) >= 0 ? parcela() : 0); }
+  function cor(v) { return v <= LIM_V ? "v" : v <= LIM_R ? "a" : "r"; }
+  async function carregar() {
+    var l = []; try { l = (window.__visDados ? window.__visDados.slice() : await window.__agendaDados.todos()) || []; } catch (e) {}
+    var c = {}, f = {};
+    l.forEach(function (b) {
+      if (!b || b.meta) return;
+      var nm = String(b.grupoApp || b.fornecedor || "").trim(); if (nm) f[nm.toUpperCase()] = nm.toUpperCase();
+      if (b.status === "pago" || !b.vencimento) return;
+      var k = String(b.vencimento).slice(0, 10); c[k] = (c[k] || 0) + (Number(b.valor) || 0);
+    });
+    S.carga = c; S.forns = Object.keys(f).sort();
+  }
+  function dias() { /* hoje + 3 meses */
+    var h = new Date(); h.setHours(0, 0, 0, 0);
+    var fim = new Date(h.getFullYear(), h.getMonth() + 3, 0), out = [];
+    for (var d = new Date(h.getFullYear(), h.getMonth(), 1); d <= fim; d.setDate(d.getDate() + 1)) out.push(new Date(d));
+    return { h: h, l: out };
+  }
+  function sugerir() {
+    var D = dias(), min = new Date(D.h); min.setDate(min.getDate() + 7);
+    var cand = D.l.filter(function (d) { return d >= min && d.getDay() !== 0 && d.getDay() !== 6; }).map(iso).filter(function (k) { return !feriado(k); });
+    var n = S.n || 1, esc = [], gap = 4;
+    /* cada parcela numa janela de 7 em 7 dias (14, 21, 28... dias), no dia mais folgado da janela */
+    for (var i = 0; i < n; i++) {
+      var a = new Date(D.h); a.setDate(a.getDate() + 7 * (i + 1) + 4);
+      var b = new Date(a); b.setDate(b.getDate() + 6);
+      var jan = cand.filter(function (k) { var d = dataDe(k); return d >= a && d <= b && esc.every(function (e) { return Math.abs((dataDe(e) - d) / 864e5) >= gap; }); });
+      if (!jan.length) jan = cand.filter(function (k) { return esc.indexOf(k) < 0 && esc.every(function (e) { return Math.abs((dataDe(e) - dataDe(k)) / 864e5) >= gap; }) && (!esc.length || k > esc[esc.length - 1]); });
+      jan.sort(function (x, y) { return (S.carga[x] || 0) - (S.carga[y] || 0) || (x < y ? -1 : 1); });
+      if (jan[0]) esc.push(jan[0]);
+    }
+    S.sel = esc.sort();
+  }
+  function mensagem() {
+    var t = "Olá! Aqui é da Mercantil Sodré.\n";
+    t += "Para o pedido" + (S.forn ? " (" + S.forn + ")" : "") + ", favor gerar os boletos com vencimento nestes dias:\n";
+    S.sel.forEach(function (k, i) { t += "• " + (S.sel.length > 1 ? (i + 1) + "ª parcela: " : "") + br(k) + " (" + SEM[dataDe(k).getDay()] + ")\n"; });
+    if (S.valor > 0) t += "\nValor aproximado do pedido: " + R(S.valor) + (S.sel.length > 1 ? " — " + S.sel.length + " parcelas de " + R(S.valor / S.sel.length) : "") + "\n";
+    return t + "\nObrigado!";
+  }
+  function pintar() {
+    var w = $("dbx"); if (!w) return;
+    var D = dias(), hk = iso(D.h), h = "";
+    var meses = {}; D.l.forEach(function (d) { var k = d.getFullYear() + "-" + d.getMonth(); (meses[k] = meses[k] || []).push(d); });
+    Object.keys(meses).forEach(function (k) {
+      var ds = meses[k], d0 = ds[0];
+      h += '<div class="mes"><h4>' + MES[d0.getMonth()] + " " + d0.getFullYear() + '</h4><div class="gr">' + ["D", "S", "T", "Q", "Q", "S", "S"].map(function (x) { return "<i>" + x + "</i>"; }).join("");
+      for (var i = 0; i < d0.getDay(); i++) h += "<span></span>";
+      ds.forEach(function (d) {
+        var key = iso(d), v = cargaCom(key), passado = key <= hk, fds = d.getDay() === 0 || d.getDay() === 6 || feriado(key);
+        var c = passado ? "x" : fds && !v ? "fs" : cor(v);
+        h += '<div class="d ' + c + (S.sel.indexOf(key) >= 0 ? " s" : "") + '"' + (passado ? "" : ' data-k="' + key + '"') + "><b>" + d.getDate() + "</b><small>" + (passado ? "" : curto(v) || "—") + "</small></div>";
+      });
+      h += "</div></div>";
+    });
+    $("dbxCal").innerHTML = h;
+    $("dbxEsc").innerHTML = S.sel.length ? S.sel.map(function (k) { return "<span>" + br(k).slice(0, 5) + " " + SEM[dataDe(k).getDay()].slice(0, 3) + ' <em data-t="' + k + '">✕</em></span>'; }).join("") : '<span style="opacity:.7">nenhum — toque nos dias do calendário</span>';
+    $("dbxMsg").value = mensagem();
+    [].forEach.call(w.querySelectorAll(".pc span"), function (s) { s.classList.toggle("on", +s.dataset.n === S.n); });
+  }
+  async function abrir() {
+    if ($("dbx")) return;
+    var w = document.createElement("div"); w.id = "dbx";
+    w.innerHTML = '<div class="dh"><b>📅 Dias para boleto</b><button type="button" data-a="x">Fechar</button></div><div class="dc">' +
+      '<label>FORNECEDOR (opcional)</label><input id="dbxF" list="dbxFL" placeholder="ex.: ARMAZÉM MATEUS" autocomplete="off"><datalist id="dbxFL"></datalist>' +
+      '<label>VALOR DO PEDIDO (opcional)</label><input id="dbxV" inputmode="decimal" placeholder="R$ 0,00">' +
+      '<label>PARCELAS</label><div class="pc">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<span data-n="' + n + '">' + n + "</span>"; }).join("") + "</div>" +
+      '<button type="button" class="bt su" data-a="sug">💡 SUGERIR DIAS SOZINHO</button>' +
+      '<div class="lg"><span style="--c:#16a34a">livre (até R$ 1.000)</span><span style="--c:#ca8a04">médio (até R$ 3.000)</span><span style="--c:#dc2626">pesado</span><span style="--c:#60a5fa">escolhido</span></div>' +
+      '<div id="dbxCal"></div>' +
+      '<div class="esc"><div class="t">DIAS ESCOLHIDOS</div><div class="ch" id="dbxEsc"></div></div>' +
+      '<label>MENSAGEM PARA O VENDEDOR (pode mudar o texto)</label><textarea id="dbxMsg"></textarea>' +
+      '<button type="button" class="bt wa" data-a="wa">📤 ENVIAR PARA O VENDEDOR (WhatsApp)</button>' +
+      '<button type="button" class="bt cp" data-a="cp">📋 COPIAR MENSAGEM</button><div class="ok" id="dbxOk"></div></div>';
+    document.body.appendChild(w);
+    await carregar();
+    $("dbxFL").innerHTML = S.forns.map(function (f) { return '<option value="' + f.replace(/"/g, "&quot;") + '">'; }).join("");
+    $("dbxF").value = S.forn; $("dbxV").value = S.valor ? S.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "";
+    $("dbxF").addEventListener("input", function () { S.forn = this.value.trim(); $("dbxMsg").value = mensagem(); });
+    $("dbxV").addEventListener("input", function () { S.valor = num(this.value); pintar(); });
+    w.addEventListener("click", function (e) {
+      var a = e.target.closest("[data-a]"), d = e.target.closest(".d[data-k]"), n = e.target.closest(".pc span"), t = e.target.closest("[data-t]");
+      if (a && a.dataset.a === "x") { w.remove(); return; }
+      if (a && a.dataset.a === "sug") { sugerir(); pintar(); return; }
+      if (a && a.dataset.a === "wa") { if (!S.sel.length) { $("dbxOk").textContent = "Escolha pelo menos um dia."; return; } window.open("https://wa.me/?text=" + encodeURIComponent($("dbxMsg").value), "_blank"); return; }
+      if (a && a.dataset.a === "cp") { var tx = $("dbxMsg").value; (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(function () { $("dbxOk").textContent = "Mensagem copiada ✔"; }, function () { $("dbxMsg").select(); document.execCommand("copy"); $("dbxOk").textContent = "Mensagem copiada ✔"; }); return; }
+      if (t) { S.sel = S.sel.filter(function (k) { return k !== t.dataset.t; }); pintar(); return; }
+      if (n) { S.n = +n.dataset.n; pintar(); return; }
+      if (d) { var k = d.dataset.k, i = S.sel.indexOf(k); if (i >= 0) S.sel.splice(i, 1); else S.sel.push(k); S.sel.sort(); pintar(); }
+    });
+    pintar();
+  }
+  function instalar() {
+    var m = $("navMore"); if (!m || $("dbMenuBtn")) return;
+    var b = document.createElement("button"); b.type = "button"; b.id = "dbMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2"/></svg><span>Dias p/ boleto</span>';
+    b.addEventListener("click", function () { try { m.classList.remove("open"); } catch (e) {} abrir(); });
+    m.appendChild(b);
+  }
+  instalar(); var k = 0, iv = setInterval(function () { instalar(); if (++k > 30) clearInterval(iv); }, 1000);
+  window.__diasBoleto = { abrir: abrir, sugerir: sugerir, estado: S, mensagem: mensagem };
 })();
 </script>
 </body>
