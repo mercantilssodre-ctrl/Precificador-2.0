@@ -4,6 +4,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script id="func-manifesto">/* v209: acesso do funcionário por código: aberto direto (fora do /precos/) vai para /precos/; dentro, o ícone é o app "Preços Sodré" */(function(){try{var mf=/[#&]func=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mf&&window.top===window.self){location.replace("/precos/#c="+mf[1]);return;}if(mf){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/precos/manifest.webmanifest");document.title="Preços Sodré";}}catch(e){}})();</script>
 <script id="vis-manifesto">/* v199c: no acesso da funcionária, o ícone da tela inicial é o app "Boletos Sodré" */(function(){try{var mv=/[#&]ver=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mv&&window.top===window.self){location.replace("/boletos/#c="+mv[1]);return;}if(mv){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/boletos/manifest.webmanifest");var m=document.createElement("meta");m.name="apple-mobile-web-app-title";m.content="Boletos Sodré";document.head.appendChild(m);document.title="Boletos Sodré";}}catch(e){}})();</script>
 
     <meta charset="UTF-8" />
@@ -27378,8 +27379,25 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function ler() { try { var c = JSON.parse(localStorage.getItem(K) || "null"); return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } }
   function grava(c) { try { localStorage.setItem(K, JSON.stringify(c)); } catch (e) {} }
-  function ligado() { return !!ler().on; }
-  window.__modoFunc = { on: ligado };
+  /* v209: acesso por código (igual ao da Jéssica): /precos/ abre o app com #func=CÓDIGO. Sem login do dono neste aparelho. */
+  var mcod = /[#&]func=([A-Za-z0-9\-]{8,40})/.exec(location.hash || ""), COD = mcod ? mcod[1].replace(/[^A-Za-z0-9]/g, "").toUpperCase() : "";
+  var SBu = "https://zbospczbswoxrnyxqjzr.supabase.co", PUBk = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP";
+  var CAT = null, META = {}, CATV = 0, NOMEF = "", IDX = null, IDXn = -1;
+  function ligado() { return !!COD || !!ler().on; }
+  window.__modoFunc = { on: ligado, codigo: function () { return COD; } };
+  async function rpcF(fn, corpo) {
+    var r = await fetch(SBu + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: PUBk, Authorization: "Bearer " + PUBk, "Content-Type": "application/json" }, body: JSON.stringify(corpo || {}) });
+    var tx = ""; try { tx = await r.text(); } catch (e) {}
+    if (!r.ok) { var e = new Error(tx.indexOf("acesso_negado") >= 0 ? "acesso_negado" : tx.indexOf("muitos_envios") >= 0 ? "muitos_envios" : "nuvem " + r.status); e.status = r.status; throw e; }
+    return tx ? JSON.parse(tx) : null;
+  }
+  function fonte() { return COD ? (CAT || []) : (Array.isArray(window.db) ? window.db : []); }
+  /* lista compacta {n,g,p,c,t} → registros que a tela entende (preço já vem pronto e arredondado do aparelho do dono) */
+  function usaCat(d) {
+    if (!d || !Array.isArray(d.p)) return;
+    CAT = d.p.map(function (x) { return { nome: x.n, grupo: x.g || "", precoFixo: Number(x.p) || 0, raw: Number(x.t) || 0, codigo: (x.c && x.c[0]) || "", codigos: x.c || [], __pub: 1 }; });
+    META = d.meta || {}; IDX = null;
+  }
   if (ligado()) document.documentElement.classList.add("func-on");
   async function hashPin(pin) {
     var t = "sodre-func|" + pin;
@@ -27406,7 +27424,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#fnSh button{display:block;width:100%;border:0;border-radius:14px;padding:13px;margin-top:9px;font:inherit;font-weight:900;font-size:15px;background:#1a2440;color:#cfd8ea}#fnSh button.v{background:#16a34a;color:#fff}#fnSh button.a{background:#1d4ed8;color:#fff}#fnSh .ok{color:#4ade80;font-weight:800}#fnSh .er{color:#f87171;font-weight:800}#fnSh .sm{color:#9cb2d8;font-size:12.5px}" +
     "#fnTela{padding:10px 10px 0}#fnTela .cx{padding-bottom:10px}#fnTela .sr{margin:6px 0 6px}" +
     "#fnTela .bn{display:flex;align-items:center;gap:14px;border-radius:16px;border:1px solid #1d2c3f;background:radial-gradient(120% 120% at 0% 0%,rgba(37,99,235,.30),transparent 60%),#03060b;padding:12px;margin-bottom:12px}" +
-    "#fnTela .lgw{flex:0 0 112px;height:112px;perspective:500px}#fnTela .lg{width:112px;height:112px;border-radius:18px;background:#000 50% 44%/100% auto no-repeat;box-shadow:0 0 18px rgba(59,130,246,.45);display:grid;place-items:center;font-size:50px;animation:fnGira 6s linear infinite;transform-style:preserve-3d}" +
+    "#fnTela .lgw{flex:0 0 112px;height:112px;perspective:500px}#fnTela .lg{position:relative;width:112px;height:112px;animation:fnGira 6s linear infinite;transform-style:preserve-3d}#fnTela .lf{position:absolute;inset:0;border-radius:18px;background:#000 50% 44%/100% auto no-repeat;box-shadow:0 0 18px rgba(59,130,246,.45);display:grid;place-items:center;font-size:50px;backface-visibility:hidden;-webkit-backface-visibility:hidden}#fnTela .lf.lb{transform:rotateY(180deg)}" +
     "@keyframes fnGira{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}@media (prefers-reduced-motion:reduce){#fnTela .lg{animation:none}}" +
     "#fnTela .bt2{display:flex;flex-direction:column;align-items:flex-start;min-width:0}#fnTela .bt2 b{font-size:22px;font-weight:900;letter-spacing:.5px;line-height:1}#fnTela .bt2 span{font-size:32px;font-weight:900;color:#3b82f6;line-height:1.05}#fnTela .bt2 em{margin-top:6px;font-style:normal;background:#e6e9ef;color:#0b1a33;font-weight:900;padding:4px 8px;border-radius:7px;font-size:11.5px;white-space:nowrap}" +
     "#fnTela .tt2{font-size:16px;font-weight:900;margin:2px 0 8px}#fnTela .it b small,#fnTela .ls b small{display:block;font-size:11px;color:#8ea3b8;font-weight:600;margin-top:2px}#fnTela .it b small.mn{color:#facc15;font-weight:800}" +
@@ -27426,7 +27444,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function posicao() { return new Promise(function (ok, no) { if (!navigator.geolocation) return no(new Error("sem_gps")); navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function (e) { no(e); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }); }); }
   var dentroAte = 0, estado = "?";
   async function confereLugar() {
-    var c = ler(); if (!c.lat) { estado = "dentro"; return true; }
+    var c = COD ? (META.loc || {}) : ler(); if (!c.lat) { estado = "dentro"; return true; }
     if (Date.now() < dentroAte) { estado = "dentro"; return true; }
     try {
       var p = await posicao(), d = dist(c.lat, c.lng, p.latitude, p.longitude), folga = Math.min(150, Number(p.accuracy) || 0);
@@ -27437,6 +27455,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
 
   /* ---------- produtos: o último de cada nome, preço de venda igual ao do app ---------- */
   function precoVenda(r) {
+    if (r && r.__pub) return Number(r.precoFixo) || 0;
     var custo = 0; try { custo = typeof displayCost === "function" ? Number(displayCost(r)) || 0 : 0; } catch (e) {}
     if (!custo) { var q = Number(r.qtd) || 0; custo = q > 0 ? (Number(r.total) || 0) / q : 0; }
     var m = 50; try { m = typeof productMargin === "function" ? Number(productMargin(r)) || 50 : (Number(r.margemSelecionada) || 50); } catch (e) {}
@@ -27446,11 +27465,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* preço redondo só no aparelho do funcionário: abaixo de R$ 3,00 sobe de 10 em 10 centavos; de R$ 3,00 para cima, para o próximo R$ 0,50 ou R$ 1,00 */
   function redondo(v) { v = Number(v) || 0; if (v <= 0) return 0; var c = Math.round(v * 100); return c < 300 ? Math.ceil(c / 10) * 10 / 100 : Math.ceil(c / 50) * 50 / 100; }
   window.__modoFunc.redondo = redondo;
-  var IDX = null, IDXn = -1;
   /* um produto = um resultado: compras do mesmo produto em grupos diferentes viram uma só (vale o preço da compra mais nova) */
   function chaveP(r) { return r.produtoGlobalId ? "G\u0001" + r.produtoGlobalId : "N\u0001" + norm(r.nome); }
   function indice() {
-    var d = Array.isArray(window.db) ? window.db : []; if (IDX && IDXn === d.length) return IDX;
+    var d = fonte(); if (IDX && IDXn === d.length) return IDX;
     var mp = new Map(), foto = new Map(), ck = {};
     d.forEach(function (r) {
       if (!r || !r.nome) return; var k = chaveP(r), o = mp.get(k);
@@ -27479,6 +27497,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* envio para o aparelho do dono (tabela func_envio). Sem internet: fica na fila e vai depois sozinho */
   function api() { return window.__caixaClaude && window.__caixaClaude._api; }
   async function mandar(tipo, dados) {
+    if (COD) { await rpcF("func_pub_mandar", { p_codigo: COD, p_tipo: tipo, p_dados: dados }); return; }
     var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando. Tente de novo.");
     await f("POST", "func_envio", { tipo: tipo, dados: dados, aparelho: "funcionario" }, { Prefer: "return=minimal" });
   }
@@ -27493,6 +27512,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     gravaK(KQ, resto);
   }
   async function meus(tipo) {
+    if (COD) { try { return (await rpcF("func_pub_meus", { p_codigo: COD, p_tipo: tipo })) || []; } catch (e) { return null; } }
     var f = api(); if (!f) return null;
     try { return (await f("GET", "func_envio?select=id,criado,tipo,dados,status&tipo=eq." + tipo + "&order=id.desc&limit=25")) || []; } catch (e) { return null; }
   }
@@ -27510,7 +27530,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function item(x, i) { return '<div class="it" data-i="' + i + '">' + foto(x) + "<b>" + esc(x.r.nome) + (aba === "inicio" && !q ? '<small>' + esc(x.r.grupo || "") + "</small>" : "") + "</b><em>" + br(precoVenda(x.r)) + "</em></div>"; }
   /* logo num quadradinho girando no próprio centro + slogan ao lado */
   function banner() {
-    return '<div class="bn"><div class="lgw"><div class="lg"' + (LOGO ? ' style="background-image:url(' + LOGO + ')"' : "") + ">" + (LOGO ? "" : "🛒") + '</div></div><div class="bt2"><b>MERCANTIL</b><span>SODRÉ</span><em>A ESQUINA DA ECONOMIA</em></div></div>';
+    var fc = function (b) { return '<div class="lf' + b + '"' + (LOGO ? ' style="background-image:url(' + LOGO + ')"' : "") + ">" + (LOGO ? "" : "🛒") + "</div>"; };
+    return '<div class="bn"><div class="lgw"><div class="lg">' + fc("") + fc(" lb") + '</div></div><div class="bt2"><b>MERCANTIL</b><span>SODRÉ</span><em>A ESQUINA DA ECONOMIA</em></div></div>';
   }
   function ultimos() { return indice().slice().sort(function (a, b) { return (Number(b.r.raw) || 0) - (Number(a.r.raw) || 0); }).slice(0, 25); }
   function gruposL() { var g = {}; indice().forEach(function (x) { var k = x.r.grupo || "SEM GRUPO"; g[k] = (g[k] || 0) + 1; }); return Object.keys(g).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); }).map(function (k) { return { g: k, n: g[k] }; }); }
@@ -27521,6 +27542,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function pinta() {
     var w = $("fnTela"); if (!w) return; var cx = w.querySelector(".cx"), sr = w.querySelector(".sr");
     w.querySelector(".nv").innerHTML = navH();
+    if (COD && negado) { sr.style.display = "none"; cx.innerHTML = '<div class="vz"><div style="font-size:60px">🔒</div><b>Este acesso foi desligado</b>Fale com o Joel para receber um código novo.<button type="button" class="bt" data-f="sair">DIGITAR OUTRO CÓDIGO</button></div>'; return; }
+    if (COD && !CAT) { sr.style.display = "none"; cx.innerHTML = '<div class="vz"><div style="font-size:54px">⏳</div><b>Carregando os preços…</b></div>'; return; }
     if (estado === "fora" || estado === "negado" || estado === "semgps") {
       sr.style.display = "none";
       cx.innerHTML = '<div class="vz"><div style="font-size:60px">📍</div><b>Disponível só dentro do mercado</b>' + (estado === "fora" ? "Este aparelho mostra os preços apenas no Mercantil Sodré." : estado === "negado" ? "Permita a <b style=\"display:inline;font-size:14px\">localização</b> para o app nas configurações do navegador." : "Não consegui saber onde o aparelho está. Ligue a localização (GPS).") + '<button type="button" class="bt" data-f="tenta">🔄 TENTAR DE NOVO</button></div>';
@@ -27610,15 +27633,16 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     function limpa() { q = ""; inp.value = ""; atual = null; ultCod = ""; naoAchou = ""; lista = []; }
     w.addEventListener("click", function (e) {
       var nb = e.target.closest("[data-n]");
-      if (nb) { var n = nb.dataset.n; if (n === "sair") { pedirSenha(); return; } limpa(); if (n === "grupos" && aba === "grupos") grupoSel = ""; aba = n; pinta(); return; }
+      if (nb) { var n = nb.dataset.n; if (n === "sair") { sair(); return; } limpa(); if (n === "grupos" && aba === "grupos") grupoSel = ""; aba = n; pinta(); return; }
       var g = e.target.closest("[data-g]"); if (g) { grupoSel = g.dataset.g; mostrar = 150; pinta(); return; }
       var rm = e.target.closest("[data-rm]"); if (rm) { tiraFalta(rm.dataset.rm); pinta(); return; }
       var b = e.target.closest("[data-f]"), it = e.target.closest(".it[data-i]");
       if (it) { atual = lista[+it.dataset.i]; ultCod = ""; naoAchou = ""; lista = lista.filter(function (x) { return x !== atual; }).slice(0, 6); if (!q) lista = []; pinta(); w.querySelector(".cx").scrollTop = 0; return; }
       if (!b) return; var f = b.dataset.f;
       if (f === "tenta") { dentroAte = 0; estado = "?"; b.textContent = "⏳ Conferindo…"; confereLugar().then(pinta); }
-      else if (f === "sair") pedirSenha();
+      else if (f === "sair") sair();
       else if (f === "scan") ler_codigo();
+      else if (f === "recarrega") { carregaCat(false); }
       else if (f === "grupos") { grupoSel = ""; lista = []; pinta(); }
       else if (f === "mais") { mostrar += 150; pinta(); }
       else if (f === "ligar") escolher(naoAchou);
@@ -27648,6 +27672,26 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       var w = $("fnTela"); ultCod = c; var pc = porCodigo(c); atual = pc[0] || null; lista = pc.slice(1); q = ""; naoAchou = atual ? "" : c;
       var i = w && w.querySelector(".sr input"); if (i) i.value = ""; if (aba !== "grupos") aba = "inicio"; pinta();
     });
+  }
+  function sair() {
+    if (!COD) { pedirSenha(); return; }
+    var o = folha('<h3>🔒 Sair deste aparelho?</h3><div class="sm">Para entrar de novo vai precisar do código que o Joel mandou.</div><button type="button" class="a" data-s="ok">SAIR</button><button type="button" data-s="x">CANCELAR</button>');
+    o.addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (!b) return; if (b.dataset.s === "x") { o.remove(); return; } (window.top || window).location.replace("/precos/?sair=1"); });
+  }
+  /* v209: baixa a lista de preços pelo código (guarda no aparelho para abrir rápido e sem internet) */
+  var KC = "sx_func_cat_v1", carregandoC = false, negado = false;
+  async function carregaCat(quieto) {
+    if (!COD || carregandoC) return; carregandoC = true;
+    try {
+      var r = await rpcF("func_pub_ver", { p_codigo: COD, p_versao: CAT ? CATV : 0 });
+      NOMEF = (r && r.nome) || ""; negado = false;
+      if (r && r.dados) { usaCat(r.dados); CATV = Number(r.versao) || 0; try { localStorage.setItem(KC, JSON.stringify({ c: COD, v: CATV, d: r.dados })); } catch (e) {} }
+      if (!quieto) { dentroAte = 0; await confereLugar(); }
+      pinta();
+    } catch (e) {
+      if (e.message === "acesso_negado") { negado = true; pinta(); }
+      else if (!CAT) { var w = $("fnTela"); if (w) w.querySelector(".cx").innerHTML = '<div class="vz"><div style="font-size:54px">📶</div><b>Sem internet</b>Não consegui baixar os preços.<button type="button" class="bt" data-f="recarrega">🔄 TENTAR DE NOVO</button></div>'; }
+    } finally { carregandoC = false; }
   }
   function folha(html) { var o = $("fnSh"); if (o) o.remove(); o = document.createElement("div"); o.id = "fnSh"; o.innerHTML = '<div class="bx">' + html + "</div>"; document.body.appendChild(o); return o; }
   function pedirSenha() {
@@ -27693,6 +27737,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     });
   }
   window.__modoFunc.config = abrirConfig;
+  /* v209: lista compacta para o acesso por código — só nome, grupo, preço final (arredondado) e códigos */
+  window.__modoFunc.catalogo = function () { IDX = null; return indice().map(function (x) { var o = { n: x.r.nome, g: x.r.grupo || "", p: Math.round(precoVenda(x.r) * 100) / 100, t: Number(x.r.raw) || 0 }; if (x.cods.length) o.c = x.cods; return o; }).filter(function (o) { return o.p > 0; }); };
 
   /* botão no Menu */
   function fechaMenu() { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = $("navMore"); if (m) m.classList.remove("open"); } }
@@ -27707,12 +27753,14 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
 
   /* ---------- funcionando ---------- */
   if (ligado()) {
-    var go = function () { if (!document.body) { setTimeout(go, 50); return; } abrirTela(); confereLugar().then(pinta); };
+    if (COD) { try { var cc = JSON.parse(localStorage.getItem(KC) || "null"); if (cc && cc.c === COD && cc.d) { usaCat(cc.d); CATV = Number(cc.v) || 0; } } catch (e) {} }
+    var go = function () { if (!document.body) { setTimeout(go, 50); return; } abrirTela(); if (COD) carregaCat(false); else confereLugar().then(pinta); };
     go();
     setInterval(function () { if (document.hidden) return; var antes = estado; confereLugar().then(function () { if (estado !== antes) pinta(); }); }, 5 * 60000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) confereLugar().then(pinta); });
     /* preços novos da Nuvem: refaz a lista */
-    setInterval(function () { var d = Array.isArray(window.db) ? window.db.length : 0; if (d !== IDXn && $("fnTela") && estado === "dentro") { IDX = null; if (atual) { var k = atual.key; var nv = indice().filter(function (x) { return x.key === k; })[0]; if (nv) atual = nv; } if (q) lista = busca(q); pinta(); } }, 20000);
+    if (COD) setInterval(function () { if (!document.hidden) carregaCat(true); }, 120000);
+    setInterval(function () { var d = fonte().length; if (d !== IDXn && $("fnTela") && estado === "dentro") { IDX = null; if (atual) { var k = atual.key; var nv = indice().filter(function (x) { return x.key === k; })[0]; if (nv) atual = nv; } if (q) lista = busca(q); pinta(); } }, 20000);
   }
 })();
 </script>
@@ -30958,7 +31006,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   var SEC = [
     ["COMPRAS E NOTAS", "v", ["calcMenuBtn", "Inclusão em lote", "bxMenuBtn", "cxMenuBtn", "pcMenuBtn", "scanMenuBtn", "pdMenuBtn", "pvMenuBtn", "dbMenuBtn", "aumMenuBtn"]],
     ["PRODUTOS", "b", ["Novo Grupo", "confMenuBtn", "repMenuBtn", "valMenuBtn", "orgMenuBtn", "catMenuBtn", "dupMenuBtn", "Ficha Única", "ccxMenuBtn"]],
-    ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn", "visMenuBtn", "temaMenuBtn"]]
+    ["SEGURANÇA", "a", ["Backup", "protMenuBtn", "fnMenuBtn", "funcMenuBtn", "faMenuBtn", "visMenuBtn", "temaMenuBtn"]]
   ];
   var TIRA = ["Comparar", "jpMenuBtn", "Catálogo"];
   var EMO = { "Inclusão em lote": "📋", bxMenuBtn: "🧾", visMenuBtn: "👀", cxMenuBtn: "📨", pcMenuBtn: "📥", scanMenuBtn: "📷", pdMenuBtn: "🛒", pvMenuBtn: "🧑‍💼", aumMenuBtn: "🔺", confMenuBtn: "🩺", "Novo Grupo": "🏢", repMenuBtn: "🔔", valMenuBtn: "📅", orgMenuBtn: "🗂️", catMenuBtn: "🏷️", dupMenuBtn: "🧹", "Ficha Única": "📄", ccxMenuBtn: "📦", Backup: "💾", bkLemMenuBtn: "⏰", protMenuBtn: "🛡️", fnMenuBtn: "🖼️", temaMenuBtn: "🎨", calcMenuBtn: "🧮", dbMenuBtn: "📅" };
@@ -31135,7 +31183,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   var TABS = [
     ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
-    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["visMenuBtn", "👀", "Acesso boletos"], ["temaMenuBtn", "🎨", "Tema"]]]
+    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["faMenuBtn", "👷", "Acesso funcionário"], ["visMenuBtn", "👀", "Acesso boletos"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
   var cur = 0, ov = null;
   function acha(k) {
@@ -32644,7 +32692,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   function prod(nome) { var k = norm(nome), m = null; DB().forEach(function (r) { if (r && r.nome && norm(r.nome) === k && (!m || (Number(r.raw) || 0) > (Number(m.raw) || 0))) m = r; }); return m; }
   function fotoDe(nome) { var k = norm(nome), f = ""; DB().some(function (r) { if (r && r.imagem && norm(r.nome) === k) { f = r.imagem; return true; } return false; }); return f; }
   var N = 0, LISTA = [], ULT = -1;
-  async function lerNovos() { var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando."); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status&status=eq.novo&order=id.asc&limit=50")) || []; }
+  async function lerNovos() { var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando."); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status,aparelho&status=eq.novo&order=id.asc&limit=50")) || []; }
   async function lerFeitos() { var f = api(); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status,visto_em&status=neq.novo&order=id.desc&limit=20")) || []; }
   async function marca(id, st) { var f = api(); await f("PATCH", "func_envio?id=eq." + id, { status: st, visto_em: new Date().toISOString() }, { Prefer: "return=minimal" }); }
   async function contar() {
@@ -32674,19 +32722,20 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     "#fdSh .g{border-color:#2ecc71!important;background:#16a34a!important;color:#fff!important}#fdSh .r{border-color:#ef4444!important;background:#7f1d1d!important;color:#fff!important}#fdSh .b{border-color:#4f6bff!important;background:#1d4ed8!important;color:#fff!important}#fdSh .fc{width:100%;margin-top:12px}#fdSh details{margin-top:12px}#fdSh summary{font-weight:800;color:#9cc7ff;cursor:pointer}#fdSh .hs{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:7px 0;border-top:1px solid #182234}" +
     "#fdAv{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:2147483300;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#2a1a04;border:2px solid #f59e0b;color:#fff;border-radius:14px;padding:10px 12px;font:14px system-ui,sans-serif}#fdAv b{flex:1 1 100%}#fdAv span{flex:1}#fdAv button{border:0;border-radius:10px;padding:8px 12px;font-weight:900;background:#f59e0b;color:#000}#fdAv button[data-a=x]{background:#333;color:#fff}";
   function css() { if ($("fdCss")) return; var s = document.createElement("style"); s.id = "fdCss"; s.textContent = CSS; document.head.appendChild(s); }
+  function quem(e) { var a = String(e.aparelho || ""); return a.indexOf("cod:") === 0 ? "de " + esc(a.slice(4)) : "do funcionário"; }
   function cartao(e) {
     var d = e.dados || {};
     if (e.tipo === "codigo") {
       var p = prod(d.nome), f = fotoDe(d.nome), cp = window.__codigosProduto, outros = [], ja = false;
       try { if (p && cp) { outros = cp.donos(d.codigo, p); ja = cp.codigosDe(p).indexOf(String(d.codigo)) >= 0; } } catch (x) {}
-      return '<div class="cd"><div class="tg">▦ CÓDIGO NOVO · do funcionário</div><div class="sb">' + hora(e.criado) + '</div><div class="cod">' + esc(d.codigo) + '</div><div class="pr"><i' + (f ? ' style="background-image:url(' + f + ');background-color:#000"' : "") + ">" + (f ? "" : "📦") + "</i><b>" + esc(d.nome) + "<small>" + esc(d.grupo || "") + "</small></b></div>" +
+      return '<div class="cd"><div class="tg">▦ CÓDIGO NOVO · ' + quem(e) + '</div><div class="sb">' + hora(e.criado) + '</div><div class="cod">' + esc(d.codigo) + '</div><div class="pr"><i' + (f ? ' style="background-image:url(' + f + ');background-color:#000"' : "") + ">" + (f ? "" : "📦") + "</i><b>" + esc(d.nome) + "<small>" + esc(d.grupo || "") + "</small></b></div>" +
         (!p ? '<div class="av">⚠️ Não achei esse produto no seu catálogo (nome mudou?). Só dá para recusar.</div>' : "") +
         (ja ? '<div class="av">✅ Esse código já está neste produto.</div>' : "") +
         (outros.length ? '<div class="av">⚠️ Esse código hoje está em: <b>' + esc(outros.map(function (o) { return o.nome; }).join(", ")) + "</b>. Aprovar tira de lá e coloca neste.</div>" : "") +
         '<div class="bs">' + (p && !ja ? '<button type="button" class="g" data-ap="' + e.id + '">✅ APROVAR</button>' : "") + (ja ? '<button type="button" class="g" data-vi="' + e.id + '">✔ OK</button>' : "") + '<button type="button" class="r" data-re="' + e.id + '">✖ RECUSAR</button></div></div>';
     }
     var it = Array.isArray(d.itens) ? d.itens : [];
-    return '<div class="cd" data-fl="' + e.id + '"><div class="tg">🛒 FALTANDO NO ESTOQUE · do funcionário</div><div class="sb">' + hora(e.criado) + " · " + it.length + (it.length === 1 ? " item" : " itens") + " · desmarque o que não quer pedir</div>" +
+    return '<div class="cd" data-fl="' + e.id + '"><div class="tg">🛒 FALTANDO NO ESTOQUE · ' + quem(e) + '</div><div class="sb">' + hora(e.criado) + " · " + it.length + (it.length === 1 ? " item" : " itens") + " · desmarque o que não quer pedir</div>" +
       it.map(function (x, i) { var p = !x.manual && prod(x.nome), f = p ? fotoDe(x.nome) : ""; return '<label class="pr"><i' + (f ? ' style="background-image:url(' + f + ');background-color:#000"' : "") + ">" + (f ? "" : x.manual || !p ? "✍️" : "📦") + "</i><b>" + esc(x.nome) + (x.manual || !p ? '<small class="mn">sem cadastro</small>' : "<small>" + esc(x.grupo || p.grupo || "") + "</small>") + '</b><input type="checkbox" checked data-ck="' + i + '"></label>'; }).join("") +
       '<div class="bs"><button type="button" class="g" data-pd="' + e.id + '" style="flex-basis:100%">🛒 COLOCAR NA LISTA DE PEDIDO</button><button type="button" class="b" data-vi="' + e.id + '">✔ JÁ VI</button><button type="button" class="r" data-ag="' + e.id + '">✖ APAGAR</button></div></div>';
   }
@@ -32736,6 +32785,141 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(contar, 2500); });
 })();
 </script>
+<script id="func-acesso-dono">
+/* ===== v209 — 👷 ACESSO DO FUNCIONÁRIO POR CÓDIGO (igual ao acesso da Jéssica)
+   O dono cria um código no Menu → 👷 Acesso funcionário e manda o link (sodreprecificador.com.br/precos/#c=CÓDIGO).
+   O celular do funcionário NÃO usa o login do dono: recebe só nome, grupo, preço final arredondado e códigos de barras.
+   Custo, porcentagem, notas e boletos nunca saem do aparelho do dono. O dono tira o acesso quando quiser. ===== */
+(function () {
+  "use strict";
+  if (window.__funcAcesso || (window.__modoFunc && window.__modoFunc.on())) return;
+  var SB = "https://zbospczbswoxrnyxqjzr.supabase.co", PUB = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP";
+  var KS = "sx_nuvem_sessao_v1", KA = "sx_funcpub_ativo_v1", KH = "sx_funcpub_hash_v1", KT = "sx_funcpub_ult_v1", KL = "sx_funcpub_loc_v1";
+  var LINK = "https://sodreprecificador.com.br/precos/";
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function lerLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function gravarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function quando(t) { if (!t) return ""; var d = new Date(t); if (isNaN(d)) return ""; return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " às " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function sessao() { return lerLS(KS, null); }
+  async function token() {
+    var s = sessao(); if (!s || !s.access_token) throw new Error("sem_login");
+    if ((s.expires_at || 0) - 90 > Date.now() / 1000) return s;
+    var r = await fetch(SB + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.access_token) throw new Error("sem_login");
+    var n = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user && j.user.id, email: j.user && j.user.email } };
+    gravarLS(KS, n); return n;
+  }
+  async function rpc(fn, corpo) {
+    var s = await token();
+    var r = await fetch(SB + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" }, body: JSON.stringify(corpo || {}) });
+    var tx = ""; try { tx = await r.text(); } catch (e) {}
+    if (!r.ok) { var e = new Error(r.status === 404 || tx.indexOf("PGRST202") >= 0 ? "falta_instalar" : tx.indexOf("so_o_dono") >= 0 ? "so_o_dono" : "nuvem " + r.status + " " + tx.slice(0, 120)); e.status = r.status; throw e; }
+    return tx ? JSON.parse(tx) : null;
+  }
+  function hashTx(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h) + ":" + t.length; }
+  /* manda a lista de preços (só quando mudou e quando existe algum acesso ligado) */
+  var enviando = false;
+  async function publicar(forcar) {
+    if (enviando || !window.__modoFunc || !window.__modoFunc.catalogo) return null;
+    if (!forcar && lerLS(KA, "") !== "1") return null;
+    if (!sessao()) return null;
+    var dbn = Array.isArray(window.db) ? window.db.length : 0; if (!dbn) return null;
+    enviando = true;
+    try {
+      var P = window.__modoFunc.catalogo(), loc = lerLS(KL, null);
+      var D = { meta: { loc: loc && loc.lat ? { lat: loc.lat, lng: loc.lng, raio: 100 } : null }, p: P };
+      var tx = JSON.stringify(D), hs = hashTx(tx);
+      if (!forcar && lerLS(KH, "") === hs) return null;
+      await rpc("func_pub_publicar", { p_dados: D });
+      gravarLS(KH, hs); gravarLS(KT, Date.now());
+      return P.length;
+    } finally { enviando = false; }
+  }
+  setTimeout(function () { publicar().catch(function () {}); }, 15000);
+  setInterval(function () { if (document.visibilityState === "visible") publicar().catch(function () {}); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") publicar().catch(function () {}); });
+
+  /* ---------- painel no Menu ---------- */
+  var CSS = "#faPn{position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;font:14px/1.4 Inter,system-ui,sans-serif;color:#e8eefc}" +
+    "#faPn .bx{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#0b1424;border:1px solid #233761;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}#faPn .tt{font-size:18px;font-weight:800;margin-bottom:8px}#faPn p{color:#c9d6f2;margin:6px 0}#faPn small{color:#9cb2d8}" +
+    "#faPn .it{padding:10px;border:1px solid #233761;border-radius:12px;margin:8px 0;background:#0d1628}#faPn .it b{font-size:15px}#faPn .it small{display:block}#faPn .it.off{opacity:.5}" +
+    "#faPn button{display:block;width:100%;margin-top:8px;padding:13px;border-radius:12px;border:1px solid #233761;background:#13213d;color:#cfe0ff;font:inherit;font-weight:800}" +
+    "#faPn .cod{font:900 24px ui-monospace,monospace;letter-spacing:2px;text-align:center;padding:12px;border:2px dashed #35d07f;border-radius:14px;margin:10px 0;color:#8ff0bd}#faPn .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#faPn input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #233761;background:#050b18;color:#fff;font:inherit;font-size:16px;margin-top:6px}";
+  function painel(html) {
+    if (!$("faCss")) { var st = document.createElement("style"); st.id = "faCss"; st.textContent = CSS; document.head.appendChild(st); }
+    var o = $("faPn"); if (!o) { o = document.createElement("div"); o.id = "faPn"; document.body.appendChild(o); o.addEventListener("click", clique); }
+    o.innerHTML = '<div class="bx"><div class="tt">👷 Acesso do funcionário</div>' + html + '<button type="button" data-p="fechar">FECHAR</button></div>';
+    o.querySelectorAll("button.ok").forEach(function (b) { b.style.setProperty("background", "#16a34a", "important"); b.style.setProperty("border-color", "#16a34a", "important"); b.style.setProperty("color", "#fff", "important"); });
+    return o;
+  }
+  async function abrir() {
+    if (!sessao()) return painel("<p>Para criar acessos, primeiro entre na <b>☁️ Nuvem</b> neste celular (Menu → Nuvem).</p>");
+    painel("<p>Carregando…</p>");
+    var L;
+    try { L = (await rpc("func_pub_acessos", {})) || []; }
+    catch (e) {
+      if (e.message === "falta_instalar") return painel("<p>⚙️ Falta <b>um passo só uma vez</b>: colar o texto <b>acesso_funcionario.sql</b> no <b>SQL Editor do Supabase</b> e tocar em <b>RUN</b>. O Claude te mandou o link.</p>");
+      if (e.message === "so_o_dono") return painel("<p>Só o seu celular (dono da nuvem) pode criar acessos.</p>");
+      return painel("<p>⚠️ Não consegui falar com a nuvem (" + esc(e.message) + "). Confira a internet e tente de novo.</p>");
+    }
+    var ativos = L.filter(function (a) { return a.ativo; }); gravarLS(KA, ativos.length ? "1" : "");
+    var ult = lerLS(KT, 0), loc = lerLS(KL, null);
+    painel("<p>Quem tem o código vê <b>só o nome, o grupo e o preço final</b> dos produtos de toda a loja. Não vê custo nem porcentagem e <b>não usa o seu login</b>. Pode mandar para você: lista 🛒 Faltando e códigos de barras novos (você aprova na Caixa de entrada).</p>" +
+      (L.length ? L.map(function (a) { return '<div class="it' + (a.ativo ? "" : " off") + '"><b>👤 ' + esc(a.nome) + "</b><small>" + (a.ativo ? "✅ ativo" : "🚫 desligado") + " · criado " + esc(quando(a.criado)) + (a.ultimo_uso ? " · abriu " + esc(quando(a.ultimo_uso)) : " · ainda não abriu") + "</small>" + (a.ativo ? '<button type="button" data-tira="' + a.id + '" data-nome="' + esc(a.nome) + '">🚫 TIRAR ACESSO</button>' : "") + "</div>"; }).join("") : "<p>Nenhum acesso criado ainda.</p>") +
+      '<button type="button" class="ok" data-p="criar">➕ CRIAR ACESSO</button>' +
+      '<button type="button" data-p="loc">📍 ' + (loc && loc.lat ? "LOCALIZAÇÃO DO MERCADO ✅ (marcar de novo)" : "MARCAR LOCALIZAÇÃO DO MERCADO") + "</button><p><small>" + (loc && loc.lat ? "O acesso só funciona perto do mercado (100 m)." : "Sem localização marcada, o acesso funciona em qualquer lugar. Marque estando <b>dentro do mercado</b>.") + "</small></p>" +
+      (ativos.length ? '<button type="button" data-p="enviar">☁️ ENVIAR PREÇOS AGORA</button><p><small>Os preços vão sozinhos a cada minuto com o seu app aberto. Último envio: ' + (ult ? quando(ult) : "ainda não") + "</small></p>" : ""));
+  }
+  function posicao() { return new Promise(function (ok, no) { if (!navigator.geolocation) return no(new Error("sem_gps")); navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, no, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); }); }
+  async function clique(e) {
+    var o = $("faPn"), x;
+    if (e.target === o) return o.remove();
+    if ((x = e.target.closest("[data-tira]"))) {
+      if (x.getAttribute("data-ok") !== "1") { x.setAttribute("data-ok", "1"); x.textContent = "TOQUE DE NOVO PARA TIRAR"; return; }
+      try { await rpc("func_pub_tirar", { p_id: Number(x.getAttribute("data-tira")) }); } catch (er) { alert("Não consegui: " + er.message); }
+      return abrir();
+    }
+    if (!(x = e.target.closest("[data-p]"))) return;
+    var p = x.getAttribute("data-p");
+    if (p === "fechar") return o.remove();
+    if (p === "voltar") return abrir();
+    if (p === "loc") { x.textContent = "⏳ pegando a localização…"; try { var c = await posicao(); gravarLS(KL, { lat: c.latitude, lng: c.longitude, em: Date.now() }); try { await publicar(true); } catch (er) {} } catch (er) { alert(er && er.code === 1 ? "A localização foi bloqueada. Permita a localização para o site e tente de novo." : "Não consegui a localização. Ligue o GPS e tente de novo."); } return abrir(); }
+    if (p === "enviar") { x.disabled = true; x.textContent = "☁️ enviando…"; try { var n = await publicar(true); alert("☁️ Pronto: " + n + " produtos enviados."); } catch (er) { alert("Não consegui enviar: " + er.message); } return abrir(); }
+    if (p === "criar") {
+      painel('<p>Nome de quem vai usar:</p><input id="faNome" placeholder="ex.: Carlos" maxlength="40" autocomplete="off"><button type="button" class="ok" data-p="criar2">➕ CRIAR</button><button type="button" data-p="voltar">← VOLTAR</button>');
+      setTimeout(function () { var i = $("faNome"); if (i) i.focus(); }, 100); return;
+    }
+    if (p === "criar2") {
+      var nome = String(($("faNome") || {}).value || "").trim() || "Funcionário", cod;
+      x.disabled = true; x.textContent = "⏳ criando…";
+      try { cod = await rpc("func_pub_criar", { p_nome: nome }); } catch (er) { alert("Não consegui criar: " + er.message); return abrir(); }
+      cod = String(cod || "").replace(/"/g, ""); gravarLS(KA, "1");
+      try { await publicar(true); } catch (er) {}
+      var fmt = cod.replace(/(.{4})(?=.)/g, "$1-"), link = LINK + "#c=" + cod;
+      var txt = "Olá! Este é o seu acesso aos preços da Mercantil Sodré.\n\n1) Abra este link: " + link + "\n2) Se pedir, o código é: " + fmt + "\n\nPara deixar o ícone na tela do celular:\nAndroid: no Chrome, toque nos 3 pontinhos e em \"Adicionar à tela inicial\".\niPhone: no Safari, toque em Compartilhar e em \"Adicionar à Tela de Início\".";
+      painel("<p>✅ Acesso criado para <b>" + esc(nome) + "</b>.</p><p>Mande o link para a pessoa. <b>Anote o código agora</b>: por segurança ele só aparece esta vez.</p>" +
+        '<div class="cod">' + esc(fmt) + "</div>" +
+        '<div class="row"><button type="button" id="faCop">📋 COPIAR MENSAGEM</button><a href="https://wa.me/?text=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener" style="text-decoration:none"><button type="button" class="ok">📲 WHATSAPP</button></a></div>' +
+        '<button type="button" data-p="voltar">← VOLTAR PARA A LISTA</button>');
+      $("faCop").onclick = async function () { try { await navigator.clipboard.writeText(txt); alert("📋 Mensagem copiada."); } catch (er) { prompt("Copie a mensagem:", txt); } };
+      return;
+    }
+  }
+  window.__funcAcesso = { abrir: abrir, publicar: publicar };
+  function instalar() {
+    var m = $("navMore"); if (!m || $("faMenuBtn")) return !!$("faMenuBtn");
+    var b = document.createElement("button"); b.type = "button"; b.id = "faMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<span style="font-size:20px;width:24px;display:inline-block;text-align:center;line-height:1">👷</span><span>Acesso funcionário</span>';
+    b.addEventListener("click", function () { try { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else m.classList.remove("open"); } catch (e) {} abrir(); });
+    m.appendChild(b); return true;
+  }
+  var k0 = 0, iv0 = setInterval(function () { if (instalar() || ++k0 > 40) clearInterval(iv0); }, 500);
+})();
+</script>
+
 
 
 <script id="v188-tema">

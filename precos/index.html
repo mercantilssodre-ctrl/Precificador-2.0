@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Preços · Mercantil Sodré</title>
+<meta name="theme-color" content="#050b18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Preços Sodré">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/precos/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<style>
+  :root{--bg:#050b18;--card:#0b1424;--line:#233761;--tx:#e8eefc;--sub:#9cb2d8;--ok:#16a34a}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif}
+  main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+  .box{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 18px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--sub);font-size:14px;margin:0 0 18px}
+  label{font-size:13px;color:var(--sub)}
+  input{display:block;width:100%;margin-top:6px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:#fff;font:800 20px ui-monospace,monospace;letter-spacing:2px;text-align:center;text-transform:uppercase}
+  button{width:100%;margin-top:14px;padding:15px;border-radius:12px;border:0;background:var(--ok);color:#fff;font:inherit;font-weight:800;font-size:17px}
+  button:disabled{opacity:.6}
+  .err{color:#fca5a5;font-size:14px;margin-top:10px;min-height:20px}
+  .dica{color:var(--sub);font-size:13px;margin-top:18px;line-height:1.5}
+  .logo{font-size:40px;margin-bottom:6px}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:none;background:var(--bg)}
+  body.dentro main{display:none}body.dentro #app{display:block}
+</style>
+</head>
+<body>
+<main>
+  <div class="box" id="box">
+    <div class="logo">🛒</div>
+    <h1>Preços · Mercantil Sodré</h1>
+    <p class="sub">Acesso do funcionário: preços dos produtos da loja.</p>
+    <label for="cod">Código de acesso</label>
+    <input id="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20">
+    <button type="button" id="ok">ENTRAR</button>
+    <div class="err" id="err"></div>
+    <div class="dica">O código vem na mensagem do Joel.<br>Para deixar o ícone na tela do celular:<br>📱 <b>iPhone</b>: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>.<br>🤖 <b>Android</b>: no Chrome, toque nos 3 pontinhos → <b>Adicionar à tela inicial</b>.</div>
+  </div>
+</main>
+<iframe id="app" title="Preços" allow="camera; geolocation"></iframe>
+<script>
+(function () {
+  var SB = "https://zbospczbswoxrnyxqjzr.supabase.co", PUB = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP", K = "sx_func_codigo_v1";
+  function limpa(c) { return String(c || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase(); }
+  function ler() { try { return localStorage.getItem(K) || ""; } catch (e) { return ""; } }
+  function grava(c) { try { if (c) localStorage.setItem(K, c); else localStorage.removeItem(K); } catch (e) {} }
+  function entra(c) { var f = document.getElementById("app"); document.body.classList.add("dentro"); if (f.getAttribute("data-c") !== c) { f.setAttribute("data-c", c); f.src = "/#func=" + c; } }
+  var q = new URLSearchParams(location.search);
+  if (q.get("sair")) { grava(""); history.replaceState(null, "", "/precos/"); }
+  var mh = /[#&]c=([A-Za-z0-9\-]{8,40})/.exec(location.hash || "");
+  if (mh) { var c0 = limpa(mh[1]); grava(c0); history.replaceState(null, "", "/precos/"); }
+  var salvo = ler();
+  if (salvo && !q.get("sair")) { entra(salvo); return; }
+  var inp = document.getElementById("cod"), bt = document.getElementById("ok"), er = document.getElementById("err");
+  inp.addEventListener("input", function () { var c = limpa(inp.value).slice(0, 12); inp.value = c.replace(/(.{4})(?=.)/g, "$1-"); });
+  async function tenta() {
+    var c = limpa(inp.value); er.textContent = "";
+    if (c.length < 8) { er.textContent = "Digite o código completo."; return; }
+    bt.disabled = true; bt.textContent = "Conferindo…";
+    try {
+      var r = await fetch(SB + "/rest/v1/rpc/func_pub_ver", { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + PUB, "Content-Type": "application/json" }, body: JSON.stringify({ p_codigo: c, p_versao: -1 }) });
+      var tx = await r.text();
+      if (!r.ok) { er.textContent = tx.indexOf("acesso_negado") >= 0 ? "Código errado ou desligado. Confira com o Joel." : "A nuvem não respondeu. Confira a internet."; bt.disabled = false; bt.textContent = "ENTRAR"; return; }
+      grava(c); entra(c);
+    } catch (e) { er.textContent = "Sem internet. Tente de novo."; bt.disabled = false; bt.textContent = "ENTRAR"; }
+  }
+  bt.addEventListener("click", tenta);
+  inp.addEventListener("keydown", function (e) { if (e.key === "Enter") tenta(); });
+})();
+</script>
+</body>
+</html>
