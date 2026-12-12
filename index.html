@@ -27435,6 +27435,9 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#fnTela .nv{display:flex;gap:5px;padding:6px 0 calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid #111}#fnTela .nv button{flex:1;min-width:0;border:1px solid #141a24;border-radius:12px;background:#000;color:#aab4c4;font:inherit;font-size:10.5px;font-weight:800;padding:6px 0}#fnTela .nv button span{display:block;font-size:20px;line-height:1.2}#fnTela .nv button.on{border-color:#4f6bff;color:#fff}" +
     "#fnSh .ls{display:flex;gap:10px;align-items:center;border:1px solid #1a2736;border-radius:12px;padding:7px;margin-bottom:6px;background:#0a121c;cursor:pointer}#fnSh .ls.on{border:2px solid #2ecc71}#fnSh .ls i{width:42px;height:42px;border-radius:9px;background:#13202f center/contain no-repeat;display:grid;place-items:center;font-style:normal;font-size:20px;flex:0 0 42px}#fnSh .ls b{flex:1;font-size:12.5px}#fnSh .ls b small{display:block;font-size:11px;color:#8ea3b8}" +
     "#fnAv{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:2147483646;background:#0d3a24;border:1px solid #2ecc71;color:#fff;font-weight:800;font-size:14px;padding:11px 16px;border-radius:14px;max-width:88vw;text-align:center;font-family:inherit}" +
+    "#fnTela .it{gap:12px;padding:8px;border-radius:16px;background:#0b1528;border-color:#1b2a48;margin-bottom:9px}#fnTela .it i{width:108px;height:108px;flex:0 0 108px;border-radius:14px;font-size:40px}html.func-on #fnTela .cx .it i{background-size:cover!important;background-position:center!important}#fnTela .it b{font-size:15.5px;font-weight:900}#fnTela .it b small{font-size:12.5px;margin-top:4px}#fnTela .it em{font-size:21px}" +
+    "#fnTela .lgw{flex:0 0 150px;height:150px}#fnTela .lg,#fnTela .lf{width:150px;height:150px}#fnTela .bt2 b{font-size:24px}#fnTela .bt2 span{font-size:34px}" +
+    "#fnTela .tp .bs{display:flex;gap:6px;align-items:center}#fnTela .lk.at{border-color:#1d4ed8!important;background:#0b1430!important;color:#9cc7ff!important;font-size:13px;padding:7px 12px}#fnTela .au{font-size:11.5px;color:#8ea3b8;margin:-4px 0 8px;text-align:right}#fnTela .au:empty{display:none}" +
     "html.func-on body>#fnAv{display:block!important}#fnSh button.v{background:#16a34a!important;color:#fff!important}#fnSh button.a{background:#1d4ed8!important;color:#fff!important}";
   function css() { if ($("fnCss")) return; var s = document.createElement("style"); s.id = "fnCss"; s.textContent = CSS; document.head.appendChild(s); }
   css();
@@ -27626,7 +27629,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function abrirTela() {
     if ($("fnTela")) return;
     var w = document.createElement("div"); w.id = "fnTela";
-    w.innerHTML = '<div class="tp"><b>Mercantil Sodré</b><button type="button" class="lk" data-f="sair">🔒 Funcionário</button></div><div class="cx"></div>' +
+    w.innerHTML = '<div class="tp"><b>Mercantil Sodré</b><div class="bs">' + (COD ? '<button type="button" class="lk at" data-f="atualiza">🔄 ATUALIZAR</button>' : "") + '<button type="button" class="lk" data-f="sair">🔒 Funcionário</button></div></div><div class="au"></div><div class="cx"></div>' +
       '<div class="sr"><input type="search" placeholder="🔍 Pesquisar produto ou código" autocomplete="off"><button type="button" data-f="scan">▦</button></div><div class="nv"></div>';
     document.body.appendChild(w);
     var inp = w.querySelector(".sr input"), t = 0;
@@ -27644,6 +27647,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       else if (f === "sair") sair();
       else if (f === "scan") ler_codigo();
       else if (f === "recarrega") { carregaCat(false); }
+      else if (f === "atualiza") { if (carregandoC) return; b.textContent = "⏳ ATUALIZANDO…"; fotoOff = false; carregaCat(true, true).then(function (ok) { b.textContent = "🔄 ATUALIZAR"; aviso(ok ? "✅ Preços e fotos atualizados agora" : "📶 Sem internet: não consegui atualizar"); olhaFotos(); }); }
       else if (f === "grupos") { grupoSel = ""; lista = []; pinta(); }
       else if (f === "mais") { mostrar += 150; pinta(); }
       else if (f === "ligar") escolher(naoAchou);
@@ -27681,16 +27685,19 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   /* v209: baixa a lista de preços pelo código (guarda no aparelho para abrir rápido e sem internet) */
   var KC = "sx_func_cat_v1", carregandoC = false, negado = false;
-  async function carregaCat(quieto) {
-    if (!COD || carregandoC) return; carregandoC = true;
+  function mostraAtu(t) { var w = $("fnTela"), el = w && w.querySelector(".au"); if (!el || !t) return; var d = new Date(t); if (isNaN(d)) return; var hj = new Date(), mesmo = d.toDateString() === hj.toDateString(); el.textContent = "☁️ Preços atualizados " + (mesmo ? "hoje" : "em " + d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })) + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+  var ATU = "";
+  async function carregaCat(quieto, botao) {
+    if (!COD || carregandoC) return false; carregandoC = true;
     try {
       var r = await rpcF("func_pub_ver", { p_codigo: COD, p_versao: CAT ? CATV : 0 });
-      NOMEF = (r && r.nome) || ""; negado = false;
+      NOMEF = (r && r.nome) || ""; negado = false; if (r && r.atualizado) { ATU = r.atualizado; try { localStorage.setItem(KC + "_at", ATU); } catch (e) {} }
       if (r && r.dados) { usaCat(r.dados); CATV = Number(r.versao) || 0; try { localStorage.setItem(KC, JSON.stringify({ c: COD, v: CATV, d: r.dados })); } catch (e) {} }
       if (!quieto) { dentroAte = 0; await confereLugar(); }
-      pinta();
+      pinta(); mostraAtu(ATU); return true;
     } catch (e) {
-      if (e.message === "acesso_negado") { negado = true; pinta(); }
+      if (e.message === "acesso_negado") { negado = true; pinta(); return false; }
+      if (botao) return false;
       else if (!CAT) { var w = $("fnTela"); if (w) w.querySelector(".cx").innerHTML = '<div class="vz"><div style="font-size:54px">📶</div><b>Sem internet</b>Não consegui baixar os preços.<button type="button" class="bt" data-f="recarrega">🔄 TENTAR DE NOVO</button></div>'; }
     } finally { carregandoC = false; }
   }
@@ -27794,7 +27801,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* ---------- funcionando ---------- */
   if (ligado()) {
     if (COD) { try { var cc = JSON.parse(localStorage.getItem(KC) || "null"); if (cc && cc.c === COD && cc.d) { usaCat(cc.d); CATV = Number(cc.v) || 0; } } catch (e) {} }
-    var go = function () { if (!document.body) { setTimeout(go, 50); return; } abrirTela(); if (COD) carregaCat(false); else confereLugar().then(pinta); };
+    var go = function () { if (!document.body) { setTimeout(go, 50); return; } abrirTela(); if (COD) { try { mostraAtu(localStorage.getItem(KC + "_at") || ""); } catch (e) {} carregaCat(false); } else confereLugar().then(pinta); };
     go();
     setInterval(function () { if (document.hidden) return; var antes = estado; confereLugar().then(function () { if (estado !== antes) pinta(); }); }, 5 * 60000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) confereLugar().then(pinta); });
@@ -32860,18 +32867,18 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     return tx ? JSON.parse(tx) : null;
   }
   function hashTx(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h) + ":" + t.length; }
-  /* v210: fotinhas dos produtos (só a foto, ~160 px) vão para a nuvem aos poucos; a lista de preços leva só a "chave" de cada foto */
-  var KF = "sx_funcpub_fotos_v1", fotoMapa = lerLS(KF, {}), fotoFila = [], fotoOff = false;
-  if (!fotoMapa || typeof fotoMapa !== "object") fotoMapa = {};
+  /* v210: fotos dos produtos (só a foto, ~360 px) vão para a nuvem aos poucos; a lista de preços leva só a "chave" de cada foto */
+  var KF = "sx_funcpub_fotos_v2", fotoMapa = lerLS(KF, {}), fotoFila = [], fotoOff = false;
+  if (!fotoMapa || typeof fotoMapa !== "object") fotoMapa = {}; try { localStorage.removeItem("sx_funcpub_fotos_v1"); } catch (e) {}
   function assin(u) { u = String(u || ""); var n = u.length, t = n + ":"; for (var i = 1; i <= 24; i++) t += u.charAt(Math.floor(n * i / 25)); return hashTx(t); }
   function chaveFoto(u) { var a = assin(u); if (Object.prototype.hasOwnProperty.call(fotoMapa, a)) return fotoMapa[a]; if (fotoFila.length < 4000 && fotoFila.indexOf(u) < 0) fotoFila.push(u); return ""; }
   function miniatura(u) {
     return new Promise(function (ok) {
       var im = new Image(); im.onload = function () {
-        try { var L = 160, w = im.naturalWidth, h = im.naturalHeight, e = Math.min(1, L / Math.max(w, h)); if (!w || !h) return ok("");
+        try { var L = 360, w = im.naturalWidth, h = im.naturalHeight, e = Math.min(1, L / Math.max(w, h)); if (!w || !h) return ok("");
           var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * e)); c.height = Math.max(1, Math.round(h * e));
           var x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-          var d = c.toDataURL("image/jpeg", 0.72); if (d.length > 55000) d = c.toDataURL("image/jpeg", 0.5); ok(d.length < 59000 ? d : ""); } catch (er) { ok(""); }
+          var d = c.toDataURL("image/jpeg", 0.75); if (d.length > 55000) d = c.toDataURL("image/jpeg", 0.55); if (d.length > 55000) d = c.toDataURL("image/jpeg", 0.4); ok(d.length < 59000 ? d : ""); } catch (er) { ok(""); }
       };
       im.onerror = function () { ok(""); }; im.src = u;
     });
