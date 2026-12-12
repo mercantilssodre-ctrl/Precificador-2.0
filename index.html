@@ -18784,7 +18784,9 @@ t)).default()}catch(e){warn(`JpxImage#getJsModule: ${e}`)}e(n)}static async#E(e,
     if (mode === "old") return keys.sort(function (a, b) { return mx(o[a]) - mx(o[b]) || (a < b ? -1 : 1); });
     if (mode === "hoje") { var t = new Date().toLocaleDateString("pt-BR"), k2 = keys.filter(function (k) { return o[k].some(function (r) { return String(r.data || "").slice(0, 10) === t; }); }); info(k2.length ? "📅 " + k2.length + " produto(s) cadastrados hoje" : "Nenhum produto cadastrado hoje neste grupo."); return k2.sort(recent); }
     if (mode === "nota") {
-      var last = null, lr = -1, num = ""; keys.forEach(function (k) { o[k].forEach(function (r) { if (r.notaId && raw(r) > lr) { lr = raw(r); last = r.notaId; num = r.notaNum || ""; } }); });
+      var last = null, lr = -1, num = "", ini = {}, nn = {}; keys.forEach(function (k) { o[k].forEach(function (r) { if (!r.notaId) return; if (ini[r.notaId] === undefined || raw(r) < ini[r.notaId]) ini[r.notaId] = raw(r); if (!nn[r.notaId]) nn[r.notaId] = r.notaNum || ""; }); });
+      /* v217: a última nota é a última LANÇADA (editar um produto depois não muda qual é a última) */
+      Object.keys(ini).forEach(function (id) { if (ini[id] > lr) { lr = ini[id]; last = id; num = nn[id]; } });
       if (!last) { info("Este grupo ainda não tem produtos ligados a uma nota. Mostrando os mais recentes."); return keys.sort(recent); }
       var pos = {}; keys.forEach(function (k) { o[k].forEach(function (r) { if (r.notaId === last && (pos[k] === undefined || raw(r) < pos[k])) pos[k] = raw(r); }); });
       var k3 = keys.filter(function (k) { return pos[k] !== undefined; }).sort(function (a, b) { return pos[a] - pos[b]; });
