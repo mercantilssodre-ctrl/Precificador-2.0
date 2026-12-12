@@ -18768,10 +18768,11 @@ t)).default()}catch(e){warn(`JpxImage#getJsModule: ${e}`)}e(n)}static async#E(e,
   /* ordem SEPARADA para cada grupo: escolher numa empresa não muda as outras */
   var KG = "sx_grp_sort_por_grupo";
   function grpAtual() { try { return String(active || ""); } catch (e) { return String(window.active || ""); } }
-  function lerMapa() { try { var m = JSON.parse(localStorage.getItem(KG) || "{}"); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } }
+  var MEM = {}; /* v217: a escolha vale na hora mesmo se a memória do celular estiver cheia */
+  function lerMapa() { var m = {}; try { m = JSON.parse(localStorage.getItem(KG) || "{}") || {}; if (typeof m !== "object") m = {}; } catch (e) { m = {}; } for (var g in MEM) { if (MEM[g] === "az") delete m[g]; else m[g] = MEM[g]; } return m; }
   function modoDe(g) { var m = lerMapa()[g]; return M.indexOf(m) >= 0 ? m : "az"; }
   window.__grpSortMode = modoDe(grpAtual());
-  window.__grpSortSet = function (v) { if (M.indexOf(v) < 0) v = "az"; var m = lerMapa(), g = grpAtual(); if (v === "az") delete m[g]; else m[g] = v; try { localStorage.setItem(KG, JSON.stringify(m)); } catch (e) {} window.__grpSortMode = v; if (typeof window.render === "function") window.render(); };
+  window.__grpSortSet = function (v) { if (M.indexOf(v) < 0) v = "az"; var m = lerMapa(), g = grpAtual(); MEM[g] = v; if (v === "az") delete m[g]; else m[g] = v; try { localStorage.setItem(KG, JSON.stringify(m)); } catch (e) {} window.__grpSortMode = v; if (typeof window.render === "function") window.render(); };
   function raw(r) { return Number(r.raw) || 0; }
   function mx(a) { var m = -Infinity; a.forEach(function (r) { if (raw(r) > m) m = raw(r); }); return m; }
   function info(t) { var n = document.getElementById("grpSortInfo"); if (n) n.textContent = t || ""; }
@@ -31866,7 +31867,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     sx_last_backup: 1, sx_last_notas_backup: 1, sodre_backup_lembrete_v1: 1, sodre_backup_ultimo: 1, sodre_backup_ultimo_nome: 1, sx_part_chars: 1,
     sx_ti2_tempo: 1, sx_ti2_pag_tempo: 1, sodre_tx_grp: 1, sx_group_recent: 1, sodre_cat_aviso_v: 1, sodre_v58_img_bridge: 1,
     sodre_agenda_gcal: 1, sodre_agenda_gcal_ult: 1, sodre_agenda_gcal_res: 1,
-    sodre_corrige_lote_1611_v1: 1, sodre_fix_oliveira_v1: 1, sodre_conserta_lote_grupo_v145: 1, sodre_recat_naturais_v147: 1, sodre_junta_amazonia_v1: 1, sodre_marca_vend_1711_v1: 1 };
+    sodre_corrige_lote_1611_v1: 1, sodre_fix_oliveira_v1: 1, sodre_conserta_lote_grupo_v145: 1, sodre_recat_naturais_v147: 1, sodre_junta_amazonia_v1: 1, sodre_marca_vend_1711_v1: 1, sx_grp_sort_por_grupo: 1 };
   var SO_AQUI_PREF = ["sx_nuvem_", "sodre_v18_", "sx_cat_memo_"];
   /* grupos, imagens dos grupos, logo, WhatsApp e margem ficam na memória do app: vão pela parte "cfg" */
   function chaveSincroniza(k) {
