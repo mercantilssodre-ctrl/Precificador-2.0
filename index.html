@@ -27382,7 +27382,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* v209: acesso por código (igual ao da Jéssica): /precos/ abre o app com #func=CÓDIGO. Sem login do dono neste aparelho. */
   var mcod = /[#&]func=([A-Za-z0-9\-]{8,40})/.exec(location.hash || ""), COD = mcod ? mcod[1].replace(/[^A-Za-z0-9]/g, "").toUpperCase() : "";
   var SBu = "https://zbospczbswoxrnyxqjzr.supabase.co", PUBk = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP";
-  var CAT = null, META = {}, CATV = 0, NOMEF = "", IDX = null, IDXn = -1;
+  var CAT = null, META = {}, CATV = 0, NOMEF = "", IDX = null, IDXn = -1, FT = {};
   function ligado() { return !!COD || !!ler().on; }
   window.__modoFunc = { on: ligado, codigo: function () { return COD; } };
   async function rpcF(fn, corpo) {
@@ -27395,7 +27395,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* lista compacta {n,g,p,c,t} → registros que a tela entende (preço já vem pronto e arredondado do aparelho do dono) */
   function usaCat(d) {
     if (!d || !Array.isArray(d.p)) return;
-    CAT = d.p.map(function (x) { return { nome: x.n, grupo: x.g || "", precoFixo: Number(x.p) || 0, raw: Number(x.t) || 0, codigo: (x.c && x.c[0]) || "", codigos: x.c || [], __pub: 1 }; });
+    CAT = d.p.map(function (x) { return { nome: x.n, grupo: x.g || "", precoFixo: Number(x.p) || 0, raw: Number(x.t) || 0, codigo: (x.c && x.c[0]) || "", codigos: x.c || [], fotoK: x.f || "", __pub: 1 }; });
     META = d.meta || {}; IDX = null;
   }
   if (ligado()) document.documentElement.classList.add("func-on");
@@ -27469,14 +27469,15 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function chaveP(r) { return r.produtoGlobalId ? "G\u0001" + r.produtoGlobalId : "N\u0001" + norm(r.nome); }
   function indice() {
     var d = fonte(); if (IDX && IDXn === d.length) return IDX;
-    var mp = new Map(), foto = new Map(), ck = {};
+    var mp = new Map(), foto = new Map(), fk = new Map(), ck = {};
     d.forEach(function (r) {
       if (!r || !r.nome) return; var k = chaveP(r), o = mp.get(k);
       if (!o || (Number(r.raw) || 0) > (Number(o.raw) || 0)) mp.set(k, r);
       if (r.imagem && !foto.has(k)) foto.set(k, r.imagem);
+      if (r.fotoK && !fk.has(k)) fk.set(k, r.fotoK);
       [r.codigo].concat(Array.isArray(r.codigos) ? r.codigos : []).forEach(function (c) { c = dig(c); if (c) (ck[k] = ck[k] || {})[c] = 1; });
     });
-    var L = []; mp.forEach(function (r, k) { L.push({ key: k, r: r, n: norm(r.nome), foto: r.imagem || foto.get(k) || "", cods: Object.keys(ck[k] || {}) }); });
+    var L = []; mp.forEach(function (r, k) { var f0 = fk.get(k) || ""; L.push({ key: k, r: r, n: norm(r.nome), foto: r.imagem || foto.get(k) || (f0 && FT[f0]) || "", fk: f0, cods: Object.keys(ck[k] || {}) }); });
     IDX = L; IDXn = d.length; return L;
   }
   function busca(q) { var t = norm(q).split(" ").filter(Boolean); if (!t.length) return []; return indice().filter(function (x) { return t.every(function (w) { return x.n.indexOf(w) >= 0; }); }).sort(function (a, b) { return a.n.length - b.n.length; }).slice(0, 40); }
@@ -27520,10 +27521,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function aviso(t) { var o = $("fnAv"); if (o) o.remove(); o = document.createElement("div"); o.id = "fnAv"; o.textContent = t; document.body.appendChild(o); setTimeout(function () { if (o.isConnected) o.remove(); }, 3200); }
 
   var atual = null, ultCod = "", q = "", lista = [], aba = "inicio", grupoSel = "", naoAchou = "", mostrar = 150;
-  function foto(x, cls) { return "<i" + (cls ? ' class="' + cls + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ');background-color:#000"' : "") + ">" + (x.foto ? "" : "📦") + "</i>"; }
+  function foto(x, cls) { return "<i" + (cls ? ' class="' + cls + '"' : "") + (!x.foto && x.fk ? ' data-fk="' + esc(x.fk) + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ')!important;background-color:#000!important"' : "") + ">" + (x.foto ? "" : "📦") + "</i>"; }
   function cartao(x) {
     var ja = naFalta(x.r.nome);
-    return '<div class="cd"><div class="ph"' + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + '</div><div class="nm">' + esc(x.r.nome) + '</div><div class="gp">' + esc(x.r.grupo || "") + '</div><div class="pr"><small>Preço</small>' + br(precoVenda(x.r)) + "</div>" + (ultCod ? '<div class="co">Código ' + esc(ultCod) + "</div>" : "") +
+    return '<div class="cd"><div class="ph"' + (!x.foto && x.fk ? ' data-fk="' + esc(x.fk) + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + '</div><div class="nm">' + esc(x.r.nome) + '</div><div class="gp">' + esc(x.r.grupo || "") + '</div><div class="pr"><small>Preço</small>' + br(precoVenda(x.r)) + "</div>" + (ultCod ? '<div class="co">Código ' + esc(ultCod) + "</div>" : "") +
       (ja ? '<button type="button" class="bt fl ja" data-f="verfalta">✅ JÁ ESTÁ EM FALTANDO</button>' : '<button type="button" class="bt fl" data-f="falta">🛒 PRECISA PEDIR</button>') +
       '<button type="button" class="bt vd" data-f="addcod">➕ ADICIONAR CÓDIGO DE BARRAS</button><div class="co">o código novo vai para o Joel aprovar</div></div>';
   }
@@ -27738,7 +27739,46 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   window.__modoFunc.config = abrirConfig;
   /* v209: lista compacta para o acesso por código — só nome, grupo, preço final (arredondado) e códigos */
-  window.__modoFunc.catalogo = function () { IDX = null; return indice().map(function (x) { var o = { n: x.r.nome, g: x.r.grupo || "", p: Math.round(precoVenda(x.r) * 100) / 100, t: Number(x.r.raw) || 0 }; if (x.cods.length) o.c = x.cods; return o; }).filter(function (o) { return o.p > 0; }); };
+  window.__modoFunc.catalogo = function (fotoK) { IDX = null; return indice().map(function (x) { var o = { n: x.r.nome, g: x.r.grupo || "", p: Math.round(precoVenda(x.r) * 100) / 100, t: Number(x.r.raw) || 0 }; if (x.cods.length) o.c = x.cods; if (fotoK && x.foto) { var f = fotoK(x.foto); if (f) o.f = f; } return o; }).filter(function (o) { return o.p > 0; }); };
+
+  /* v210: fotos dos produtos no acesso por código — baixa só as fotinhas que aparecem na tela e guarda no aparelho */
+  var fotoDb = null, fotoPend = {}, fotoBusy = false, fotoTm = 0, fotoOff = false;
+  function idb() {
+    if (fotoDb) return fotoDb;
+    fotoDb = new Promise(function (ok) { try { var q = indexedDB.open("sx_func_fotos", 1); q.onupgradeneeded = function () { q.result.createObjectStore("f"); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; } catch (e) { ok(null); } });
+    return fotoDb;
+  }
+  async function idbGet(k) { var d = await idb(); if (!d) return ""; return new Promise(function (ok) { try { var q = d.transaction("f").objectStore("f").get(k); q.onsuccess = function () { ok(q.result || ""); }; q.onerror = function () { ok(""); }; } catch (e) { ok(""); } }); }
+  async function idbPut(o) { var d = await idb(); if (!d) return; try { var t = d.transaction("f", "readwrite"), s = t.objectStore("f"); Object.keys(o).forEach(function (k) { s.put(o[k], k); }); } catch (e) {} }
+  function poeFoto(k, u) {
+    if (!u || String(u).indexOf("data:image/") !== 0) return; FT[k] = u;
+    (IDX || []).forEach(function (x) { if (x.fk === k) x.foto = u; }); if (atual && atual.fk === k) atual.foto = u;
+    var w = $("fnTela"); if (!w) return;
+    w.querySelectorAll('[data-fk="' + k + '"]').forEach(function (el) { el.style.setProperty("background-image", "url(" + u + ")", "important"); el.style.setProperty("background-color", "#000", "important"); el.textContent = ""; el.removeAttribute("data-fk"); });
+  }
+  async function puxaFotos() {
+    if (fotoBusy || fotoOff || !COD) return; var ks = Object.keys(fotoPend); if (!ks.length) return;
+    fotoBusy = true; fotoPend = {};
+    try {
+      var falta = [];
+      for (var i = 0; i < ks.length; i++) { if (FT[ks[i]]) { poeFoto(ks[i], FT[ks[i]]); continue; } var u = await idbGet(ks[i]); if (u) poeFoto(ks[i], u); else falta.push(ks[i]); }
+      for (var j = 0; j < falta.length; j += 60) {
+        var r = await rpcF("func_pub_fotos", { p_codigo: COD, p_chaves: falta.slice(j, j + 60) }) || {};
+        Object.keys(r).forEach(function (k) { poeFoto(k, r[k]); }); idbPut(r);
+      }
+    } catch (e) { if (e && (e.status === 404 || /PGRST202/.test(String(e.message)))) fotoOff = true; }
+    finally { fotoBusy = false; if (Object.keys(fotoPend).length) setTimeout(puxaFotos, 300); }
+  }
+  function olhaFotos() {
+    var w = $("fnTela"); if (!w) return;
+    w.querySelectorAll("[data-fk]").forEach(function (el) { var k = el.getAttribute("data-fk"); if (FT[k]) poeFoto(k, FT[k]); else fotoPend[k] = 1; });
+    puxaFotos();
+  }
+  if (COD) (function vigia() {
+    var w = document.getElementById("fnTela"); if (!w) { setTimeout(vigia, 400); return; }
+    new MutationObserver(function () { clearTimeout(fotoTm); fotoTm = setTimeout(olhaFotos, 150); }).observe(w, { childList: true, subtree: true });
+    olhaFotos();
+  })();
 
   /* botão no Menu */
   function fechaMenu() { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = $("navMore"); if (m) m.classList.remove("open"); } }
@@ -32820,6 +32860,41 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     return tx ? JSON.parse(tx) : null;
   }
   function hashTx(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h) + ":" + t.length; }
+  /* v210: fotinhas dos produtos (só a foto, ~160 px) vão para a nuvem aos poucos; a lista de preços leva só a "chave" de cada foto */
+  var KF = "sx_funcpub_fotos_v1", fotoMapa = lerLS(KF, {}), fotoFila = [], fotoOff = false;
+  if (!fotoMapa || typeof fotoMapa !== "object") fotoMapa = {};
+  function assin(u) { u = String(u || ""); var n = u.length, t = n + ":"; for (var i = 1; i <= 24; i++) t += u.charAt(Math.floor(n * i / 25)); return hashTx(t); }
+  function chaveFoto(u) { var a = assin(u); if (Object.prototype.hasOwnProperty.call(fotoMapa, a)) return fotoMapa[a]; if (fotoFila.length < 4000 && fotoFila.indexOf(u) < 0) fotoFila.push(u); return ""; }
+  function miniatura(u) {
+    return new Promise(function (ok) {
+      var im = new Image(); im.onload = function () {
+        try { var L = 160, w = im.naturalWidth, h = im.naturalHeight, e = Math.min(1, L / Math.max(w, h)); if (!w || !h) return ok("");
+          var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * e)); c.height = Math.max(1, Math.round(h * e));
+          var x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+          var d = c.toDataURL("image/jpeg", 0.72); if (d.length > 55000) d = c.toDataURL("image/jpeg", 0.5); ok(d.length < 59000 ? d : ""); } catch (er) { ok(""); }
+      };
+      im.onerror = function () { ok(""); }; im.src = u;
+    });
+  }
+  async function sha(t) { var b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("").slice(0, 32); }
+  /* manda até "max" fotos por vez (em lotes de 20) e lembra quais já foram */
+  async function mandaFotos(max) {
+    if (fotoOff || !fotoFila.length) return 0;
+    var feitas = 0, lote = [], assL = [];
+    var vai = async function () {
+      if (!lote.length) return;
+      try { await rpc("func_pub_fotos_por", { p_itens: lote }); }
+      catch (e) { if (e.message === "falta_instalar") fotoOff = true; throw e; }
+      lote.forEach(function (it, i) { fotoMapa[assL[i]] = it.k; }); gravarLS(KF, fotoMapa); feitas += lote.length; lote = []; assL = [];
+    };
+    while (fotoFila.length && feitas + lote.length < max) {
+      var u = fotoFila.shift(), a0 = assin(u); if (Object.prototype.hasOwnProperty.call(fotoMapa, a0)) continue;
+      var d = await miniatura(u); if (!d) { fotoMapa[a0] = ""; continue; }
+      lote.push({ k: await sha(d), d: d }); assL.push(a0);
+      if (lote.length >= 20) await vai();
+    }
+    await vai(); return feitas;
+  }
   /* manda a lista de preços (só quando mudou e quando existe algum acesso ligado) */
   var enviando = false;
   async function publicar(forcar) {
@@ -32829,7 +32904,9 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var dbn = Array.isArray(window.db) ? window.db.length : 0; if (!dbn) return null;
     enviando = true;
     try {
-      var P = window.__modoFunc.catalogo(), loc = lerLS(KL, null);
+      fotoFila = []; window.__modoFunc.catalogo(chaveFoto);
+      try { await mandaFotos(forcar ? 400 : 150); } catch (e) {}
+      var P = window.__modoFunc.catalogo(chaveFoto), loc = lerLS(KL, null);
       var D = { meta: { loc: loc && loc.lat ? { lat: loc.lat, lng: loc.lng, raio: 100 } : null }, p: P };
       var tx = JSON.stringify(D), hs = hashTx(tx);
       if (!forcar && lerLS(KH, "") === hs) return null;
@@ -32887,7 +32964,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (p === "fechar") return o.remove();
     if (p === "voltar") return abrir();
     if (p === "loc") { x.textContent = "⏳ pegando a localização…"; try { var c = await posicao(); gravarLS(KL, { lat: c.latitude, lng: c.longitude, em: Date.now() }); try { await publicar(true); } catch (er) {} } catch (er) { alert(er && er.code === 1 ? "A localização foi bloqueada. Permita a localização para o site e tente de novo." : "Não consegui a localização. Ligue o GPS e tente de novo."); } return abrir(); }
-    if (p === "enviar") { x.disabled = true; x.textContent = "☁️ enviando…"; try { var n = await publicar(true); alert("☁️ Pronto: " + n + " produtos enviados."); } catch (er) { alert("Não consegui enviar: " + er.message); } return abrir(); }
+    if (p === "enviar") { x.disabled = true; x.textContent = "☁️ enviando…"; try { var n = await publicar(true); alert("☁️ Pronto: " + n + " produtos enviados." + (fotoFila.length ? "\n📷 Ainda faltam " + fotoFila.length + " foto(s): vão sozinhas a cada minuto com o app aberto." : (fotoOff ? "\n📷 Fotos: falta colar o texto fotos_funcionario.sql no Supabase." : "\n📷 Fotos enviadas."))); } catch (er) { alert("Não consegui enviar: " + er.message); } return abrir(); }
     if (p === "criar") {
       painel('<p>Nome de quem vai usar:</p><input id="faNome" placeholder="ex.: Carlos" maxlength="40" autocomplete="off"><button type="button" class="ok" data-p="criar2">➕ CRIAR</button><button type="button" data-p="voltar">← VOLTAR</button>');
       setTimeout(function () { var i = $("faNome"); if (i) i.focus(); }, 100); return;
