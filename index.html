@@ -32868,17 +32868,24 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   function hashTx(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h) + ":" + t.length; }
   /* v210: fotos dos produtos (só a foto, ~360 px) vão para a nuvem aos poucos; a lista de preços leva só a "chave" de cada foto */
-  var KF = "sx_funcpub_fotos_v2", fotoMapa = lerLS(KF, {}), fotoFila = [], fotoOff = false;
-  if (!fotoMapa || typeof fotoMapa !== "object") fotoMapa = {}; try { localStorage.removeItem("sx_funcpub_fotos_v1"); } catch (e) {}
+  var KF = "sx_funcpub_fotos_v3", LIMF = 150000, fotoMapa = lerLS(KF, {}), fotoFila = [], fotoOff = false;
+  if (!fotoMapa || typeof fotoMapa !== "object") fotoMapa = {}; try { localStorage.removeItem("sx_funcpub_fotos_v1"); localStorage.removeItem("sx_funcpub_fotos_v2"); } catch (e) {}
   function assin(u) { u = String(u || ""); var n = u.length, t = n + ":"; for (var i = 1; i <= 24; i++) t += u.charAt(Math.floor(n * i / 25)); return hashTx(t); }
   function chaveFoto(u) { var a = assin(u); if (Object.prototype.hasOwnProperty.call(fotoMapa, a)) return fotoMapa[a]; if (fotoFila.length < 4000 && fotoFila.indexOf(u) < 0) fotoFila.push(u); return ""; }
+  /* v212: manda a MESMA foto do app (se couber); se for grande demais, refaz em 720 px com boa qualidade */
   function miniatura(u) {
+    if (/^data:image\/(jpeg|png|webp)/.test(u) && u.length < LIMF) return Promise.resolve(u);
     return new Promise(function (ok) {
       var im = new Image(); im.onload = function () {
-        try { var L = 360, w = im.naturalWidth, h = im.naturalHeight, e = Math.min(1, L / Math.max(w, h)); if (!w || !h) return ok("");
-          var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * e)); c.height = Math.max(1, Math.round(h * e));
-          var x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-          var d = c.toDataURL("image/jpeg", 0.75); if (d.length > 55000) d = c.toDataURL("image/jpeg", 0.55); if (d.length > 55000) d = c.toDataURL("image/jpeg", 0.4); ok(d.length < 59000 ? d : ""); } catch (er) { ok(""); }
+        try { var w = im.naturalWidth, h = im.naturalHeight; if (!w || !h) return ok("");
+          var tenta = LIMF > 60000 ? [[720, 0.88], [720, 0.78], [560, 0.75], [420, 0.7]] : [[360, 0.75], [360, 0.55], [300, 0.45]];
+          for (var i = 0; i < tenta.length; i++) {
+            var e = Math.min(1, tenta[i][0] / Math.max(w, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * e)); c.height = Math.max(1, Math.round(h * e));
+            var x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height);
+            var d = c.toDataURL("image/jpeg", tenta[i][1]); if (d.length < LIMF) return ok(d);
+          }
+          ok("");
+        } catch (er) { ok(""); }
       };
       im.onerror = function () { ok(""); }; im.src = u;
     });
@@ -32890,15 +32897,20 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var feitas = 0, lote = [], assL = [];
     var vai = async function () {
       if (!lote.length) return;
-      try { await rpc("func_pub_fotos_por", { p_itens: lote }); }
-      catch (e) { if (e.message === "falta_instalar") fotoOff = true; throw e; }
+      try { await rpc("func_pub_fotos_por", { p_itens: lote.map(function (it) { return { k: it.k, d: it.d }; }) }); }
+      catch (e) {
+        if (e.message === "falta_instalar") fotoOff = true;
+        /* a nuvem ainda não aceita foto grande (falta colar fotos_nitidas.sql): volta para a foto menor */
+        if (LIMF > 60000 && /check|23514/i.test(e.message)) { LIMF = 58000; lote.forEach(function (it) { fotoFila.unshift(it.u); }); lote = []; assL = []; return; }
+        throw e;
+      }
       lote.forEach(function (it, i) { fotoMapa[assL[i]] = it.k; }); gravarLS(KF, fotoMapa); feitas += lote.length; lote = []; assL = [];
     };
     while (fotoFila.length && feitas + lote.length < max) {
       var u = fotoFila.shift(), a0 = assin(u); if (Object.prototype.hasOwnProperty.call(fotoMapa, a0)) continue;
       var d = await miniatura(u); if (!d) { fotoMapa[a0] = ""; continue; }
-      lote.push({ k: await sha(d), d: d }); assL.push(a0);
-      if (lote.length >= 20) await vai();
+      lote.push({ k: await sha(d), d: d, u: u }); assL.push(a0);
+      if (lote.length >= 10) await vai();
     }
     await vai(); return feitas;
   }
