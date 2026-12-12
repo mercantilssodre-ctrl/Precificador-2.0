@@ -40,7 +40,7 @@
     <input id="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20">
     <button type="button" id="ok">ENTRAR</button>
     <div class="err" id="err"></div>
-    <div class="dica">O código vem na mensagem do Joel.<br>Para deixar o ícone na tela do celular:<br>📱 <b>iPhone</b>: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>.<br>🤖 <b>Android</b>: no Chrome, toque nos 3 pontinhos → <b>Adicionar à tela inicial</b>.</div>
+    <div class="dica">O código vem na mensagem da Central.<br>Para deixar o ícone na tela do celular:<br>📱 <b>iPhone</b>: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>.<br>🤖 <b>Android</b>: no Chrome, toque nos 3 pontinhos → <b>Adicionar à tela inicial</b>.</div>
   </div>
 </main>
 <iframe id="app" title="Preços" allow="camera; geolocation"></iframe>
@@ -66,7 +66,7 @@
     try {
       var r = await fetch(SB + "/rest/v1/rpc/func_pub_ver", { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + PUB, "Content-Type": "application/json" }, body: JSON.stringify({ p_codigo: c, p_versao: -1 }) });
       var tx = await r.text();
-      if (!r.ok) { er.textContent = tx.indexOf("acesso_negado") >= 0 ? "Código errado ou desligado. Confira com o Joel." : "A nuvem não respondeu. Confira a internet."; bt.disabled = false; bt.textContent = "ENTRAR"; return; }
+      if (!r.ok) { er.textContent = tx.indexOf("acesso_negado") >= 0 ? "Código errado ou desligado. Confira com a Central." : "A nuvem não respondeu. Confira a internet."; bt.disabled = false; bt.textContent = "ENTRAR"; return; }
       grava(c); entra(c);
     } catch (e) { er.textContent = "Sem internet. Tente de novo."; bt.disabled = false; bt.textContent = "ENTRAR"; }
   }

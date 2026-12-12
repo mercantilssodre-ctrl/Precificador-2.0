@@ -27629,7 +27629,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var ja = naFalta(x.r.nome);
     return '<div class="cd"><div class="ph"' + (!x.foto && x.fk ? ' data-fk="' + esc(x.fk) + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + '</div><div class="nm">' + esc(x.r.nome) + '</div><div class="gp">' + esc(x.r.grupo || "") + '</div>' + precoH(x) + (ultCod ? '<div class="co">Código ' + esc(ultCod) + "</div>" : "") +
       (ja ? '<button type="button" class="bt fl ja" data-f="verfalta">✅ JÁ ESTÁ EM FALTANDO</button>' : '<button type="button" class="bt fl" data-f="falta">🛒 PRECISA PEDIR</button>') +
-      '<button type="button" class="bt vd" data-f="addcod">➕ ADICIONAR CÓDIGO DE BARRAS</button><div class="co">o código novo vai para o Joel aprovar</div></div>';
+      '' + (x.cods.length ? "" : '<button type="button" class="bt vd" data-f="addcod">➕ ADICIONAR CÓDIGO DE BARRAS</button><div class="co">o código novo vai para a Central aprovar</div>') + "</div>"; /* v214: com código de barras não precisa do botão */
   }
   function item(x, i) { return '<div class="it" data-i="' + i + '">' + foto(x) + "<b>" + esc(x.r.nome) + (aba === "inicio" && !q ? '<small>' + esc(x.r.grupo || "") + "</small>" : "") + "</b><em>" + br(precoVenda(x.r)) + (function () { var pc = pacote(x.r); return pc ? '<small class="pk">📦 ' + pc.n + " por " + br(pc.p) + "</small>" : ""; })() + "</em></div>"; }
   /* logo num quadradinho girando no próprio centro + slogan ao lado */
@@ -27646,7 +27646,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function pinta() {
     var w = $("fnTela"); if (!w) return; var cx = w.querySelector(".cx"), sr = w.querySelector(".sr");
     w.querySelector(".nv").innerHTML = navH();
-    if (COD && negado) { sr.style.display = "none"; cx.innerHTML = '<div class="vz"><div style="font-size:60px">🔒</div><b>Este acesso foi desligado</b>Fale com o Joel para receber um código novo.<button type="button" class="bt" data-f="sair">DIGITAR OUTRO CÓDIGO</button></div>'; return; }
+    if (COD && negado) { sr.style.display = "none"; cx.innerHTML = '<div class="vz"><div style="font-size:60px">🔒</div><b>Este acesso foi desligado</b>Fale com a Central para receber um código novo.<button type="button" class="bt" data-f="sair">DIGITAR OUTRO CÓDIGO</button></div>'; return; }
     if (COD && !CAT) { sr.style.display = "none"; cx.innerHTML = '<div class="vz"><div style="font-size:54px">⏳</div><b>Carregando os preços…</b></div>'; return; }
     if (estado === "fora" || estado === "negado" || estado === "semgps") {
       sr.style.display = "none";
@@ -27685,13 +27685,13 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         '<button type="button" class="fac' + (x.acabou ? " on" : "") + '" data-fa="' + id + '">' + (x.acabou ? "❌ ACABOU · toque para desfazer" : "❌ ACABOU (não tem nenhum)") + "</button>" +
         '<input type="text" class="fob" data-fo="' + id + '" placeholder="✍️ Escrever observação…" autocomplete="off" value="' + esc(x.obs || "") + '"></div>';
     }).join("");
-    h += '<div class="frc"><b>💬 Recado para o Joel</b><textarea id="fnRec" placeholder="Escreva aqui o que quiser falar para o Joel…">' + esc(lerK(KR, "") || "") + "</textarea></div>";
-    h += '<button type="button" class="bt vd" data-f="mandafalta">📤 MANDAR PARA O JOEL</button>';
+    h += '<div class="frc"><b>💬 Recado para a Central</b><textarea id="fnRec" placeholder="Escreva aqui o que quiser falar para a Central…">' + esc(lerK(KR, "") || "") + "</textarea></div>";
+    h += '<button type="button" class="bt vd" data-f="mandafalta">📤 MANDAR PARA A CENTRAL</button>';
     h += '<div id="fnHf"></div>';
     setTimeout(function () { meus("faltando").then(function (r) { var d = $("fnHf"); if (!d || !r || !r.length) return; d.innerHTML = '<div class="tt" style="margin-top:16px">Listas já mandadas</div>' + r.slice(0, 8).map(function (e) { var n = (e.dados && e.dados.itens || []).length; return '<div class="hs"><b>' + hora(e.criado) + " · " + n + (n === 1 ? " item" : " itens") + "</b><span>" + stTxt(e.status) + "</span></div>"; }).join(""); }); }, 30);
     return h;
   }
-  function stTxt(s) { return s === "novo" ? "⏳ esperando o Joel" : s === "aprovado" ? "✅ aprovado" : s === "recusado" ? "✖ recusado" : s === "pedido" ? "🛒 foi para o pedido" : s === "visto" ? "✅ Joel já viu" : s === "apagado" ? "✔ resolvido" : esc(s); }
+  function stTxt(s) { return s === "novo" ? "⏳ esperando a Central" : s === "aprovado" ? "✅ aprovado" : s === "recusado" ? "✖ recusado" : s === "pedido" ? "🛒 foi para o pedido" : s === "visto" ? "✅ a Central já viu" : s === "apagado" ? "✔ resolvido" : esc(s); }
   async function codigosH() {
     var pend = (lerK(KQ, []) || []).filter(function (x) { return x.tipo === "codigo"; });
     var r = await meus("codigo"), h = '<div class="tt2">📤 Códigos que você mandou</div>';
@@ -27703,7 +27703,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   /* 🔗 escolher o produto para um código */
   function escolher(cod) {
-    var o = folha('<h3>🔗 Ligar código ' + esc(cod) + '</h3><div class="sm">Pesquise pelo nome e toque no produto certo.</div><input type="search" id="fnLq" placeholder="🔍 nome do produto" autocomplete="off" style="font-size:16px;letter-spacing:0;text-align:left;margin-top:8px"><div id="fnLl" style="margin-top:8px"></div><div class="er" id="fnLe" style="min-height:20px"></div><button type="button" class="v" data-s="manda">📤 MANDAR PARA O JOEL CONFERIR</button><button type="button" data-s="x">CANCELAR</button>');
+    var o = folha('<h3>🔗 Ligar código ' + esc(cod) + '</h3><div class="sm">Pesquise pelo nome e toque no produto certo.</div><input type="search" id="fnLq" placeholder="🔍 nome do produto" autocomplete="off" style="font-size:16px;letter-spacing:0;text-align:left;margin-top:8px"><div id="fnLl" style="margin-top:8px"></div><div class="er" id="fnLe" style="min-height:20px"></div><button type="button" class="v" data-s="manda">📤 MANDAR PARA A CENTRAL CONFERIR</button><button type="button" data-s="x">CANCELAR</button>');
     var sel = null, R = [], inp = o.querySelector("#fnLq"), tt = 0;
     function lst() { o.querySelector("#fnLl").innerHTML = R.map(function (x, i) { return '<div class="ls' + (sel === x ? " on" : "") + '" data-li="' + i + '">' + foto(x) + "<b>" + esc(x.r.nome) + "<small>" + esc(x.r.grupo || "") + "</small></b>" + (sel === x ? "✅" : "") + "</div>"; }).join("") || (inp.value ? '<div class="sm">Nada encontrado.</div>' : ""); }
     inp.addEventListener("input", function () { clearTimeout(tt); tt = setTimeout(function () { R = busca(inp.value).slice(0, 12); lst(); }, 200); });
@@ -27716,16 +27716,16 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       b.textContent = "⏳ Mandando…"; b.disabled = true;
       var ok = await enviaOuFila("codigo", { codigo: dig(cod) || String(cod), nome: sel.r.nome, grupo: sel.r.grupo || "" });
       o.remove(); naoAchou = ""; atual = sel; ultCod = ""; lista = []; pinta();
-      aviso(ok ? "📤 Mandado para o Joel conferir." : "📶 Sem internet: vai sozinho quando conectar.");
+      aviso(ok ? "📤 Mandado para a Central conferir." : "📶 Sem internet: vai sozinho quando conectar.");
     });
   }
   function pedeCodigo(x) {
-    var o = folha('<h3>➕ Código para</h3><div class="sm" style="font-weight:800;color:#fff">' + esc(x.r.nome) + '</div><button type="button" class="a" data-s="cam">📷 LER COM A CÂMERA</button><div class="sm" style="margin-top:10px">ou digite os números:</div><input type="text" inputmode="numeric" id="fnCd" autocomplete="off" style="font-size:20px;letter-spacing:2px"><div class="er" id="fnCe" style="min-height:20px;margin-top:6px"></div><button type="button" class="v" data-s="manda">📤 MANDAR PARA O JOEL</button><button type="button" data-s="x">CANCELAR</button>');
+    var o = folha('<h3>➕ Código para</h3><div class="sm" style="font-weight:800;color:#fff">' + esc(x.r.nome) + '</div><button type="button" class="a" data-s="cam">📷 LER COM A CÂMERA</button><div class="sm" style="margin-top:10px">ou digite os números:</div><input type="text" inputmode="numeric" id="fnCd" autocomplete="off" style="font-size:20px;letter-spacing:2px"><div class="er" id="fnCe" style="min-height:20px;margin-top:6px"></div><button type="button" class="v" data-s="manda">📤 MANDAR PARA A CENTRAL</button><button type="button" data-s="x">CANCELAR</button>');
     async function vai(c) {
       c = dig(c); if (c.length < 8 || c.length > 14) { var e1 = o.querySelector("#fnCe"); if (e1) e1.textContent = "O código tem de 8 a 14 números."; return; }
       if (x.cods.indexOf(c) >= 0) { o.remove(); aviso("Esse código já está neste produto."); return; }
       var ok = await enviaOuFila("codigo", { codigo: c, nome: x.r.nome, grupo: x.r.grupo || "" });
-      o.remove(); aviso(ok ? "📤 Mandado para o Joel conferir." : "📶 Sem internet: vai sozinho quando conectar.");
+      o.remove(); aviso(ok ? "📤 Mandado para a Central conferir." : "📶 Sem internet: vai sozinho quando conectar.");
     }
     o.addEventListener("click", function (e) {
       var b = e.target.closest("[data-s]"); if (!b) { if (e.target === o) o.remove(); return; }
@@ -27771,7 +27771,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         var l = falta(), rc = String(lerK(KR, "") || "").trim(); if (!l.length && !rc) { aviso("Anote um produto ou escreva o recado."); return; } b.textContent = "⏳ Mandando…"; b.disabled = true;
         var dd = { itens: l.map(function (x) { var o = { nome: x.nome, grupo: x.grupo || "", manual: !!x.manual }; if (x.acabou) o.acabou = true; else if (Number(x.qt) > 0) { o.qt = Number(x.qt); o.un = x.un || "caixa"; } if (String(x.obs || "").trim()) o.obs = String(x.obs).trim(); return o; }) };
         if (rc) dd.recado = rc;
-        enviaOuFila("faltando", dd).then(function (ok) { gravaK(KF, []); gravaK(KR, ""); pinta(); aviso(ok ? "📤 Lista mandada para o Joel." : "📶 Sem internet: a lista vai sozinha quando conectar."); });
+        enviaOuFila("faltando", dd).then(function (ok) { gravaK(KF, []); gravaK(KR, ""); pinta(); aviso(ok ? "📤 Lista mandada para a Central." : "📶 Sem internet: a lista vai sozinha quando conectar."); });
       }
     });
     w.addEventListener("input", function (e) { var t = e.target; if (t.id === "fnRec") gravaK(KR, t.value); else if (t.dataset && t.dataset.fo) mudaFalta(t.dataset.fo, function (x) { x.obs = t.value; }); }); /* v213 */
@@ -27795,7 +27795,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   function sair() {
     if (!COD) { pedirSenha(); return; }
-    var o = folha('<h3>🔒 Sair deste aparelho?</h3><div class="sm">Para entrar de novo vai precisar do código que o Joel mandou.</div><button type="button" class="a" data-s="ok">SAIR</button><button type="button" data-s="x">CANCELAR</button>');
+    var o = folha('<h3>🔒 Sair deste aparelho?</h3><div class="sm">Para entrar de novo vai precisar do código que a Central mandou.</div><button type="button" class="a" data-s="ok">SAIR</button><button type="button" data-s="x">CANCELAR</button>');
     o.addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (!b) return; if (b.dataset.s === "x") { o.remove(); return; } (window.top || window).location.replace("/precos/?sair=1"); });
   }
   /* v209: baixa a lista de preços pelo código (guarda no aparelho para abrir rápido e sem internet) */
