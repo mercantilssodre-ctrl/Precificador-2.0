@@ -27663,7 +27663,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function cartao(x) {
     var ja = naFalta(x.r.nome);
     return '<div class="cd"><div class="ph"' + (!x.foto && x.fk ? ' data-fk="' + esc(x.fk) + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + '</div><div class="nm">' + esc(x.r.nome) + '</div><div class="gp">' + esc(x.r.grupo || "") + '</div>' + precoH(x) + (ultCod ? '<div class="co">Código ' + esc(ultCod) + "</div>" : "") +
-      (ja ? '<button type="button" class="bt fl ja" data-f="verfalta">✅ JÁ ESTÁ EM FALTANDO</button>' : '<button type="button" class="bt fl" data-f="falta">🛒 PRECISA PEDIR</button>') + contaH(x) +
+      contaH(x) + /* v216: sem o botão PRECISA PEDIR (a contagem de estoque já resolve) */
       '' + (x.cods.length ? "" : '<button type="button" class="bt vd" data-f="addcod">➕ ADICIONAR CÓDIGO DE BARRAS</button><div class="co">o código novo vai para a Central aprovar</div>') + "</div>"; /* v214: com código de barras não precisa do botão */
   }
   /* v215: contar estoque no próprio produto (só quanto tem) */
