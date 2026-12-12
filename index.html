@@ -23797,7 +23797,7 @@ window.__boleto = __boleto;
     ref.parentNode.insertBefore(b, ref);
   }
   botaoEditar(); setTimeout(botaoEditar, 1500); setTimeout(botaoEditar, 4000);
-  window.__codigosProduto = { abrir: abrir, codigosDe: codigosDe, conflitos: conflitos, painelConflitos: painelConflitos };
+  window.__codigosProduto = { abrir: abrir, codigosDe: codigosDe, conflitos: conflitos, painelConflitos: painelConflitos, por: por, tirar: tirar, donos: donos, salvar: salvar, mesmo: mesmo };
 })();
 
 </script>
@@ -24409,7 +24409,7 @@ window.__boleto = __boleto;
   }
   instalarMenu(); var km = 0, ivm = setInterval(function () { instalarMenu(); if (++km > 60) clearInterval(ivm); }, 500);
   new MutationObserver(function () { if (!$("pdMenuBtn")) instalarMenu(); }).observe(document.body, { childList: true });
-  window.__pedido = { abrir: abrir, add: addRec, lista: function () { return L; }, custo: custoDe,
+  window.__pedido = { abrir: abrir, add: addRec, manual: addManual, lista: function () { return L; }, custo: custoDe,
     chegada: chegada, receber: function (l) { receber(l); try { if ($("pdPainel")) pinta(); } catch (e) {} },
     por: function (r, qtd, un, grupo, cu) { var k = norm(r.nome), it = L.itens.filter(function (x) { return x.k === k && !x.manual; })[0]; if (!it) { it = addRec(r, true); } if (!it) return; it.qtd = Number(qtd) || 1; if (un) it.un = un; if (grupo) it.grupo = String(grupo); if (cu > 0) it.custo = cu; var ipe = Number(r.itensPorEmbalagem) || 0; if (ipe > 1) it.ipe = ipe; salvar(); try { if ($("pdPainel")) pinta(); } catch (e) {} return it; },
     tirar: function (k) { L.itens = L.itens.filter(function (x) { return x.k !== k; }); salvar(); },
@@ -27365,7 +27365,9 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
    Mesmo app, outra função: o aparelho do funcionário só consulta.
    - Mostra produto, foto e PREÇO DE VENDA (sem custo, sem porcentagem). Pesquisa e leitor de código.
    - Não edita, não apaga, não cadastra, não lança nota: a tela do funcionário fica por cima de tudo.
-   - Recebe da ☁️ Nuvem, mas NUNCA envia; não pega notas da caixa do Claude; sem aviso de backup.
+   - Recebe da ☁️ Nuvem; não pega notas da caixa do Claude; sem aviso de backup.
+   - v208: logo passando no Início + últimos produtos, Grupos, 🛒 Faltando e códigos novos: vão para a tabela
+     func_envio e o dono aprova na Caixa de entrada. Nada no catálogo muda sem o dono aprovar.
    - Só funciona dentro do mercado (localização marcada pelo dono, raio de 100 m).
    - Para sair: senha do dono (4 números). ===== */
 (function () {
@@ -27388,7 +27390,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function dig(c) { return String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/, ""); }
 
-  var CSS = "html.func-on body>*:not(#fnTela):not(#fnSh):not(script):not(style){display:none!important}html.func-on body{overflow:hidden!important}" +
+  var CSS = "html.func-on body>*:not(#fnTela):not(#fnSh):not(#fnAv):not(script):not(style){display:none!important}html.func-on body{overflow:hidden!important}" +
     "#fnTela{position:fixed;inset:0;z-index:2147483600;background:#000;color:#eaf0f8;font-family:inherit;display:flex;flex-direction:column;padding:10px 10px 0;box-sizing:border-box}" +
     "#fnTela .tp{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}#fnTela .tp b{font-size:17px}#fnTela .lk{font:inherit;font-size:11px;border:1px solid #7a5b10;background:#2a2207;color:#facc15;border-radius:999px;padding:5px 10px;font-weight:800}" +
     "#fnTela .sr{display:flex;gap:8px;margin-bottom:10px}#fnTela .sr input{flex:1;min-width:0;border:1px solid #233761;border-radius:14px;padding:13px;background:#05080e;color:#fff;font:inherit;font-size:16px}#fnTela .sr button{width:56px;border:1px solid #4f6bff;border-radius:14px;background:#0b1430;color:#fff;font-size:24px}" +
@@ -27401,7 +27403,21 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#fnTela .ft{padding:9px;border-top:1px solid #111;text-align:center;font-size:11.5px;color:#6f8399}" +
     "#fnSh{position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:14px;font-family:inherit}#fnSh .bx{width:100%;max-width:400px;max-height:92vh;overflow-y:auto;background:#0b1424;border:1px solid #2a3d66;border-radius:20px;padding:16px;color:#e8eefc;font-size:14px;line-height:1.55}" +
     "#fnSh h3{margin:0 0 8px;font-size:19px}#fnSh .st{margin:12px 0 6px;font-weight:800}#fnSh input{width:100%;box-sizing:border-box;font-size:26px;letter-spacing:10px;text-align:center;padding:10px;border-radius:12px;border:1px solid #2c3d63;background:#0f1a30;color:#fff;font-family:inherit}" +
-    "#fnSh button{display:block;width:100%;border:0;border-radius:14px;padding:13px;margin-top:9px;font:inherit;font-weight:900;font-size:15px;background:#1a2440;color:#cfd8ea}#fnSh button.v{background:#16a34a;color:#fff}#fnSh button.a{background:#1d4ed8;color:#fff}#fnSh .ok{color:#4ade80;font-weight:800}#fnSh .er{color:#f87171;font-weight:800}#fnSh .sm{color:#9cb2d8;font-size:12.5px}";
+    "#fnSh button{display:block;width:100%;border:0;border-radius:14px;padding:13px;margin-top:9px;font:inherit;font-weight:900;font-size:15px;background:#1a2440;color:#cfd8ea}#fnSh button.v{background:#16a34a;color:#fff}#fnSh button.a{background:#1d4ed8;color:#fff}#fnSh .ok{color:#4ade80;font-weight:800}#fnSh .er{color:#f87171;font-weight:800}#fnSh .sm{color:#9cb2d8;font-size:12.5px}" +
+    "#fnTela{padding:10px 10px 0}#fnTela .cx{padding-bottom:10px}#fnTela .sr{margin:6px 0 6px}" +
+    "#fnTela .bn{display:flex;align-items:center;gap:14px;border-radius:16px;border:1px solid #1d2c3f;background:radial-gradient(120% 120% at 0% 0%,rgba(37,99,235,.30),transparent 60%),#03060b;padding:12px;margin-bottom:12px}" +
+    "#fnTela .lgw{flex:0 0 112px;height:112px;perspective:500px}#fnTela .lg{width:112px;height:112px;border-radius:18px;background:#000 50% 44%/100% auto no-repeat;box-shadow:0 0 18px rgba(59,130,246,.45);display:grid;place-items:center;font-size:50px;animation:fnGira 6s linear infinite;transform-style:preserve-3d}" +
+    "@keyframes fnGira{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}@media (prefers-reduced-motion:reduce){#fnTela .lg{animation:none}}" +
+    "#fnTela .bt2{display:flex;flex-direction:column;align-items:flex-start;min-width:0}#fnTela .bt2 b{font-size:22px;font-weight:900;letter-spacing:.5px;line-height:1}#fnTela .bt2 span{font-size:32px;font-weight:900;color:#3b82f6;line-height:1.05}#fnTela .bt2 em{margin-top:6px;font-style:normal;background:#e6e9ef;color:#0b1a33;font-weight:900;padding:4px 8px;border-radius:7px;font-size:11.5px;white-space:nowrap}" +
+    "#fnTela .tt2{font-size:16px;font-weight:900;margin:2px 0 8px}#fnTela .it b small,#fnTela .ls b small{display:block;font-size:11px;color:#8ea3b8;font-weight:600;margin-top:2px}#fnTela .it b small.mn{color:#facc15;font-weight:800}" +
+    "#fnTela .bt.fl{background:#3a2405;border:2px solid #f59e0b;color:#ffcf6b}#fnTela .bt.fl.ja{background:#0d2a1a;border-color:#2ecc71;color:#8ff0bd}#fnTela .bt.vd{background:#0d3a24;border:2px solid #2ecc71;color:#fff}#fnTela .bt.cz{background:#0b1430;border:2px solid #4f6bff}" +
+    "#fnTela .cn{font-size:24px;letter-spacing:2px;color:#facc15;font-weight:900;margin:8px 0}#fnTela .gr{display:flex;width:100%;justify-content:space-between;gap:8px;border:1px solid #1a2736;border-radius:12px;padding:13px;margin-bottom:7px;background:#0a121c;color:#eaf0f8;font:inherit;text-align:left}#fnTela .gr b{font-size:13.5px}#fnTela .gr span{color:#8ea3b8;white-space:nowrap}#fnTela .gr.tl{border:2px solid #4f6bff;background:#0b1430}" +
+    "#fnTela .vt{border:0;background:#13213d;color:#9cc7ff;border-radius:10px;padding:7px 12px;font:inherit;font-weight:800;font-size:13px;margin-bottom:10px}#fnTela .ad{display:flex;gap:8px;margin-bottom:6px}#fnTela .ad input{flex:1;min-width:0;border:1px solid #233761;border-radius:12px;padding:12px;background:#05080e;color:#fff;font:inherit;font-size:16px}#fnTela .ad button{width:54px;border:2px solid #f59e0b;border-radius:12px;background:#3a2405;color:#fff;font-size:22px}" +
+    "#fnTela .ft2{cursor:default}#fnTela .lx{border:0;background:none;font-size:20px;padding:4px 6px}#fnTela .hs{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #1a2736;border-radius:12px;padding:10px;margin-bottom:6px;background:#0a121c;font-size:13px}#fnTela .hs b small{display:block;font-weight:600;color:#8ea3b8;font-size:11.5px}#fnTela .hs span{white-space:nowrap;font-weight:800;font-size:12px}" +
+    "#fnTela .nv{display:flex;gap:5px;padding:6px 0 calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid #111}#fnTela .nv button{flex:1;min-width:0;border:1px solid #141a24;border-radius:12px;background:#000;color:#aab4c4;font:inherit;font-size:10.5px;font-weight:800;padding:6px 0}#fnTela .nv button span{display:block;font-size:20px;line-height:1.2}#fnTela .nv button.on{border-color:#4f6bff;color:#fff}" +
+    "#fnSh .ls{display:flex;gap:10px;align-items:center;border:1px solid #1a2736;border-radius:12px;padding:7px;margin-bottom:6px;background:#0a121c;cursor:pointer}#fnSh .ls.on{border:2px solid #2ecc71}#fnSh .ls i{width:42px;height:42px;border-radius:9px;background:#13202f center/contain no-repeat;display:grid;place-items:center;font-style:normal;font-size:20px;flex:0 0 42px}#fnSh .ls b{flex:1;font-size:12.5px}#fnSh .ls b small{display:block;font-size:11px;color:#8ea3b8}" +
+    "#fnAv{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:2147483646;background:#0d3a24;border:1px solid #2ecc71;color:#fff;font-weight:800;font-size:14px;padding:11px 16px;border-radius:14px;max-width:88vw;text-align:center;font-family:inherit}" +
+    "html.func-on body>#fnAv{display:block!important}#fnSh button.v{background:#16a34a!important;color:#fff!important}#fnSh button.a{background:#1d4ed8!important;color:#fff!important}";
   function css() { if ($("fnCss")) return; var s = document.createElement("style"); s.id = "fnCss"; s.textContent = CSS; document.head.appendChild(s); }
   css();
 
@@ -27448,50 +27464,190 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function busca(q) { var t = norm(q).split(" ").filter(Boolean); if (!t.length) return []; return indice().filter(function (x) { return t.every(function (w) { return x.n.indexOf(w) >= 0; }); }).sort(function (a, b) { return a.n.length - b.n.length; }).slice(0, 40); }
   function porCodigo(c) { c = dig(c); if (!c) return []; return indice().filter(function (x) { return x.cods.indexOf(c) >= 0; }); }
 
-  /* ---------- tela do funcionário ---------- */
-  var atual = null, ultCod = "", q = "";
-  function cartao(x) { return '<div class="cd"><div class="ph"' + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + '</div><div class="nm">' + esc(x.r.nome) + '</div><div class="gp">' + esc(x.r.grupo || "") + '</div><div class="pr"><small>Preço de venda</small>' + br(precoVenda(x.r)) + "</div>" + (ultCod ? '<div class="co">Código ' + esc(ultCod) + "</div>" : "") + "</div>"; }
-  function item(x, i) { return '<div class="it" data-i="' + i + '"><i' + (x.foto ? ' style="background-image:url(' + x.foto + ');background-color:#000"' : "") + ">" + (x.foto ? "" : "📦") + "</i><b>" + esc(x.r.nome) + "</b><em>" + br(precoVenda(x.r)) + "</em></div>"; }
-  var lista = [];
+  /* ---------- v208: tela do funcionário (logo passando, últimos produtos, grupos, 🛒 Faltando, códigos novos) ---------- */
+  var LOGO = ""; try { var lg = document.querySelector("#splashV193 img"); if (lg) LOGO = lg.src; } catch (e) {}
+  var KF = "sx_func_falta_v1", KQ = "sx_func_fila_v1";
+  function lerK(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function gravaK(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function falta() { var l = lerK(KF, []); return Array.isArray(l) ? l : []; }
+  function naFalta(nome) { var n = norm(nome); return falta().some(function (x) { return norm(x.nome) === n; }); }
+  function poeFalta(nome, grupo, manual) {
+    nome = String(nome || "").trim(); if (!nome) return false; if (naFalta(nome)) return false;
+    var l = falta(); l.push({ id: Date.now() + "" + Math.floor(Math.random() * 1000), nome: manual ? nome.toUpperCase() : nome, grupo: grupo || "", manual: !!manual, ts: Date.now() }); gravaK(KF, l); return true;
+  }
+  function tiraFalta(id) { gravaK(KF, falta().filter(function (x) { return x.id !== id; })); }
+  /* envio para o aparelho do dono (tabela func_envio). Sem internet: fica na fila e vai depois sozinho */
+  function api() { return window.__caixaClaude && window.__caixaClaude._api; }
+  async function mandar(tipo, dados) {
+    var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando. Tente de novo.");
+    await f("POST", "func_envio", { tipo: tipo, dados: dados, aparelho: "funcionario" }, { Prefer: "return=minimal" });
+  }
+  async function enviaOuFila(tipo, dados) {
+    try { await mandar(tipo, dados); return true; }
+    catch (e) { var q0 = lerK(KQ, []); if (!Array.isArray(q0)) q0 = []; q0.push({ tipo: tipo, dados: dados }); gravaK(KQ, q0); return false; }
+  }
+  async function fila() {
+    var q0 = lerK(KQ, []); if (!Array.isArray(q0) || !q0.length) return;
+    var resto = [];
+    for (var i = 0; i < q0.length; i++) { try { await mandar(q0[i].tipo, q0[i].dados); } catch (e) { resto.push(q0[i]); } }
+    gravaK(KQ, resto);
+  }
+  async function meus(tipo) {
+    var f = api(); if (!f) return null;
+    try { return (await f("GET", "func_envio?select=id,criado,tipo,dados,status&tipo=eq." + tipo + "&order=id.desc&limit=25")) || []; } catch (e) { return null; }
+  }
+  function hora(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+  function aviso(t) { var o = $("fnAv"); if (o) o.remove(); o = document.createElement("div"); o.id = "fnAv"; o.textContent = t; document.body.appendChild(o); setTimeout(function () { if (o.isConnected) o.remove(); }, 3200); }
+
+  var atual = null, ultCod = "", q = "", lista = [], aba = "inicio", grupoSel = "", naoAchou = "", mostrar = 150;
+  function foto(x, cls) { return "<i" + (cls ? ' class="' + cls + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ');background-color:#000"' : "") + ">" + (x.foto ? "" : "📦") + "</i>"; }
+  function cartao(x) {
+    var ja = naFalta(x.r.nome);
+    return '<div class="cd"><div class="ph"' + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + '</div><div class="nm">' + esc(x.r.nome) + '</div><div class="gp">' + esc(x.r.grupo || "") + '</div><div class="pr"><small>Preço</small>' + br(precoVenda(x.r)) + "</div>" + (ultCod ? '<div class="co">Código ' + esc(ultCod) + "</div>" : "") +
+      (ja ? '<button type="button" class="bt fl ja" data-f="verfalta">✅ JÁ ESTÁ EM FALTANDO</button>' : '<button type="button" class="bt fl" data-f="falta">🛒 PRECISA PEDIR</button>') +
+      '<button type="button" class="bt vd" data-f="addcod">➕ ADICIONAR CÓDIGO DE BARRAS</button><div class="co">o código novo vai para o Joel aprovar</div></div>';
+  }
+  function item(x, i) { return '<div class="it" data-i="' + i + '">' + foto(x) + "<b>" + esc(x.r.nome) + (aba === "inicio" && !q ? '<small>' + esc(x.r.grupo || "") + "</small>" : "") + "</b><em>" + br(precoVenda(x.r)) + "</em></div>"; }
+  /* logo num quadradinho girando no próprio centro + slogan ao lado */
+  function banner() {
+    return '<div class="bn"><div class="lgw"><div class="lg"' + (LOGO ? ' style="background-image:url(' + LOGO + ')"' : "") + ">" + (LOGO ? "" : "🛒") + '</div></div><div class="bt2"><b>MERCANTIL</b><span>SODRÉ</span><em>A ESQUINA DA ECONOMIA</em></div></div>';
+  }
+  function ultimos() { return indice().slice().sort(function (a, b) { return (Number(b.r.raw) || 0) - (Number(a.r.raw) || 0); }).slice(0, 25); }
+  function gruposL() { var g = {}; indice().forEach(function (x) { var k = x.r.grupo || "SEM GRUPO"; g[k] = (g[k] || 0) + 1; }); return Object.keys(g).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); }).map(function (k) { return { g: k, n: g[k] }; }); }
+  function navH() {
+    var nf = falta().length;
+    return [["inicio", "🏠", "Início"], ["grupos", "▦", "Grupos"], ["falta", "🛒", "Faltando" + (nf ? " (" + nf + ")" : "")], ["codigos", "📤", "Códigos"], ["sair", "🔒", "Sair"]].map(function (b) { return '<button type="button" data-n="' + b[0] + '"' + (aba === b[0] ? ' class="on"' : "") + "><span>" + b[1] + "</span>" + b[2] + "</button>"; }).join("");
+  }
   function pinta() {
-    var w = $("fnTela"); if (!w) return; var cx = w.querySelector(".cx");
+    var w = $("fnTela"); if (!w) return; var cx = w.querySelector(".cx"), sr = w.querySelector(".sr");
+    w.querySelector(".nv").innerHTML = navH();
     if (estado === "fora" || estado === "negado" || estado === "semgps") {
-      w.querySelector(".sr").style.display = "none";
+      sr.style.display = "none";
       cx.innerHTML = '<div class="vz"><div style="font-size:60px">📍</div><b>Disponível só dentro do mercado</b>' + (estado === "fora" ? "Este aparelho mostra os preços apenas no Mercantil Sodré." : estado === "negado" ? "Permita a <b style=\"display:inline;font-size:14px\">localização</b> para o app nas configurações do navegador." : "Não consegui saber onde o aparelho está. Ligue a localização (GPS).") + '<button type="button" class="bt" data-f="tenta">🔄 TENTAR DE NOVO</button></div>';
       return;
     }
-    w.querySelector(".sr").style.display = "";
+    sr.style.display = aba === "falta" || aba === "codigos" ? "none" : "";
     var h = "";
-    if (atual) h += cartao(atual);
-    if (lista.length) h += (atual ? '<div class="tt">Outros parecidos</div>' : "") + lista.map(item).join("");
-    if (!atual && !lista.length) h = q ? '<div class="vz">Nenhum produto encontrado.</div>' : '<div class="vz"><div style="font-size:54px">▦</div><b>Leia o código de barras</b>ou pesquise pelo nome do produto.</div>';
-    cx.innerHTML = h; cx.scrollTop = 0;
+    if (aba === "falta") { cx.innerHTML = faltaH(); return; }
+    if (aba === "codigos") { cx.innerHTML = '<div class="tt2">📤 Códigos que você mandou</div><div class="vz" style="padding:20px">⏳ Buscando…</div>'; codigosH().then(function (s) { if (aba === "codigos" && $("fnTela")) cx.innerHTML = s; }); return; }
+    if (naoAchou) {
+      h = '<div class="cd"><div style="font-size:54px">▦</div><div class="nm" style="font-size:21px;margin-top:6px">Código não cadastrado</div><div class="cn">' + esc(naoAchou) + '</div><div class="gp">Sabe qual produto é esse?</div><button type="button" class="bt vd" data-f="ligar">🔗 LIGAR A UM PRODUTO</button><button type="button" class="bt cz" data-f="scan">▦ LER OUTRO CÓDIGO</button></div>';
+    } else if (atual || q) {
+      if (atual) h += cartao(atual);
+      if (lista.length) h += (atual ? '<div class="tt">Outros parecidos</div>' : "") + lista.map(item).join("");
+      if (!atual && !lista.length) h = '<div class="vz">Nenhum produto encontrado.</div>';
+    } else if (aba === "grupos") {
+      if (grupoSel) { var tudo = grupoSel === "*"; lista = indice().filter(function (x) { return tudo || (x.r.grupo || "SEM GRUPO") === grupoSel; }).sort(function (a, b) { return a.n < b.n ? -1 : 1; }); var tot = lista.length; lista = lista.slice(0, mostrar); h = '<button type="button" class="vt" data-f="grupos">← Grupos</button><div class="tt2">' + (tudo ? "📦 Todos os produtos da loja" : "▦ " + esc(grupoSel)) + " · " + tot + "</div>" + lista.map(item).join("") + (tot > lista.length ? '<button type="button" class="bt cz" data-f="mais">MOSTRAR MAIS (' + (tot - lista.length) + ")</button>" : ""); }
+      else h = '<div class="tt2">▦ Grupos</div><button type="button" class="gr tl" data-g="*"><b>📦 TODOS OS PRODUTOS DA LOJA</b><span>' + indice().length + " ›</span></button>" + gruposL().map(function (g) { return '<button type="button" class="gr" data-g="' + esc(g.g) + '"><b>' + esc(g.g) + "</b><span>" + g.n + " ›</span></button>"; }).join("");
+    } else {
+      lista = ultimos();
+      h = banner() + '<div class="tt2">🆕 Últimos produtos lançados</div>' + lista.map(item).join("");
+    }
+    var y = cx.scrollTop, mesmaTela = cx.getAttribute("data-t") === aba + "|" + grupoSel + "|" + !!atual + q;
+    cx.innerHTML = h; cx.setAttribute("data-t", aba + "|" + grupoSel + "|" + !!atual + q); cx.scrollTop = mesmaTela ? y : 0;
+  }
+  function faltaH() {
+    var l = falta();
+    var h = '<div class="tt2">🛒 Está faltando' + (l.length ? " · " + l.length : "") + '</div><div class="ad"><input type="text" placeholder="✍️ Escrever nome do produto…" autocomplete="off" id="fnFi"><button type="button" data-f="addman">➕</button></div><div class="co" style="text-align:left;margin:0 0 8px">ou pesquise o produto / leia o código e toque em 🛒 PRECISA PEDIR</div>';
+    if (!l.length) h += '<div class="vz" style="padding:24px 10px">Nada anotado ainda.</div>';
+    h += l.map(function (x) { var p = indice().filter(function (y) { return norm(y.r.nome) === norm(x.nome); })[0]; return '<div class="it ft2">' + (p ? foto(p) : "<i>✍️</i>") + "<b>" + esc(x.nome) + (x.manual ? '<small class="mn">escrito à mão · sem cadastro</small>' : x.grupo ? "<small>" + esc(x.grupo) + "</small>" : "") + '</b><button type="button" class="lx" data-rm="' + esc(x.id) + '">🗑️</button></div>'; }).join("");
+    if (l.length) h += '<button type="button" class="bt vd" data-f="mandafalta">📤 MANDAR PARA O JOEL</button>';
+    h += '<div id="fnHf"></div>';
+    setTimeout(function () { meus("faltando").then(function (r) { var d = $("fnHf"); if (!d || !r || !r.length) return; d.innerHTML = '<div class="tt" style="margin-top:16px">Listas já mandadas</div>' + r.slice(0, 8).map(function (e) { var n = (e.dados && e.dados.itens || []).length; return '<div class="hs"><b>' + hora(e.criado) + " · " + n + (n === 1 ? " item" : " itens") + "</b><span>" + stTxt(e.status) + "</span></div>"; }).join(""); }); }, 30);
+    return h;
+  }
+  function stTxt(s) { return s === "novo" ? "⏳ esperando o Joel" : s === "aprovado" ? "✅ aprovado" : s === "recusado" ? "✖ recusado" : s === "pedido" ? "🛒 foi para o pedido" : s === "visto" ? "✅ Joel já viu" : s === "apagado" ? "✔ resolvido" : esc(s); }
+  async function codigosH() {
+    var pend = (lerK(KQ, []) || []).filter(function (x) { return x.tipo === "codigo"; });
+    var r = await meus("codigo"), h = '<div class="tt2">📤 Códigos que você mandou</div>';
+    h += pend.map(function (x) { return '<div class="hs"><b>' + esc(x.dados.codigo) + "<small>" + esc(x.dados.nome) + "</small></b><span>📶 vai quando tiver internet</span></div>"; }).join("");
+    if (r === null) h += '<div class="vz" style="padding:20px">Sem internet agora. Tente mais tarde.</div>';
+    else if (!r.length && !pend.length) h += '<div class="vz" style="padding:20px">Nenhum código mandado ainda.<br>Quando um código não for encontrado, toque em 🔗 LIGAR A UM PRODUTO.</div>';
+    else h += r.map(function (e) { var d = e.dados || {}; return '<div class="hs"><b>' + esc(d.codigo) + "<small>" + esc(d.nome) + " · " + hora(e.criado) + "</small></b><span>" + stTxt(e.status) + "</span></div>"; }).join("");
+    return h;
+  }
+  /* 🔗 escolher o produto para um código */
+  function escolher(cod) {
+    var o = folha('<h3>🔗 Ligar código ' + esc(cod) + '</h3><div class="sm">Pesquise pelo nome e toque no produto certo.</div><input type="search" id="fnLq" placeholder="🔍 nome do produto" autocomplete="off" style="font-size:16px;letter-spacing:0;text-align:left;margin-top:8px"><div id="fnLl" style="margin-top:8px"></div><div class="er" id="fnLe" style="min-height:20px"></div><button type="button" class="v" data-s="manda">📤 MANDAR PARA O JOEL CONFERIR</button><button type="button" data-s="x">CANCELAR</button>');
+    var sel = null, R = [], inp = o.querySelector("#fnLq"), tt = 0;
+    function lst() { o.querySelector("#fnLl").innerHTML = R.map(function (x, i) { return '<div class="ls' + (sel === x ? " on" : "") + '" data-li="' + i + '">' + foto(x) + "<b>" + esc(x.r.nome) + "<small>" + esc(x.r.grupo || "") + "</small></b>" + (sel === x ? "✅" : "") + "</div>"; }).join("") || (inp.value ? '<div class="sm">Nada encontrado.</div>' : ""); }
+    inp.addEventListener("input", function () { clearTimeout(tt); tt = setTimeout(function () { R = busca(inp.value).slice(0, 12); lst(); }, 200); });
+    setTimeout(function () { inp.focus(); }, 100);
+    o.addEventListener("click", async function (e) {
+      var li = e.target.closest("[data-li]"); if (li) { sel = R[+li.dataset.li]; lst(); return; }
+      var b = e.target.closest("[data-s]"); if (!b) { if (e.target === o) o.remove(); return; }
+      if (b.dataset.s === "x") { o.remove(); return; }
+      if (!sel) { o.querySelector("#fnLe").textContent = "Toque no produto certo primeiro."; return; }
+      b.textContent = "⏳ Mandando…"; b.disabled = true;
+      var ok = await enviaOuFila("codigo", { codigo: dig(cod) || String(cod), nome: sel.r.nome, grupo: sel.r.grupo || "" });
+      o.remove(); naoAchou = ""; atual = sel; ultCod = ""; lista = []; pinta();
+      aviso(ok ? "📤 Mandado para o Joel conferir." : "📶 Sem internet: vai sozinho quando conectar.");
+    });
+  }
+  function pedeCodigo(x) {
+    var o = folha('<h3>➕ Código para</h3><div class="sm" style="font-weight:800;color:#fff">' + esc(x.r.nome) + '</div><button type="button" class="a" data-s="cam">📷 LER COM A CÂMERA</button><div class="sm" style="margin-top:10px">ou digite os números:</div><input type="text" inputmode="numeric" id="fnCd" autocomplete="off" style="font-size:20px;letter-spacing:2px"><div class="er" id="fnCe" style="min-height:20px;margin-top:6px"></div><button type="button" class="v" data-s="manda">📤 MANDAR PARA O JOEL</button><button type="button" data-s="x">CANCELAR</button>');
+    async function vai(c) {
+      c = dig(c); if (c.length < 8 || c.length > 14) { var e1 = o.querySelector("#fnCe"); if (e1) e1.textContent = "O código tem de 8 a 14 números."; return; }
+      if (x.cods.indexOf(c) >= 0) { o.remove(); aviso("Esse código já está neste produto."); return; }
+      var ok = await enviaOuFila("codigo", { codigo: c, nome: x.r.nome, grupo: x.r.grupo || "" });
+      o.remove(); aviso(ok ? "📤 Mandado para o Joel conferir." : "📶 Sem internet: vai sozinho quando conectar.");
+    }
+    o.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-s]"); if (!b) { if (e.target === o) o.remove(); return; }
+      if (b.dataset.s === "x") { o.remove(); return; }
+      if (b.dataset.s === "manda") { vai(o.querySelector("#fnCd").value); return; }
+      if (b.dataset.s === "cam") { o.style.display = "none"; escanear(function (c) { o.style.display = ""; o.querySelector("#fnCd").value = dig(c); vai(c); }, function () { o.style.display = ""; }); }
+    });
   }
   function abrirTela() {
     if ($("fnTela")) return;
     var w = document.createElement("div"); w.id = "fnTela";
-    w.innerHTML = '<div class="tp"><b>Mercantil Sodré · Preços</b><button type="button" class="lk" data-f="sair">🔒 Funcionário</button></div>' +
-      '<div class="sr"><input type="search" placeholder="🔍 Pesquisar produto…" autocomplete="off"><button type="button" data-f="scan">▦</button></div><div class="cx"></div><div class="ft">Só consulta · os preços chegam sozinhos do aparelho do dono</div>';
+    w.innerHTML = '<div class="tp"><b>Mercantil Sodré</b><button type="button" class="lk" data-f="sair">🔒 Funcionário</button></div><div class="cx"></div>' +
+      '<div class="sr"><input type="search" placeholder="🔍 Pesquisar produto ou código" autocomplete="off"><button type="button" data-f="scan">▦</button></div><div class="nv"></div>';
     document.body.appendChild(w);
-    var inp = w.querySelector("input"), t = 0;
-    inp.addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { q = inp.value; ultCod = ""; atual = null; lista = busca(q); if (/^\d{8,14}$/.test(q.trim())) { var pc = porCodigo(q); if (pc.length) { atual = pc[0]; ultCod = q.trim(); lista = pc.slice(1); } } pinta(); }, 200); });
+    var inp = w.querySelector(".sr input"), t = 0;
+    inp.addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { q = inp.value.trim(); ultCod = ""; atual = null; naoAchou = ""; lista = q ? busca(q) : []; if (/^\d{8,14}$/.test(q)) { var pc = porCodigo(q); if (pc.length) { atual = pc[0]; ultCod = q; lista = pc.slice(1); } } if (aba !== "inicio" && aba !== "grupos") aba = "inicio"; pinta(); }, 200); });
+    function limpa() { q = ""; inp.value = ""; atual = null; ultCod = ""; naoAchou = ""; lista = []; }
     w.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-f]"), it = e.target.closest(".it");
-      if (it) { atual = lista[+it.dataset.i]; ultCod = ""; lista = lista.filter(function (x) { return x !== atual; }).slice(0, 6); pinta(); return; }
+      var nb = e.target.closest("[data-n]");
+      if (nb) { var n = nb.dataset.n; if (n === "sair") { pedirSenha(); return; } limpa(); if (n === "grupos" && aba === "grupos") grupoSel = ""; aba = n; pinta(); return; }
+      var g = e.target.closest("[data-g]"); if (g) { grupoSel = g.dataset.g; mostrar = 150; pinta(); return; }
+      var rm = e.target.closest("[data-rm]"); if (rm) { tiraFalta(rm.dataset.rm); pinta(); return; }
+      var b = e.target.closest("[data-f]"), it = e.target.closest(".it[data-i]");
+      if (it) { atual = lista[+it.dataset.i]; ultCod = ""; naoAchou = ""; lista = lista.filter(function (x) { return x !== atual; }).slice(0, 6); if (!q) lista = []; pinta(); w.querySelector(".cx").scrollTop = 0; return; }
       if (!b) return; var f = b.dataset.f;
       if (f === "tenta") { dentroAte = 0; estado = "?"; b.textContent = "⏳ Conferindo…"; confereLugar().then(pinta); }
       else if (f === "sair") pedirSenha();
       else if (f === "scan") ler_codigo();
+      else if (f === "grupos") { grupoSel = ""; lista = []; pinta(); }
+      else if (f === "mais") { mostrar += 150; pinta(); }
+      else if (f === "ligar") escolher(naoAchou);
+      else if (f === "falta" && atual) { poeFalta(atual.r.nome, atual.r.grupo, false); aviso("🛒 Anotado em Faltando: " + atual.r.nome); pinta(); }
+      else if (f === "verfalta") { limpa(); aba = "falta"; pinta(); }
+      else if (f === "addcod" && atual) pedeCodigo(atual);
+      else if (f === "addman") { var fi = $("fnFi"); if (fi && fi.value.trim()) { if (!poeFalta(fi.value, "", true)) aviso("Já está na lista."); pinta(); setTimeout(function () { var x = $("fnFi"); if (x) x.focus(); }, 50); } }
+      else if (f === "mandafalta") {
+        var l = falta(); if (!l.length) return; b.textContent = "⏳ Mandando…"; b.disabled = true;
+        enviaOuFila("faltando", { itens: l.map(function (x) { return { nome: x.nome, grupo: x.grupo || "", manual: !!x.manual }; }) }).then(function (ok) { gravaK(KF, []); pinta(); aviso(ok ? "📤 Lista mandada para o Joel." : "📶 Sem internet: a lista vai sozinha quando conectar."); });
+      }
     });
+    w.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "fnFi") { var x = w.querySelector('[data-f="addman"]'); if (x) x.click(); } });
     pinta();
+    fila(); setInterval(function () { if (!document.hidden) fila(); }, 60000);
+  }
+  function escanear(cb, cancelou) {
+    if (typeof window.__bcLer !== "function") { alert("O leitor de código ainda está carregando. Tente de novo."); if (cancelou) cancelou(); return; }
+    document.documentElement.classList.remove("func-on"); /* a câmera do app aparece por cima */
+    var w = $("fnTela"), sh = $("fnSh"); if (w) w.style.display = "none"; if (sh) sh.style.visibility = "hidden";
+    var feito = false, volta = function () { document.documentElement.classList.add("func-on"); if (w) w.style.display = ""; if (sh) sh.style.visibility = ""; };
+    var vigia = 0; setTimeout(function () { vigia = setInterval(function () { var aberto = document.querySelector("video"); if (!aberto || !aberto.srcObject) { clearInterval(vigia); volta(); if (!feito && cancelou) cancelou(); } }, 800); }, 3000);
+    setTimeout(function () { window.__bcLer(function (code) { feito = true; clearInterval(vigia); volta(); cb(String(code || "").trim()); }); }, 50);
   }
   function ler_codigo() {
-    if (typeof window.__bcLer !== "function") { alert("O leitor de código ainda está carregando. Tente de novo."); return; }
-    document.documentElement.classList.remove("func-on"); /* a câmera do app aparece por cima */
-    var w = $("fnTela"); if (w) w.style.display = "none";
-    var volta = function () { document.documentElement.classList.add("func-on"); if (w) w.style.display = ""; };
-    var vigia = 0; setTimeout(function () { vigia = setInterval(function () { var aberto = document.querySelector("video"); if (!aberto || !aberto.srcObject) { clearInterval(vigia); volta(); } }, 800); }, 3000);
-    setTimeout(function () { window.__bcLer(function (code) { clearInterval(vigia); volta(); var c = String(code || "").trim(); ultCod = c; var pc = porCodigo(c); atual = pc[0] || null; lista = pc.slice(1); q = ""; var i = w && w.querySelector("input"); if (i) i.value = ""; if (!atual) { lista = []; } pinta(); if (!atual) { var cx = w.querySelector(".cx"); cx.innerHTML = '<div class="vz"><div style="font-size:54px">❓</div><b>Produto não encontrado</b>Código ' + esc(c) + "<br>Pesquise pelo nome ou chame o responsável.</div>"; } }); }, 50);
+    escanear(function (c) {
+      var w = $("fnTela"); ultCod = c; var pc = porCodigo(c); atual = pc[0] || null; lista = pc.slice(1); q = ""; naoAchou = atual ? "" : c;
+      var i = w && w.querySelector(".sr input"); if (i) i.value = ""; if (aba !== "grupos") aba = "inicio"; pinta();
+    });
   }
   function folha(html) { var o = $("fnSh"); if (o) o.remove(); o = document.createElement("div"); o.id = "fnSh"; o.innerHTML = '<div class="bx">' + html + "</div>"; document.body.appendChild(o); return o; }
   function pedirSenha() {
@@ -27515,7 +27671,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         '<div class="st">1️⃣ Senha do dono (4 números)</div><input type="password" inputmode="numeric" maxlength="4" autocomplete="off" id="fnP1"><input type="password" inputmode="numeric" maxlength="4" autocomplete="off" id="fnP2" placeholder="repita" style="margin-top:6px;letter-spacing:4px">' +
         '<div class="st">2️⃣ Onde fica o mercado</div>' + (loc ? '<div class="ok">✅ Localização marcada</div>' : '<div class="sm">Faça isto <b>dentro do mercado</b>. Raio de 100 metros.</div>') + '<button type="button" class="a" data-s="loc">📍 USAR A LOCALIZAÇÃO DE AGORA</button>' +
         '<div class="st">3️⃣ Receber os preços</div>' + (sinc ? '<div class="ok">✅ Sincronização da Nuvem ligada neste aparelho</div>' : '<div class="er">⚠️ A sincronização da ☁️ Nuvem está desligada neste aparelho.</div><div class="sm">Antes, entre na Nuvem com a sua conta e ligue o "sincronizar sozinho". Sem isso os preços não se atualizam.</div><button type="button" data-s="nuvem">☁️ ABRIR NUVEM</button>') +
-        '<div class="sm" style="margin-top:12px">✅ Vê: produto, foto, preço de venda, pesquisa, leitor de código<br>❌ Não vê: custo e porcentagem<br>❌ Não faz: editar, apagar, cadastrar, notas, menu<br>☁️ Recebe da Nuvem e nunca envia nada</div>' +
+        '<div class="sm" style="margin-top:12px">✅ Vê: produto, foto, preço de venda, pesquisa, leitor de código<br>❌ Não vê: custo e porcentagem<br>❌ Não faz: editar, apagar, cadastrar, notas, menu<br>☁️ Recebe os preços da Nuvem. Manda para você só: códigos de barras novos e a lista 🛒 Faltando (você aprova na Caixa de entrada)</div>' +
         '<div class="er" id="fnEr" style="min-height:20px;margin-top:8px"></div><button type="button" class="v" data-s="ligar">🔒 LIGAR MODO FUNCIONÁRIO</button><button type="button" data-s="x">FECHAR</button>';
     }
     var o = folha(html());
@@ -32422,9 +32578,10 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     lst.forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } });
     var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' +
       (erro ? '<div class="it w"><div>⚠️ Não consegui falar com a nuvem.<div class="rs">' + esc(/caixa_entrada|42P01|PGRST/.test(erro) ? "A caixa de entrada ainda não foi criada no Supabase." : erro) + "</div></div></div>" : "") +
-      (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + listaSeparada(lst, erro);
+      (window.__funcDono ? window.__funcDono.bloco() : "") + (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + listaSeparada(lst, erro);
     var r = await folha(html, [["buscar", "🔄 BUSCAR AGORA", "az"], ["x", "FECHAR"]]);
     if (r === "buscar") { var b = await buscar(true); if (!b.ok && b.txt !== "sem_login") await folha('<h3>⚠️ Não consegui buscar</h3><div class="sb">' + esc(b.txt) + "</div>", [["x", "FECHAR", "one"]]); else if (b.ok && !b.n && !b.esperando) toast("Caixa em dia", "Nenhuma novidade agora."); abrir(); return; }
+    if (r === "func" && window.__funcDono) { window.__funcDono.abrir(); return; } /* v208 */
     if (r && r.indexOf("lan:") === 0) await lancarManual(r.slice(4));
     if (r && r.indexOf("tir:") === 0) await tirar(r.slice(4), lst);
   }
@@ -32464,9 +32621,122 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   setInterval(vez, POLL);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(vez, 3000); });
 
-  window.__caixaClaude = { abrir: abrir, buscar: buscar, motivos: motivos, _aplicar: aplicar, listar: function (n) { return listar(n || 8).then(function (l) { var f = feitos(); (l || []).forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } }); return l; }); }, conta: function () { return ultimaContagem; } };
+  window.__caixaClaude = { _api: api, abrir: abrir, buscar: buscar, motivos: motivos, _aplicar: aplicar, listar: function (n) { return listar(n || 8).then(function (l) { var f = feitos(); (l || []).forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } }); return l; }); }, conta: function () { return ultimaContagem; } };
 })();
 </script>
+<script id="func-envios-dono">
+/* ===== v208 — 👷 ENVIOS DO FUNCIONÁRIO (só no aparelho do dono)
+   O aparelho em 🔒 Modo funcionário manda para a tabela func_envio:
+   - ▦ código de barras novo ligado a um produto → o dono APROVA (o código entra no produto) ou RECUSA
+   - 🛒 lista "Faltando" → o dono COLOCA NA LISTA DE PEDIDO (Menu → 🛒 Lista de pedido), JÁ VI ou APAGA
+   Aparece dentro da 📥 Caixa de entrada. Nada no catálogo muda sem o dono tocar. ===== */
+(function () {
+  "use strict";
+  if (window.__funcDono) return;
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  function DB() { return Array.isArray(window.db) ? window.db : []; }
+  function eFunc() { return !!(window.__modoFunc && window.__modoFunc.on()); }
+  function api() { return window.__caixaClaude && window.__caixaClaude._api; }
+  function logado() { try { var s = JSON.parse(localStorage.getItem("sx_nuvem_sessao_v1") || "null"); return !!(s && s.access_token); } catch (e) { return false; } }
+  function hora(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+  function prod(nome) { var k = norm(nome), m = null; DB().forEach(function (r) { if (r && r.nome && norm(r.nome) === k && (!m || (Number(r.raw) || 0) > (Number(m.raw) || 0))) m = r; }); return m; }
+  function fotoDe(nome) { var k = norm(nome), f = ""; DB().some(function (r) { if (r && r.imagem && norm(r.nome) === k) { f = r.imagem; return true; } return false; }); return f; }
+  var N = 0, LISTA = [], ULT = -1;
+  async function lerNovos() { var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando."); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status&status=eq.novo&order=id.asc&limit=50")) || []; }
+  async function lerFeitos() { var f = api(); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status,visto_em&status=neq.novo&order=id.desc&limit=20")) || []; }
+  async function marca(id, st) { var f = api(); await f("PATCH", "func_envio?id=eq." + id, { status: st, visto_em: new Date().toISOString() }, { Prefer: "return=minimal" }); }
+  async function contar() {
+    if (eFunc() || !logado() || document.visibilityState !== "visible") return;
+    try { LISTA = await lerNovos(); N = LISTA.length; } catch (e) { return; }
+    if (ULT >= 0 && N > ULT) avisa();
+    ULT = N;
+  }
+  function avisa() {
+    var o = $("fdAv"); if (o) o.remove(); o = document.createElement("div"); o.id = "fdAv";
+    o.innerHTML = '<b>👷 Chegou do funcionário</b><span>' + N + (N === 1 ? " item esperando você" : " itens esperando você") + '</span><button type="button" data-a="ver">VER</button><button type="button" data-a="x">✕</button>';
+    document.body.appendChild(o);
+    o.addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (!b) return; o.remove(); if (b.dataset.a === "ver") abrir(); });
+    setTimeout(function () { if (o.isConnected) o.remove(); }, 30000);
+  }
+  function bloco() {
+    if (eFunc()) return "";
+    var h = N ? '<div class="it w"><div>👷 <b>Do funcionário: ' + N + (N === 1 ? " item esperando você" : " itens esperando você") + '</b><br><span class="sb">códigos de barras novos e lista 🛒 Faltando</span><div class="cxb2"><button type="button" class="ok lan" data-cx="func" style="background:#16a34a!important;color:#fff!important;border-color:#16a34a!important">👷 VER E APROVAR</button></div></div></div>'
+      : '<div class="it"><div>👷 <b>Do funcionário</b><br><span class="sb">Nada esperando você.</span><div class="cxb2"><button type="button" class="lan" data-cx="func">👷 VER ENVIOS</button></div></div></div>';
+    return h;
+  }
+  var CSS = "#fdSh{position:fixed;inset:0;z-index:2147483300;background:#000c;display:flex;align-items:flex-end;justify-content:center;font:14px/1.45 system-ui,sans-serif;color:#eaf0f8}" +
+    "#fdSh .bx{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:#05080d;border:1px solid #24324a;border-radius:18px 18px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px))}#fdSh h3{margin:0 0 4px;font-size:18px}#fdSh .sb{color:#93a7bb;font-size:12.5px}" +
+    "#fdSh .cd{border:1px solid #2a3446;border-radius:14px;padding:12px;margin-top:10px;background:#0a0f17}#fdSh .tg{font-weight:900;color:#ffcf6b}#fdSh .cod{font-size:20px;font-weight:900;letter-spacing:1px;margin:6px 0;font-family:ui-monospace,monospace}" +
+    "#fdSh .pr{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #182234}#fdSh .pr i{width:42px;height:42px;border-radius:9px;background:#13202f center/contain no-repeat;display:grid;place-items:center;font-style:normal;font-size:20px;flex:0 0 42px}#fdSh .pr b{flex:1;font-size:13px}#fdSh .pr small{display:block;color:#8ea3b8;font-weight:600}#fdSh .pr small.mn{color:#facc15;font-weight:800}#fdSh .pr input{width:22px;height:22px;flex:0 0 22px}" +
+    "#fdSh .av{color:#ffd77a;font-size:12.5px;margin:4px 0}#fdSh .bs{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}#fdSh .bs button,#fdSh .fc{flex:1;min-width:120px;border-radius:12px;padding:12px;font:inherit;font-weight:900;font-size:14px;border:2px solid #2a3a52;background:#0b1220;color:#fff}" +
+    "#fdSh .g{border-color:#2ecc71!important;background:#16a34a!important;color:#fff!important}#fdSh .r{border-color:#ef4444!important;background:#7f1d1d!important;color:#fff!important}#fdSh .b{border-color:#4f6bff!important;background:#1d4ed8!important;color:#fff!important}#fdSh .fc{width:100%;margin-top:12px}#fdSh details{margin-top:12px}#fdSh summary{font-weight:800;color:#9cc7ff;cursor:pointer}#fdSh .hs{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:7px 0;border-top:1px solid #182234}" +
+    "#fdAv{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:2147483300;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#2a1a04;border:2px solid #f59e0b;color:#fff;border-radius:14px;padding:10px 12px;font:14px system-ui,sans-serif}#fdAv b{flex:1 1 100%}#fdAv span{flex:1}#fdAv button{border:0;border-radius:10px;padding:8px 12px;font-weight:900;background:#f59e0b;color:#000}#fdAv button[data-a=x]{background:#333;color:#fff}";
+  function css() { if ($("fdCss")) return; var s = document.createElement("style"); s.id = "fdCss"; s.textContent = CSS; document.head.appendChild(s); }
+  function cartao(e) {
+    var d = e.dados || {};
+    if (e.tipo === "codigo") {
+      var p = prod(d.nome), f = fotoDe(d.nome), cp = window.__codigosProduto, outros = [], ja = false;
+      try { if (p && cp) { outros = cp.donos(d.codigo, p); ja = cp.codigosDe(p).indexOf(String(d.codigo)) >= 0; } } catch (x) {}
+      return '<div class="cd"><div class="tg">▦ CÓDIGO NOVO · do funcionário</div><div class="sb">' + hora(e.criado) + '</div><div class="cod">' + esc(d.codigo) + '</div><div class="pr"><i' + (f ? ' style="background-image:url(' + f + ');background-color:#000"' : "") + ">" + (f ? "" : "📦") + "</i><b>" + esc(d.nome) + "<small>" + esc(d.grupo || "") + "</small></b></div>" +
+        (!p ? '<div class="av">⚠️ Não achei esse produto no seu catálogo (nome mudou?). Só dá para recusar.</div>' : "") +
+        (ja ? '<div class="av">✅ Esse código já está neste produto.</div>' : "") +
+        (outros.length ? '<div class="av">⚠️ Esse código hoje está em: <b>' + esc(outros.map(function (o) { return o.nome; }).join(", ")) + "</b>. Aprovar tira de lá e coloca neste.</div>" : "") +
+        '<div class="bs">' + (p && !ja ? '<button type="button" class="g" data-ap="' + e.id + '">✅ APROVAR</button>' : "") + (ja ? '<button type="button" class="g" data-vi="' + e.id + '">✔ OK</button>' : "") + '<button type="button" class="r" data-re="' + e.id + '">✖ RECUSAR</button></div></div>';
+    }
+    var it = Array.isArray(d.itens) ? d.itens : [];
+    return '<div class="cd" data-fl="' + e.id + '"><div class="tg">🛒 FALTANDO NO ESTOQUE · do funcionário</div><div class="sb">' + hora(e.criado) + " · " + it.length + (it.length === 1 ? " item" : " itens") + " · desmarque o que não quer pedir</div>" +
+      it.map(function (x, i) { var p = !x.manual && prod(x.nome), f = p ? fotoDe(x.nome) : ""; return '<label class="pr"><i' + (f ? ' style="background-image:url(' + f + ');background-color:#000"' : "") + ">" + (f ? "" : x.manual || !p ? "✍️" : "📦") + "</i><b>" + esc(x.nome) + (x.manual || !p ? '<small class="mn">sem cadastro</small>' : "<small>" + esc(x.grupo || p.grupo || "") + "</small>") + '</b><input type="checkbox" checked data-ck="' + i + '"></label>'; }).join("") +
+      '<div class="bs"><button type="button" class="g" data-pd="' + e.id + '" style="flex-basis:100%">🛒 COLOCAR NA LISTA DE PEDIDO</button><button type="button" class="b" data-vi="' + e.id + '">✔ JÁ VI</button><button type="button" class="r" data-ag="' + e.id + '">✖ APAGAR</button></div></div>';
+  }
+  function stTxt(s) { return s === "aprovado" ? "✅ aprovado" : s === "recusado" ? "✖ recusado" : s === "pedido" ? "🛒 foi para o pedido" : s === "visto" ? "✔ visto" : s === "apagado" ? "🗑️ apagado" : esc(s); }
+  async function abrir() {
+    css(); var o = $("fdSh"); if (o) o.remove(); o = document.createElement("div"); o.id = "fdSh"; document.body.appendChild(o);
+    o.innerHTML = '<div class="bx"><h3>👷 Do funcionário</h3><div class="sb">Buscando…</div></div>';
+    var erro = "";
+    try { LISTA = await lerNovos(); N = LISTA.length; ULT = N; } catch (e) { erro = (e && e.message) || String(e); }
+    if (!o.isConnected) return;
+    var h = '<div class="bx"><h3>👷 Do funcionário</h3><div class="sb">O que o aparelho do funcionário mandou. Nada muda no catálogo sem você tocar.</div>' +
+      (erro ? '<div class="cd"><div class="av">⚠️ Não consegui falar com a nuvem.<br>' + esc(/func_envio|42P01|PGRST/.test(erro) ? "A tabela do funcionário ainda não foi criada no Supabase." : erro) + "</div></div>" : "") +
+      (!erro && !LISTA.length ? '<div class="cd">Tudo em dia ✅ Nada esperando você.</div>' : "") + LISTA.map(cartao).join("") +
+      '<details id="fdFt"><summary>✅ Já resolvidos</summary><div class="sb">Buscando…</div></details><button type="button" class="fc" data-x="1">FECHAR</button></div>';
+    o.innerHTML = h;
+    var COR = { g: ["#16a34a", "#2ecc71"], r: ["#7f1d1d", "#ef4444"], b: ["#1d4ed8", "#4f6bff"] }; /* cores à prova do estilo geral dos botões */
+    Object.keys(COR).forEach(function (c) { o.querySelectorAll("button." + c).forEach(function (bt) { bt.style.setProperty("background", COR[c][0], "important"); bt.style.setProperty("border-color", COR[c][1], "important"); bt.style.setProperty("color", "#fff", "important"); }); });
+    o.querySelector("#fdFt").addEventListener("toggle", function () { var d = this; if (!d.open || d.dataset.ok) return; d.dataset.ok = 1; lerFeitos().then(function (l) { d.innerHTML = "<summary>✅ Já resolvidos</summary>" + (l.length ? l.map(function (e) { var x = e.dados || {}; return '<div class="hs"><span>' + (e.tipo === "codigo" ? "▦ " + esc(x.codigo) + " → " + esc(x.nome) : "🛒 " + (x.itens || []).length + " itens") + " · " + hora(e.criado) + "</span><b>" + stTxt(e.status) + "</b></div>"; }).join("") : '<div class="sb">Nada ainda.</div>'); }).catch(function () {}); });
+    o.addEventListener("click", async function (ev) {
+      if (ev.target === o || ev.target.closest("[data-x]")) { o.remove(); return; }
+      var b = ev.target.closest("button[data-ap],button[data-re],button[data-vi],button[data-pd],button[data-ag]"); if (!b) return;
+      var id = b.dataset.ap || b.dataset.re || b.dataset.vi || b.dataset.pd || b.dataset.ag, e = LISTA.filter(function (x) { return String(x.id) === String(id); })[0]; if (!e) return;
+      var d = e.dados || {}, st = "", msg = "";
+      try {
+        if (b.dataset.ap) {
+          var p = prod(d.nome), cp = window.__codigosProduto; if (!p || !cp) return;
+          cp.tirar(d.codigo, function (r) { return !cp.mesmo(r, p); }); cp.por(d.codigo, p); cp.salvar();
+          st = "aprovado"; msg = "✅ Código " + d.codigo + " colocado em " + p.nome;
+        } else if (b.dataset.re) { st = "recusado"; msg = "✖ Recusado"; }
+        else if (b.dataset.vi) { st = "visto"; msg = "✔ Marcado como visto"; }
+        else if (b.dataset.ag) { if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "TOQUE DE NOVO"; return; } st = "apagado"; msg = "🗑️ Apagado"; }
+        else if (b.dataset.pd) {
+          var cd = o.querySelector('[data-fl="' + id + '"]'), its = Array.isArray(d.itens) ? d.itens : [], n = 0, P = window.__pedido;
+          if (!P) { alert("A Lista de pedido ainda está carregando. Tente de novo."); return; }
+          its.forEach(function (x, i) { var ck = cd && cd.querySelector('[data-ck="' + i + '"]'); if (ck && !ck.checked) return; var r = !x.manual && prod(x.nome); if (r) P.add(r, true); else P.manual(x.nome); n++; });
+          try { P.salvar(); } catch (x) {}
+          st = "pedido"; msg = "🛒 " + n + (n === 1 ? " item foi" : " itens foram") + " para a Lista de pedido";
+        }
+        b.disabled = true; await marca(id, st);
+      } catch (x) { alert("Não consegui salvar: " + ((x && x.message) || x)); return; }
+      try { (window.toast || function () {})(msg); } catch (x) {}
+      abrir();
+    });
+  }
+  window.__funcDono = { abrir: abrir, bloco: bloco, contar: contar };
+  setTimeout(contar, 8000); setInterval(contar, 60000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(contar, 2500); });
+})();
+</script>
+
 
 <script id="v188-tema">
 /* v188: Tema Black total (padrão) ou Azul-marinho — o dono troca no Menu › Tema. Só muda cores; nenhum dado é tocado. */
