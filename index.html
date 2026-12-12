@@ -7165,7 +7165,7 @@ var __cardPool = null;
         let a = stockCalc(e),
           t = encodeURIComponent(String((e && e.id) || ""));
         return a.s.meta || a.s.atual
-          ? `<div class="stock-box ${a.baixo ? "low" : ""}"><div class="stock-line"><span class="stock-title">📦 ESTOQUE</span><span>${a.s.atual} cx / ideal ${a.s.meta} cx</span></div><div class="stock-line"><span>📦 ${a.s.porCaixa} itens por caixa</span><span class="stock-buy">${a.baixo ? "Comprar: " + a.caixas + " cx (" + a.unidades + " un)" : "✅ Estoque suficiente"}</span></div>${window.__estMovHtml ? window.__estMovHtml(e) : ""}${a.baixo ? `<button onclick="event.stopPropagation();shareStockSuggestion('${t}')">📲 COMPARTILHAR SUGESTÃO</button>` : ""}</div>`
+          ? `<div class="stock-box ${a.baixo ? "low" : ""}"><div class="stock-line"><span class="stock-title">📦 ESTOQUE</span><span>${(function(){var u=window.__estCalc&&window.__estCalc(e);u=u?u.un:"cx";return a.s.atual+" "+u+" / ideal "+a.s.meta+" "+u;})()}</span></div><div class="stock-line"><span>📦 ${a.s.porCaixa} itens por caixa</span><span class="stock-buy">${a.baixo ? "Comprar: " + a.caixas + " cx (" + a.unidades + " un)" : "✅ Estoque suficiente"}</span></div>${window.__estMovHtml ? window.__estMovHtml(e) : ""}${a.baixo ? `<button onclick="event.stopPropagation();shareStockSuggestion('${t}')">📲 COMPARTILHAR SUGESTÃO</button>` : ""}</div>`
           : '<div class="stock-box"><div class="stock-line"><span class="stock-title">📦 ESTOQUE</span><span>Não configurado</span></div></div>';
       }
       function shareStockSuggestion(e) {
@@ -18779,19 +18779,24 @@ t)).default()}catch(e){warn(`JpxImage#getJsModule: ${e}`)}e(n)}static async#E(e,
     L.forEach(function (r) { var ip = Number(r.itensPorEmbalagem) || 0; if (ip > 1 && (Number(r.raw) || 0) > br) { br = Number(r.raw) || 0; best = ip; } }); if (best) return best;
     try { var n = window.__pacote && window.__pacote.n(L[L.length - 1]); if (n > 1) return n; } catch (e) {} return 0; }
   function caixas(r, pc) { var qe = Number(r.qtdEmbalagens) || 0, ip = Number(r.itensPorEmbalagem) || 0, q = Number(r.qtd) || 0;
-    if (qe > 0 && ip > 1) return pc > 1 ? qe * ip / pc : qe; if (pc > 1) return q / pc; return null; }
+    if (qe > 0 && ip > 1) return pc > 1 ? qe * ip / pc : qe; if (pc > 1) return q / pc; return q; /* sem saber quantos vêm na caixa: conta na unidade da nota */ }
+  var INI = Date.UTC(2026, 11, 7, 3, 0, 0); /* v219: produto nunca contado começa pelas notas desde segunda 07/12/2026 */
   window.__estCalc = function (e) {
     if (!e || !e.nome) return null; var L = idx().get(nz(e.nome)) || [e], src = null;
     L.forEach(function (r) { var es = r.estoque; if (es && Number(es.contadoEm) > 0 && (!src || Number(es.contadoEm) > Number(src.estoque.contadoEm))) src = r; });
-    if (!src) return null;
+    var ini = false;
+    if (!src) { var mt = null; L.forEach(function (r) { if (r.estoque && Number(r.estoque.meta) > 0 && (!mt || (Number(r.raw) || 0) > (Number(mt.raw) || 0))) mt = r; });
+      if (!L.some(function (r) { return (Number(r.raw) || 0) > INI; })) return null;
+      src = { estoque: { atual: 0, contadoEm: INI, meta: mt ? Number(mt.estoque.meta) : 0, porCaixa: mt ? Number(mt.estoque.porCaixa) || 1 : 1 } }; ini = true; }
     var es = src.estoque, em = Number(es.contadoEm), pc = porCx(L, es), ent = 0, ch = [], semCx = 0, agora = Date.now() + 60000;
     L.forEach(function (r) { var t = Number(r.raw) || 0; if (t > em && t <= agora) { var c = caixas(r, pc); if (c == null) { semCx += Number(r.qtd) || 0; return; } if (c > 0) { ent += c; ch.push({ t: t, c: r2(c), nota: r.notaNum || "" }); } } });
-    return { base: Number(es.atual) || 0, meta: Number(es.meta) || 0, pcEst: Number(es.porCaixa) || 1, em: em, entrou: r2(ent), atual: r2((Number(es.atual) || 0) + ent), chegadas: ch, semCx: semCx, porCaixa: pc, mov: es.mov || null, saidas: es.saidas || [] };
+    return { ini: ini, un: pc > 1 ? "cx" : "un", base: Number(es.atual) || 0, meta: Number(es.meta) || 0, pcEst: Number(es.porCaixa) || 1, em: em, entrou: r2(ent), atual: r2((Number(es.atual) || 0) + ent), chegadas: ch, semCx: semCx, porCaixa: pc, mov: es.mov || null, saidas: es.saidas || [] };
   };
   function dm(t) { var d = new Date(t); return isNaN(d) ? "" : ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2); }
   window.__estMovHtml = function (e) {
     var c = window.__estCalc(e); if (!c) return "";
-    var h = '<div class="stock-line" style="font-size:12px;opacity:.95"><span>🧮 contado ' + dm(c.em) + ": " + c.base + " cx</span><span>" + (c.entrou > 0 ? "📥 chegou +" + c.entrou + " cx" : c.semCx ? "" : "📥 nada chegou depois") + "</span></div>";
+    var h = c.ini ? '<div class="stock-line" style="font-size:12px;color:#fbbf24"><span>🧮 pelas notas desde ' + dm(c.em) + ": +" + c.entrou + " " + c.un + "</span><span>ainda não contado</span></div>"
+      : '<div class="stock-line" style="font-size:12px;opacity:.95"><span>🧮 contado ' + dm(c.em) + ": " + c.base + " " + c.un + "</span><span>" + (c.entrou > 0 ? "📥 chegou +" + c.entrou + " " + c.un : "📥 nada chegou depois") + "</span></div>";
     if (c.semCx) h += '<div class="stock-line" style="font-size:12px;color:#fbbf24"><span>📥 chegaram ' + c.semCx + ' un</span><span>coloque "itens por caixa" para somar</span></div>';
     if (c.mov) h += '<div class="stock-line" style="font-size:12px;color:#93c5fd"><span>📤 <b>saiu ' + c.mov.saiu + " cx</b></span><span>de " + dm(c.mov.de) + " a " + dm(c.mov.ate) + "</span></div>";
     return h;
