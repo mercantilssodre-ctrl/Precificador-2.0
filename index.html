@@ -32986,7 +32986,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var r = await folha(html, [["buscar", "🔄 BUSCAR AGORA", "az"], ["x", "FECHAR"]]);
     if (r === "buscar") { var b = await buscar(true); if (!b.ok && b.txt !== "sem_login") await folha('<h3>⚠️ Não consegui buscar</h3><div class="sb">' + esc(b.txt) + "</div>", [["x", "FECHAR", "one"]]); else if (b.ok && !b.n && !b.esperando) toast("Caixa em dia", "Nenhuma novidade agora."); abrir(); return; }
     if (r === "chave") {
-      try { if (lg) localStorage.setItem(KCH, "1"); else localStorage.removeItem(KCH); } catch (e) {}
+      gravaChave(!lg);
       if (!lg) { var bb = await buscar(true); if (bb && bb.ok && !bb.n && !bb.esperando) toast("Caixa ligada ✅", "Nada novo por enquanto. As notas voltam a entrar sozinhas."); }
       abrir(); return;
     }
@@ -33027,7 +33027,18 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   /* ---------- relógio: busca sozinho ---------- */
   /* v220: chave liga/desliga (só neste aparelho; prefixo sx_nuvem_ não sincroniza) */
   var KCH = "sx_nuvem_caixa_desligada";
-  function ligada() { try { return localStorage.getItem(KCH) !== "1"; } catch (e) { return true; } }
+  /* v221: com a memória do navegador cheia o localStorage não grava; a chave fica também num cookie e na memória */
+  var CHAVE_MEM = null;
+  function ligada() {
+    if (CHAVE_MEM !== null) return CHAVE_MEM;
+    try { if (localStorage.getItem(KCH) === "1") return false; } catch (e) {}
+    return !/(?:^|;\s*)sx_cx_off=1/.test(document.cookie || "");
+  }
+  function gravaChave(liga) {
+    CHAVE_MEM = liga;
+    try { if (liga) localStorage.removeItem(KCH); else localStorage.setItem(KCH, "1"); } catch (e) {}
+    try { document.cookie = "sx_cx_off=" + (liga ? "0" : "1") + ";path=/;max-age=" + (liga ? 0 : 315360000) + ";SameSite=Lax"; } catch (e) {}
+  }
   function vez() { if (ligada() && document.visibilityState === "visible" && sessao() && navigator.onLine !== false) buscar(false); }
   setTimeout(vez, 8000);
   setInterval(vez, POLL);
