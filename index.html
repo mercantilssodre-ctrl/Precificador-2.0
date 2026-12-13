@@ -32976,11 +32976,20 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (!$("cxSh")) return;
     var f = feitos();
     lst.forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } });
-    var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' +
+    var lg = ligada();
+    var chave = '<button type="button" data-cx="chave" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 4px;padding:12px;border-radius:12px;border:1.5px solid ' + (lg ? "#22c55e" : "#475569") + ";background:" + (lg ? "#0f2a1c" : "#111827") + ';color:#e8edf5;text-align:left;font-family:inherit">' +
+      '<span><b style="font-size:16px">' + (lg ? "🟢 RECEBENDO NOTAS" : "⚫ DESLIGADA") + '</b><br><span style="font-size:12.5px;color:#94a3b8;font-weight:400">' + (lg ? "O app confere a nuvem a cada 45 s. Toque para desligar (sábado, domingo…)." : "O app não procura notas e economiza bateria. As notas ficam guardadas na nuvem. Toque para ligar.") + "</span></span>" +
+      '<span style="flex:none;width:52px;height:30px;border-radius:15px;background:' + (lg ? "#22c55e" : "#475569") + ';position:relative"><span style="position:absolute;top:3px;' + (lg ? "right:3px" : "left:3px") + ';width:24px;height:24px;border-radius:12px;background:#fff"></span></span></button>';
+    var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' + chave +
       (erro ? '<div class="it w"><div>⚠️ Não consegui falar com a nuvem.<div class="rs">' + esc(/caixa_entrada|42P01|PGRST/.test(erro) ? "A caixa de entrada ainda não foi criada no Supabase." : erro) + "</div></div></div>" : "") +
       (window.__funcDono ? window.__funcDono.bloco() : "") + (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + listaSeparada(lst, erro);
     var r = await folha(html, [["buscar", "🔄 BUSCAR AGORA", "az"], ["x", "FECHAR"]]);
     if (r === "buscar") { var b = await buscar(true); if (!b.ok && b.txt !== "sem_login") await folha('<h3>⚠️ Não consegui buscar</h3><div class="sb">' + esc(b.txt) + "</div>", [["x", "FECHAR", "one"]]); else if (b.ok && !b.n && !b.esperando) toast("Caixa em dia", "Nenhuma novidade agora."); abrir(); return; }
+    if (r === "chave") {
+      try { if (lg) localStorage.setItem(KCH, "1"); else localStorage.removeItem(KCH); } catch (e) {}
+      if (!lg) { var bb = await buscar(true); if (bb && bb.ok && !bb.n && !bb.esperando) toast("Caixa ligada ✅", "Nada novo por enquanto. As notas voltam a entrar sozinhas."); }
+      abrir(); return;
+    }
     if (r === "func" && window.__funcDono) { window.__funcDono.abrir(); return; } /* v208 */
     if (r && r.indexOf("lan:") === 0) await lancarManual(r.slice(4));
     if (r && r.indexOf("tir:") === 0) await tirar(r.slice(4), lst);
@@ -33016,7 +33025,10 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   instalar(); setInterval(function () { if (!$("cxMenuBtn")) instalar(); }, 2000);
 
   /* ---------- relógio: busca sozinho ---------- */
-  function vez() { if (document.visibilityState === "visible" && sessao() && navigator.onLine !== false) buscar(false); }
+  /* v220: chave liga/desliga (só neste aparelho; prefixo sx_nuvem_ não sincroniza) */
+  var KCH = "sx_nuvem_caixa_desligada";
+  function ligada() { try { return localStorage.getItem(KCH) !== "1"; } catch (e) { return true; } }
+  function vez() { if (ligada() && document.visibilityState === "visible" && sessao() && navigator.onLine !== false) buscar(false); }
   setTimeout(vez, 8000);
   setInterval(vez, POLL);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(vez, 3000); });
