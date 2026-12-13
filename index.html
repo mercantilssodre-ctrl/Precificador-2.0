@@ -21289,6 +21289,56 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
     setTimeout(function () { try { a.remove(); URL.revokeObjectURL(url); } catch (e) {} }, 6000);
   }
   function emit(b, name, text) { if (b) send(b, name, text); else dl(name, text); }
+  /* v220: o Chrome só aceita ~10 downloads automáticos seguidos. Baixa sozinho os 8 primeiros;
+     o resto fica numa lista e cada toque baixa um (download por toque o Chrome sempre aceita). */
+  var AUTO_MAX = 8, FILA = null;
+  function filaFecha() { if (FILA) FILA.itens.forEach(function (it) { if (it.url) try { URL.revokeObjectURL(it.url); } catch (e) {} }); FILA = null; }
+  function filaNova(base) { filaFecha(); FILA = { base: base, itens: [], auto: 0 }; }
+  function filaBaixa(it) {
+    if (!it.url) it.url = URL.createObjectURL(it.blob);
+    var a = document.createElement("a"); a.href = it.url; a.download = it.name; a.rel = "noopener"; a.style.display = "none"; document.body.appendChild(a); a.click();
+    setTimeout(function () { try { a.remove(); } catch (e) {} }, 3000);
+    if (!it.ok && it.onOk) try { it.onOk(); } catch (e) {}
+    it.ok = true;
+  }
+  function filaAdd(name, text, onOk) {
+    if (!FILA) filaNova("");
+    var it = { name: name, blob: new Blob([text], { type: "application/json" }), url: null, ok: false, onOk: onOk };
+    FILA.itens.push(it);
+    if (FILA.auto < AUTO_MAX) { FILA.auto++; filaBaixa(it); }
+  }
+  function filaRotulo(n) {
+    var m = /_fotos_(\d+)de(\d+)\.json$/.exec(n); if (m) return "fotos " + m[1] + " de " + m[2];
+    m = /_notas_parte(\d+)de(\d+)\.json$/.exec(n); if (m) return "notas parte " + m[1] + " de " + m[2];
+    if (/_notas\.json$/.test(n)) return "notas"; if (/_dados\.json$/.test(n)) return "dados"; return n;
+  }
+  function filaPainel() {
+    if (!FILA || !FILA.itens.length) return;
+    var its = FILA.itens, falta = its.filter(function (x) { return !x.ok; }).length;
+    var h = "<b>" + (falta ? "⬇️ Faltam " + falta + " de " + its.length + " arquivos" : "✅ Backup completo — " + its.length + " arquivos") + "</b><br><small>" + esc0(FILA.base) +
+      (falta ? "<br>Os primeiros já baixaram sozinhos. Toque nos que faltam (o Chrome só deixa assim)." : "<br>Confira na pasta Download. Se algum não apareceu, toque nele para baixar de novo.") + "</small>" +
+      "<div style='max-height:42vh;overflow:auto;margin-top:8px;display:grid;gap:6px'>";
+    its.forEach(function (x, i) {
+      h += "<button type='button' data-fk='" + i + "' style='display:flex;justify-content:space-between;gap:8px;padding:10px;border:1px solid " + (x.ok ? "#2a3942" : "#f59e0b") + ";border-radius:10px;background:" + (x.ok ? "#0d1a14" : "#1f1503") + ";color:#e9edef;font-weight:700;text-align:left'><span>" + (x.ok ? "✅ " : "⬇️ ") + esc0(filaRotulo(x.name)) + "</span><span style='color:" + (x.ok ? "#94a3b8" : "#facc15") + "'>" + (x.ok ? "baixar de novo" : "BAIXAR") + "</span></button>";
+    });
+    h += "</div>" + (falta ? "<button type='button' data-fk='prox' style='width:100%;margin-top:10px;padding:13px;border:0;border-radius:10px;background:#00a884;color:#020705;font-weight:900'>⬇️ BAIXAR O PRÓXIMO</button>" : "");
+    panel(h, true);
+    var box = $("splitBkPanel"); if (!box) return;
+    box.querySelectorAll("button[data-fk]").forEach(function (bt) {
+      bt.onclick = function () {
+        if (!FILA) return; var k = bt.getAttribute("data-fk"), it = null;
+        if (k === "prox") it = FILA.itens.filter(function (x) { return !x.ok; })[0]; else it = FILA.itens[Number(k)];
+        if (it) filaBaixa(it); filaPainel();
+      };
+    });
+    var c = $("splitBkClose"); if (c) c.onclick = function () {
+      var f = FILA ? FILA.itens.filter(function (x) { return !x.ok; }).length : 0;
+      if (f && !confirm("Ainda faltam " + f + " arquivo(s) do backup. Fechar mesmo assim?")) return;
+      filaFecha(); var p = $("splitBkPanel"); if (p) p.remove();
+    };
+  }
+  function esc0(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  window.__bkFila = { ativa: function () { return !!FILA; }, add: filaAdd, autoResta: function () { return !!FILA && FILA.auto < AUTO_MAX; }, painel: filaPainel, _itens: function () { return FILA ? FILA.itens : []; } };
   var BNAMES = ["AndroidBackup", "Android", "AppBridge", "JSBridge", "NativeApp"];
   function $(i) { return document.getElementById(i); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -21406,17 +21456,20 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
       var total = res.n + 1, done = 0;
       function prog(msg) { panel("<b>Gerando backup em partes</b><br><small>" + msg + "</small><div style='height:8px;background:#2a3942;border-radius:6px;margin-top:10px;overflow:hidden'><div style='height:100%;width:" + Math.round(done / total * 100) + "%;background:#00a884'></div></div><small style='opacity:.8;display:block;margin-top:8px'>Não feche o aplicativo até terminar.</small>"); }
       prog("Enviando dados dos " + res.light.length + " produtos…");
-      emit(b, base + "_dados.json", dados); done = 1;
+      if (!b) filaNova(base);
+      function put(nome, txt) { if (b) emit(b, nome, txt); else filaAdd(nome, txt); }
+      put(base + "_dados.json", dados); done = 1;
       for (var p = 0; p < res.n; p++) {
-        await sleep(delay);
+        if (b || (FILA && FILA.auto < AUTO_MAX)) await sleep(delay);
         prog("Fotos: parte " + (p + 1) + " de " + res.n);
-        emit(b, base + "_fotos_" + pad(p + 1) + "de" + pad(res.n) + ".json", res.partes[p]); done++;
+        put(base + "_fotos_" + pad(p + 1) + "de" + pad(res.n) + ".json", res.partes[p]); done++;
       }
-      await sleep(delay);
+      if (b || (FILA && FILA.auto < AUTO_MAX)) await sleep(delay);
       try { window.__bkMarca && window.__bkMarca(); } catch (e) {}
       panel("<b>✅ Backup " + (b ? "enviado ao aplicativo" : "baixado em partes") + "</b><br><small>" + base + "<br>1 arquivo de dados + " + res.n + " de fotos (" + res.totalFotos + " fotos). " + (b ? "O aplicativo não confirma a gravação" : "O celular não confirma onde salvou (geralmente a pasta Download)") + ": confira se todos os arquivos apareceram e guarde-os juntos.<br>Para restaurar: restaure o arquivo _dados e depois use “ADICIONAR FOTOS (PARTES)” escolhendo todos os _fotos.</small>", true);
       /* v148: o mesmo backup leva também as notas fiscais (📎) e os boletos */
       try { if (window.__notasBackup) { await sleep(delay); await window.__notasBackup.fazer(base); } } catch (e) {}
+      if (!b && FILA) { var np = $("ntBkPanel"); if (np) np.remove(); filaPainel(); }
     } catch (err) {
       panel("<b>O backup foi interrompido</b><br><small>" + (err && err.message ? err.message : err) + "</small>", true);
     } finally { running = false; }
@@ -21629,13 +21682,21 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
       if (cur.length) partes.push(cur);
       var d = new Date(), base = baseOpt ? baseOpt + "_notas" : "backup_notas_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "_" + pad(d.getHours()) + pad(d.getMinutes());
       var b = bridge(), delay = b ? DELAY_BRIDGE : DELAY_DL, total = partes.length;
+      var viaFila = !b && !!baseOpt && !!window.__bkFila && window.__bkFila.ativa();
       for (var i = 0; i < total; i++) {
         painel("<b>Salvando o backup das notas</b><br><small>Arquivo " + (i + 1) + " de " + total + " · não feche o aplicativo</small><div style='height:8px;background:#2a3942;border-radius:6px;margin-top:10px;overflow:hidden'><div style='height:100%;width:" + Math.round(i / total * 100) + "%;background:#35d07f'></div></div>");
         var json = JSON.stringify({ tipo: "precificador_notas", versao: 1, backup: base, parte: i + 1, de: total, exportadoEm: new Date().toISOString(), notas: partes[i].filter(function (n) { return !n.boleto; }).map(function (n) { return { meta: n.meta, arquivos: n.arquivos }; }), agenda: partes[i].filter(function (n) { return n.boleto; }).map(function (n) { return { boleto: n.boleto, arquivos: n.arquivos }; }) });
-        emit(b, base + (total > 1 ? "_parte" + pad(i + 1) + "de" + pad(total) : "") + ".json", json);
-        if (i < total - 1) await sleep(delay);
+        var nomeArq = base + (total > 1 ? "_parte" + pad(i + 1) + "de" + pad(total) : "") + ".json";
+        if (viaFila) {
+          /* v220: a nota só conta como salva quando o arquivo dela foi baixado de verdade */
+          (function (pt) { window.__bkFila.add(nomeArq, json, function () { var s2 = lerSalvas(tudo.metas); pt.forEach(function (n) { if (n.meta && n.meta.id) s2[n.meta.id] = marcaNota(n.meta); }); gravarSalvas(s2); }); })(partes[i]);
+          if (i < total - 1 && window.__bkFila.autoResta()) await sleep(delay);
+        } else {
+          emit(b, nomeArq, json);
+          if (i < total - 1) await sleep(delay);
+        }
       }
-      notas.forEach(function (n) { if (n.meta && n.meta.id) salvas[n.meta.id] = marcaNota(n.meta); }); gravarSalvas(salvas);
+      if (!viaFila) { notas.forEach(function (n) { if (n.meta && n.meta.id) salvas[n.meta.id] = marcaNota(n.meta); }); gravarSalvas(salvas); }
       if (!baseOpt) try { localStorage.setItem("sx_last_notas_backup", String(Date.now())); } catch (e) {}
       painel("<b>✅ Backup das notas " + (b ? "enviado ao aplicativo" : "baixado") + "</b><br><small>" + (baseOpt ? qtdNotas + " nota(s) nova(s) (as outras " + (todasNotas - qtdNotas) + " já estavam salvas)" : todasNotas + " nota(s)") + (ag.length ? " e " + ag.length + " boleto(s) da agenda" : "") + " em " + total + " arquivo(s): " + base + ".<br>Confira na pasta Download. Para restaurar, use <b>RESTAURAR NOTAS FISCAIS</b> e selecione todos os arquivos " + base + ".</small>", true);
     } catch (err) {
@@ -32660,16 +32721,23 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   async function token() {
     var s = sessao(); if (!s || !s.access_token) throw new Error("sem_login");
     if ((s.expires_at || 0) - 90 > Date.now() / 1000) return s;
-    var r = await fetch(SB + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+    var r = await comPrazo(SB + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) }, 30000);
     var j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok || !j.access_token) throw new Error("sem_login");
     var n = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user && j.user.id, email: j.user && j.user.email } };
     gravarLS(KS, n); return n;
   }
-  async function api(metodo, caminho, corpo, extra) {
+  /* v220: tempo limite — se a internet engasgar, desiste e libera a caixa (antes ficava presa até fechar o app) */
+  async function comPrazo(url, op, ms) {
+    var ctl = window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(function () { ctl.abort(); }, ms) : 0;
+    try { if (ctl) op.signal = ctl.signal; return await fetch(url, op); }
+    catch (e) { if (ctl && ctl.signal.aborted) throw new Error("a nuvem não respondeu em " + Math.round(ms / 1000) + " s (internet fraca?) · tento de novo sozinho"); throw e; }
+    finally { if (tm) clearTimeout(tm); }
+  }
+  async function api(metodo, caminho, corpo, extra, ms) {
     var s = await token(), h = { apikey: PUB, Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" };
     Object.keys(extra || {}).forEach(function (k) { h[k] = extra[k]; });
-    var r = await fetch(SB + "/rest/v1/" + caminho, { method: metodo, headers: h, body: corpo == null ? undefined : JSON.stringify(corpo) });
+    var r = await comPrazo(SB + "/rest/v1/" + caminho, { method: metodo, headers: h, body: corpo == null ? undefined : JSON.stringify(corpo) }, ms || 30000);
     var tx = ""; try { tx = await r.text(); } catch (e) {}
     if (!r.ok) { var e = new Error("nuvem " + r.status + " " + tx.slice(0, 160)); e.status = r.status; throw e; }
     try { return tx ? JSON.parse(tx) : null; } catch (e) { return null; }
@@ -32680,8 +32748,9 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (s && s.user) gravarLS(KR, s.user.id);
   }
   async function listar(n) { await registrar(); return (await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,resultado,aplicado_em&order=id.desc&limit=" + (n || 40))) || []; }
-  async function pendentes() { await registrar(); return (await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,dados&status=eq.novo&order=id.asc&limit=10")) || []; }
-  async function dados(id) { var r = await api("GET", "caixa_entrada?select=id,tipo,titulo,valor,status,dados&id=eq." + id); return r && r[0]; }
+  /* v220: a busca de 45 em 45 s traz só a lista (sem o PDF); a nota inteira é baixada na hora de lançar */
+  async function pendentes() { await registrar(); return (await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status&status=eq.novo&order=id.asc&limit=10")) || []; }
+  async function dados(id) { var r = await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,dados&id=eq." + id, null, null, 120000); return r && r[0]; }
   async function marcarNuvem(id, status, resultado) {
     await api("PATCH", "caixa_entrada?id=eq." + id, { status: status, resultado: String(resultado || "").slice(0, 300), aplicado_em: new Date().toISOString() }, { Prefer: "return=minimal" });
   }
@@ -32832,6 +32901,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         if (f[it.id]) continue;
         if (!forcar && !parado()) break;
         if (forcar && telaAberta()) break;
+        var cheio = await dados(it.id); /* se a internet cair aqui, a nota continua "chegando" e tenta de novo depois */
+        if (!cheio || cheio.status !== "novo") continue;
+        if (!forcar && !parado()) break;
+        if (forcar && telaAberta()) break;
+        it = cheio;
         var r; try { r = await aplicar(it, true); } catch (e) { r = { st: "erro", txt: (e && e.message) || String(e) }; }
         marcarLocal(it.id, r.st, r.txt);
         if (r.st === "espera") esperando.push(it); else feitosAgora.push({ it: it, r: r });
