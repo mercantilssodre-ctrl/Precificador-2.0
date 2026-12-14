@@ -32207,9 +32207,29 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
      O outro aparelho confere a pasta delta/ e aplica. Apagar só vale se o outro aparelho não mexeu naquilo. */
   var KA = "sx_nuvem_auto_v1", KDEV = "sx_nuvem_aparelho_v1";
   var CFG = { tick: 15000, calma: 25000, receber: 60000, notasCada: 2, guardaDias: 7, maxArq: 8000000, maxDeltas: 600, maxApagar: 20 };
-  function aparelho() { var d = localStorage.getItem(KDEV); if (!d) { d = Math.random().toString(36).slice(2, 10); try { localStorage.setItem(KDEV, d); } catch (e) {} } return d; }
-  function autoEstado() { return lerLS(KA, { on: false }); }
-  function autoGravar(st) { gravarLS(KA, st); }
+  /* v222: com o localStorage cheio o estado não gravava — o app esquecia o que já recebeu e baixava
+     os mesmos arquivos ("recebendo do outro aparelho… x de 42") toda hora. Agora fica também na memória
+     e no IndexedDB próprio da nuvem (sodre_nuvem → kv "auto" e "dev"). */
+  var AUTO_MEM = null, DEV_MEM = null, AUTO_PRONTO = null;
+  function aparelho() {
+    if (DEV_MEM) return DEV_MEM;
+    var d = null; try { d = localStorage.getItem(KDEV); } catch (e) {}
+    if (!d) { d = Math.random().toString(36).slice(2, 10); try { localStorage.setItem(KDEV, d); } catch (e) {} kvPut("dev", d); }
+    DEV_MEM = d; return d;
+  }
+  function autoEstado() { return AUTO_MEM ? JSON.parse(JSON.stringify(AUTO_MEM)) : lerLS(KA, { on: false }); }
+  function autoGravar(st) { st._t = Date.now(); AUTO_MEM = JSON.parse(JSON.stringify(st)); gravarLS(KA, st); kvPut("auto", AUTO_MEM); }
+  function kvPut(k, v) { try { abreBase().then(function (d) { try { var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = t.onerror = t.onabort = function () { d.close(); }; } catch (e) { d.close(); } }).catch(function () {}); } catch (e) {} }
+  function kvGet(k) { return abreBase().then(function (d) { return rq(d.transaction("kv", "readonly").objectStore("kv").get(k)).finally(function () { d.close(); }); }); }
+  AUTO_PRONTO = (async function () {
+    try {
+      var ls = lerLS(KA, null), db = await kvGet("auto"), dv = await kvGet("dev"), lsDev = null;
+      try { lsDev = localStorage.getItem(KDEV); } catch (e) {}
+      if (lsDev) { DEV_MEM = lsDev; if (dv !== lsDev) kvPut("dev", lsDev); } else if (dv) DEV_MEM = dv;
+      if (db && (!ls || (db._t || 0) > (ls._t || 0))) AUTO_MEM = db;
+      else if (ls) { AUTO_MEM = ls; if (!db || (ls._t || 0) > (db._t || 0)) kvPut("auto", ls); }
+    } catch (e) {}
+  })();
   function hash(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + "." + s.length.toString(36); }
   function semImagem(k, v) { return k === "imagem" ? undefined : v; }
   function sigFoto(p) { var im = typeof p.imagem === "string" ? p.imagem : ""; return im.length + ":" + im.slice(-48); }
@@ -32598,6 +32618,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
 
   /* --- relógio --- */
   async function tick(forcarReceber) {
+    try { await AUTO_PRONTO; } catch (e) {}
     var st = autoEstado();
     if (!st.on || rodando || ocupado || !sessao() || document.hidden || navigator.onLine === false) return;
     if (!Array.isArray(window.db) || !window.db.length) return;
