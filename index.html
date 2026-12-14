@@ -21802,10 +21802,15 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
       if (!o || (Number(p.raw) || 0) > (Number(o.raw) || 0)) mp.set(k, p);
     });
     var out = { venc: [], d7: [], d30: [], depois: [], sem: 0 };
+    var poe = function (it) { var n = it.n; if (n < 0) out.venc.push(it); else if (n <= 7) out.d7.push(it); else if (n <= 30) out.d30.push(it); else out.depois.push(it); }, vlv = {};
     mp.forEach(function (p) {
+      /* v229: produto com lista de lotes → um item por lote */
+      var ls = window.__valLotes ? window.__valLotes.lotesPainel(p) : null;
+      if (ls) { var kn = norm(p.nome); if (vlv[kn]) return; vlv[kn] = 1; if (!ls.length) { out.sem++; return; }
+        ls.forEach(function (l) { var n1 = dias(l.d); if (n1 === null) return; var q = Object.create(p); q.validade = l.d; q.lote = l.l; q.__lq = l.q; q.__lpor = l.por; q.__lk = l.d + "|" + l.l; poe({ p: q, n: n1 }); });
+        return; }
       var n = dias(p.validade); if (n === null) { out.sem++; return; }
-      var it = { p: p, n: n };
-      if (n < 0) out.venc.push(it); else if (n <= 7) out.d7.push(it); else if (n <= 30) out.d30.push(it); else out.depois.push(it);
+      poe({ p: p, n: n });
     });
     ["venc", "d7", "d30", "depois"].forEach(function (k) { out[k].sort(function (a, b) { return a.n - b.n || String(a.p.nome).localeCompare(String(b.p.nome), "pt-BR"); }); });
     return out;
@@ -21846,7 +21851,7 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
     grupos.sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
     var item = function (x, cls) {
       var p = x.p;
-      return '<div class="vp-it ' + cls + '"><b>' + esc(p.nome) + '</b><span class="vp-q">' + quando(x.n) + " · " + br(p.validade) + "</span><small>" + esc(p.grupo || "") + (p.lote ? " · lote " + esc(p.lote) : "") + '</small><div class="vp-act"><button type="button" data-a="ed" data-id="' + esc(String(p.id)) + '">✏️ EDITAR</button><button type="button" data-a="ok" data-id="' + esc(String(p.id)) + '">✔ RESOLVIDO</button></div></div>';
+      return '<div class="vp-it ' + cls + '"><b>' + esc(p.nome) + '</b><span class="vp-q">' + quando(x.n) + " · " + br(p.validade) + "</span><small>" + esc(p.grupo || "") + (p.lote ? " · lote " + esc(p.lote) : "") + (p.__lq ? " · " + p.__lq + " un" : "") + (p.__lpor === "func" ? " · 👷 funcionário" : "") + '</small><div class="vp-act"><button type="button" data-a="ed" data-id="' + esc(String(p.id)) + '">✏️ EDITAR</button><button type="button" data-a="ok" data-id="' + esc(String(p.id)) + '"' + (p.__lk ? ' data-l="' + esc(p.__lk) + '"' : "") + '>✔ RESOLVIDO</button></div></div>';
     };
     var sec = function (ic, t, a, cls, vazio) { return '<div class="vp-sec">' + ic + " " + t + " (" + a.length + ")</div>" + (a.length ? a.map(function (x) { return item(x, cls); }).join("") : '<small style="opacity:.6;padding:4px 2px">' + vazio + "</small>"); };
     var hj = new Date().toLocaleDateString("pt-BR");
@@ -21865,6 +21870,8 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
       if (a === "ed") { try { if (typeof window.openEdit === "function") { d.style.display = "none"; window.openEdit(encodeURIComponent(id)); var w = setInterval(function () { var m = $("editModal"); if (!m || getComputedStyle(m).display === "none") { clearInterval(w); if (d.isConnected) { d.style.display = ""; pintar(); badge(); } } }, 400); } } catch (x) {} return; }
       if (a === "ok") {
         var p = rows().filter(function (r) { return r && String(r.id) === String(id); })[0]; if (!p) return;
+        var lk = b.getAttribute("data-l");
+        if (lk && window.__valLotes) { if (!confirm("Tirar o lote " + br(lk.split("|")[0]) + (lk.split("|")[1] ? " · " + lk.split("|")[1] : "") + " de \"" + p.nome + "\"?\n\nUse quando já retirou da prateleira ou o lote acabou.")) return; window.__valLotes.tira(id, lk); pintar(); badge(); return; }
         if (!confirm("Tirar \"" + p.nome + "\" do painel?\n\nA validade " + br(p.validade) + " será apagada deste produto (use quando já retirou da prateleira ou trocou o lote).")) return;
         p.validade = ""; try { if (typeof window.save === "function") window.save(); } catch (x) {}
         pintar(); badge(); return;
@@ -27584,7 +27591,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   /* lista compacta {n,g,p,c,t} → registros que a tela entende (preço já vem pronto e arredondado do aparelho do dono) */
   function usaCat(d) {
     if (!d || !Array.isArray(d.p)) return;
-    CAT = d.p.map(function (x) { return { nome: x.n, grupo: x.g || "", precoFixo: Number(x.p) || 0, raw: Number(x.t) || 0, codigo: (x.c && x.c[0]) || "", codigos: x.c || [], fotoK: x.f || "", pk: Number(x.k) || 0, pn: Number(x.kn) || 0, e: x.e != null ? Number(x.e) : null, ed: Number(x.ed) || 0, __pub: 1 }; });
+    CAT = d.p.map(function (x) { return { nome: x.n, grupo: x.g || "", precoFixo: Number(x.p) || 0, raw: Number(x.t) || 0, codigo: (x.c && x.c[0]) || "", codigos: x.c || [], fotoK: x.f || "", pk: Number(x.k) || 0, pn: Number(x.kn) || 0, e: x.e != null ? Number(x.e) : null, ed: Number(x.ed) || 0, v: Array.isArray(x.v) ? x.v : [], vt: Number(x.vt) || 0, __pub: 1 }; });
     META = d.meta || {}; IDX = null;
   }
   if (ligado()) document.documentElement.classList.add("func-on");
@@ -27757,9 +27764,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     gravaK(KQ, resto);
   }
   async function meus(tipo) {
-    if (COD) { try { return (await rpcF("func_pub_meus", { p_codigo: COD, p_tipo: tipo })) || []; } catch (e) { return null; } }
+    var semVal = function (l) { return Array.isArray(l) && window.__valLotes ? l.filter(function (e) { return !window.__valLotes.eValidade(e); }) : l; }; /* v229 */
+    if (COD) { try { return semVal((await rpcF("func_pub_meus", { p_codigo: COD, p_tipo: tipo })) || []); } catch (e) { return null; } }
     var f = api(); if (!f) return null;
-    try { return (await f("GET", "func_envio?select=id,criado,tipo,dados,status&tipo=eq." + tipo + "&order=id.desc&limit=25")) || []; } catch (e) { return null; }
+    try { return semVal((await f("GET", "func_envio?select=id,criado,tipo,dados,status&tipo=eq." + tipo + "&order=id.desc&limit=25")) || []); } catch (e) { return null; }
   }
   function hora(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
   function aviso(t) { var o = $("fnAv"); if (o) o.remove(); o = document.createElement("div"); o.id = "fnAv"; o.textContent = t; document.body.appendChild(o); setTimeout(function () { if (o.isConnected) o.remove(); }, 3200); }
@@ -27770,6 +27778,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var ja = naFalta(x.r.nome);
     return '<div class="cd"><div class="ph"' + (!x.foto && x.fk ? ' data-fk="' + esc(x.fk) + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ')"' : "") + ">" + (x.foto ? "" : "📦") + '</div><div class="nm">' + esc(x.r.nome) + '</div><div class="gp">' + esc(x.r.grupo || "") + '</div>' + precoH(x) + (ultCod ? '<div class="co">Código ' + esc(ultCod) + "</div>" : "") +
       contaH(x) + /* v216: sem o botão PRECISA PEDIR (a contagem de estoque já resolve) */
+      (window.__valLotes ? window.__valLotes.funcH(x.r) : "") + /* v229: validade e lotes */
       '' + (x.cods.length ? "" : '<button type="button" class="bt vd" data-f="addcod">➕ ADICIONAR CÓDIGO DE BARRAS</button><div class="co">o código novo vai para a Central aprovar</div>') + "</div>"; /* v214: com código de barras não precisa do botão */
   }
   /* v215: contar estoque no próprio produto (só quanto tem) */
@@ -27943,6 +27952,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         enviaOuFila("estoque", de).then(function (ok) { var feitos = {}; L0.forEach(function (x) { feitos[norm(x.nome)] = 1; }); gravaK(KE, contas().filter(function (y) { return !feitos[norm(y.nome)]; })); if (cf0) gravaK(KEF, cf0.em); pinta(); aviso(ok ? "📤 Contagem mandada para a Central." : "📶 Sem internet: a contagem vai sozinha quando conectar."); });
       }
       else if (f === "addcod" && atual) pedeCodigo(atual);
+      else if (f === "validade" && atual && window.__valLotes) window.__valLotes.abrirFunc(atual.r, enviaOuFila, function () { pinta(); }, aviso);
       else if (f === "addman") { var fi = $("fnFi"); if (fi && fi.value.trim()) { if (!poeFalta(fi.value, "", true)) aviso("Já está na lista."); pinta(); setTimeout(function () { var x = $("fnFi"); if (x) x.focus(); }, 50); } }
       else if (f === "mandafalta") {
         var l = falta(), rc = String(lerK(KR, "") || "").trim(); if (!l.length && !rc) { aviso("Anote um produto ou escreva o recado."); return; } b.textContent = "⏳ Mandando…"; b.disabled = true;
@@ -28038,7 +28048,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   window.__modoFunc.config = abrirConfig;
   /* v209: lista compacta para o acesso por código — só nome, grupo, preço final (arredondado) e códigos */
-  window.__modoFunc.catalogo = function (fotoK) { IDX = null; return indice().map(function (x) { var o = { n: x.r.nome, g: x.r.grupo || "", p: Math.round(precoVenda(x.r) * 100) / 100, t: Number(x.r.raw) || 0 }; if (x.cods.length) o.c = x.cods; var pc = pacote(x.r); if (pc) { o.k = pc.p; o.kn = pc.n; } var es = x.r.estoque; if (es && (Number(es.atual) > 0 || Number(es.meta) > 0 || es.contadoEm)) { var ec = window.__estCalc ? window.__estCalc(x.r) : null; o.e = ec ? ec.atual : Number(es.atual) || 0; if (es.contadoEm) o.ed = Number(es.contadoEm) || 0; } if (fotoK && x.foto) { var f = fotoK(x.foto); if (f) o.f = f; } return o; }).filter(function (o) { return o.p > 0; }); };
+  window.__modoFunc.catalogo = function (fotoK) { IDX = null; return indice().map(function (x) { var o = { n: x.r.nome, g: x.r.grupo || "", p: Math.round(precoVenda(x.r) * 100) / 100, t: Number(x.r.raw) || 0 }; if (x.cods.length) o.c = x.cods; var pc = pacote(x.r); if (pc) { o.k = pc.p; o.kn = pc.n; } var es = x.r.estoque; if (es && (Number(es.atual) > 0 || Number(es.meta) > 0 || es.contadoEm)) { var ec = window.__estCalc ? window.__estCalc(x.r) : null; o.e = ec ? ec.atual : Number(es.atual) || 0; if (es.contadoEm) o.ed = Number(es.contadoEm) || 0; } if (fotoK && x.foto) { var f = fotoK(x.foto); if (f) o.f = f; } try { var vl = window.__valLotes ? window.__valLotes.compacta(x.r) : null; if (vl && vl.length) o.v = vl; var vt = window.__valLotes ? window.__valLotes.quandoMudou(x.r) : 0; if (vt) o.vt = Math.round(vt / 1000); } catch (e) {} return o; }).filter(function (o) { return o.p > 0; }); };
 
   /* v210: fotos dos produtos no acesso por código — baixa só as fotinhas que aparecem na tela e guarda no aparelho */
   var fotoDb = null, fotoPend = {}, fotoBusy = false, fotoTm = 0, fotoOff = false;
@@ -33107,7 +33117,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   function prod(nome) { var k = norm(nome), m = null; DB().forEach(function (r) { if (r && r.nome && norm(r.nome) === k && (!m || (Number(r.raw) || 0) > (Number(m.raw) || 0))) m = r; }); return m; }
   function fotoDe(nome) { var k = norm(nome), f = ""; DB().some(function (r) { if (r && r.imagem && norm(r.nome) === k) { f = r.imagem; return true; } return false; }); return f; }
   var N = 0, LISTA = [], ULT = -1;
-  async function lerNovos() { var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando."); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status,aparelho&status=eq.novo&order=id.asc&limit=50")) || []; }
+  async function lerNovos() { var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando."); var l = (await f("GET", "func_envio?select=id,criado,tipo,dados,status,aparelho&status=eq.novo&order=id.asc&limit=50")) || []; return window.__valLotes ? window.__valLotes.filtra(l, marca) : l; /* v229: validades entram sozinhas */ }
   async function lerFeitos() { var f = api(); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status,visto_em&status=neq.novo&order=id.desc&limit=20")) || []; }
   async function marca(id, st) { var f = api(); await f("PATCH", "func_envio?id=eq." + id, { status: st, visto_em: new Date().toISOString() }, { Prefer: "return=minimal" }); }
   /* v215: 📋 contagem de estoque do funcionário → atualiza sozinho o Controle de estoque do produto */
@@ -35192,6 +35202,7 @@ html.cx190-on body{overflow:hidden!important}
     if (!n) { p.validade = iso; if (lote) p.lote = lote; }
     try { if (lote && window.__lotes) window.__lotes.registrar(best, lote, iso); } catch (e) {}
     try { if (typeof window.save === "function") window.save(); else if (typeof v21Write === "function") v21Write(); } catch (e) {}
+    try { var vlL = window.__valLotes ? window.__valLotes.lotesPainel(best) : null; if (vlL) { vlL.push({ d: iso, l: String(lote || "").toUpperCase(), q: 0, por: "dono", em: Date.now() }); window.__valLotes.grava(best.nome, vlL); } } catch (e) {} /* v229: produto com lotes ganha mais um lote */
     var ev = $("ev");
     if (ev) { ev.value = iso; ev.dispatchEvent(new Event("change", { bubbles: true })); }
     return best;
@@ -35352,7 +35363,7 @@ html.cx190-on body{overflow:hidden!important}
   else document.addEventListener("DOMContentLoaded", function () { instalar(); });
 
   /* API para testes/conferência */
-  window.__validadeFotoV197api = { parse: parseValidade, abrir: abrir, produtoAtual: produtoAtual, aplicar: aplicarNoProduto };
+  window.__validadeFotoV197api = { parse: parseValidade, abrir: abrir, produtoAtual: produtoAtual, aplicar: aplicarNoProduto, lerFoto: async function (file) { var cv = await fileToCanvas(file); var T = await loadTesseract(); return parseValidade(await ocrTexto(T, cv, function () {})); } };
 })();
 </script>
 <style id="v202css">
@@ -35681,6 +35692,211 @@ html.cx190-on body{overflow:hidden!important}
   window.__enviarCaixa = { abrir: function () { ARQ = null; tela(); }, resumo: resumo };
 })();
 </script>
+<script id="validades-lotes">
+/* ===== v229: 📅 VALIDADE E LOTE — até 20 lotes por produto =====
+   - Funcionário: botão 📅 VALIDADE E LOTE no produto; vê todos os lotes; manda a lista para a Central.
+     (vai junto do envio de "estoque", em dados.validades — não precisa mudar nada no Supabase)
+   - Central: entra sozinho (igual à contagem de estoque), grava produto.validades = [{d,l,q,por,em}]
+     em todos os cadastros de mesmo nome; produto.validade/lote = o lote que vence primeiro.
+   - Painel 📅 Validade mostra cada lote separado. Editar produto mostra os lotes (➕ / 🗑️).
+   - Volta para a tela do funcionário pela lista de preços (campo "v"). ===== */
+(function () {
+  "use strict";
+  if (window.__valLotes) return;
+  var MAX = 20, KP = "sx_func_val_pend_v1", KA = "sx_val_aplicado_v1";
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  function DB() { return Array.isArray(window.db) ? window.db : []; }
+  function lerK(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function gravaK(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
+  function dias(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); if (!m) return null; var d = new Date(+m[1], +m[2] - 1, +m[3]), h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((d - h) / 86400000); }
+  function quando(n) { return n == null ? "" : n < 0 ? (n === -1 ? "venceu ontem" : "venceu há " + (-n) + " dias") : n === 0 ? "vence HOJE" : n === 1 ? "vence amanhã" : "vence em " + n + " dias"; }
+  function cor(n) { return n == null ? "g" : n <= 30 ? "r" : n <= 90 ? "y" : "g"; }
+  function bola(n) { return n == null ? "⚪" : n <= 30 ? "🔴" : n <= 90 ? "🟡" : "🟢"; }
+  function limpa(a) {
+    var vis = {}, out = [];
+    (Array.isArray(a) ? a : []).forEach(function (x) {
+      if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.d || ""))) return;
+      var o = { d: String(x.d), l: String(x.l || "").trim().toUpperCase().slice(0, 30), q: Math.max(0, Math.round(Number(x.q) || 0)) };
+      if (x.por) o.por = x.por; if (x.em) o.em = Number(x.em) || 0;
+      var k = o.d + "|" + o.l; if (vis[k]) return; vis[k] = 1; out.push(o);
+    });
+    out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.l.localeCompare(b.l); });
+    return out.slice(0, MAX);
+  }
+  /* lotes do produto: o cadastro de mesmo nome com a lista mais nova; sem lista, a validade única antiga */
+  function lotesDe(r) {
+    if (!r) return [];
+    if (r.__pub) return limpa((r.v || []).map(function (a) { return { d: a[0], l: a[1], q: a[2], por: a[3] ? "func" : "" }; }));
+    var k = norm(r.nome), best = null;
+    DB().forEach(function (x) { if (x && Array.isArray(x.validades) && norm(x.nome) === k && (!best || (Number(x.validadesEm) || 0) > (Number(best.validadesEm) || 0))) best = x; });
+    if (best) return limpa(best.validades);
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(r.validade || "")) ? [{ d: r.validade, l: String(r.lote || ""), q: 0 }] : [];
+  }
+  function quandoMudou(r) { var k = norm(r && r.nome), t = 0; DB().forEach(function (x) { if (x && Array.isArray(x.validades) && norm(x.nome) === k) t = Math.max(t, Number(x.validadesEm) || 0); }); return t; }
+  function temLista(r) { var k = norm(r && r.nome); return DB().some(function (x) { return x && Array.isArray(x.validades) && norm(x.nome) === k; }); }
+  function grava(nome, lotes, quando0) {
+    var L = limpa(lotes), k = norm(nome), n = 0, em = quando0 || Date.now();
+    DB().forEach(function (x) {
+      if (!x || norm(x.nome) !== k) return; n++;
+      x.validades = L.map(function (o) { return Object.assign({}, o); }); x.validadesEm = em;
+      x.validade = L.length ? L[0].d : ""; x.lote = L.length ? L[0].l : "";
+    });
+    if (n) { try { if (typeof window.save === "function") window.save(); } catch (e) {} }
+    return n;
+  }
+  function compacta(r) { return lotesDe(r).map(function (o) { var a = [o.d, o.l || "", o.q || 0]; if (o.por === "func") a.push(1); return a; }); }
+
+  /* ================= FUNCIONÁRIO ================= */
+  function pend() { var p = lerK(KP, {}); return p && typeof p === "object" ? p : {}; }
+  function lotesFunc(r) {
+    var base = lotesDe(r), p = pend()[norm(r.nome)];
+    if (!p) return { L: base, pend: false };
+    var igual = JSON.stringify(limpa(p.lotes).map(function (o) { return [o.d, o.l, o.q]; })) === JSON.stringify(base.map(function (o) { return [o.d, o.l, o.q]; }));
+    var vt = (Number(r.vt) || 0) * 1000; /* a Central já gravou depois deste envio (ou mudou a lista) */
+    if (igual || (vt && vt >= (p.em || 0) - 600000) || Date.now() - (p.em || 0) > 7 * 86400000) { var pp = pend(); delete pp[norm(r.nome)]; gravaK(KP, pp); return { L: base, pend: false }; }
+    return { L: limpa(p.lotes), pend: true };
+  }
+  function funcH(r) {
+    var o = lotesFunc(r), L = o.L;
+    var h = '<button type="button" class="bt vl-bt" data-f="validade">📅 VALIDADE E LOTE</button>';
+    if (L.length) {
+      h += '<div class="vl-box"><div class="vl-h">📅 Validades · ' + L.length + (L.length === 1 ? " lote" : " lotes") + (o.pend ? ' <span class="vl-pd">📤 esperando a Central</span>' : "") + "</div>" +
+        L.map(function (x) { var n = dias(x.d); return '<div class="vl-lt ' + cor(n) + '"><div>' + bola(n) + " " + br(x.d) + " · " + (x.l ? "lote " + esc(x.l) : "sem lote") + "<small>" + quando(n) + "</small></div><b>" + (x.q ? x.q + " un" : "—") + "</b></div>"; }).join("") + "</div>";
+    }
+    return h;
+  }
+  var CSS = ".vl-bt{background:#0c2340 !important;border:2px solid #3b82f6 !important;color:#fff !important}" +
+    ".vl-box{background:#0a1220;border:1px solid #1e3a5f;border-radius:14px;padding:9px;margin-top:10px;text-align:left}.vl-h{font-weight:900;font-size:14px;margin-bottom:4px}.vl-pd{font-size:11.5px;color:#93c5fd;font-weight:700}" +
+    ".vl-lt{display:flex;justify-content:space-between;gap:6px;border-radius:10px;padding:7px 8px;margin-top:5px;font-size:13.5px;border:1px solid}.vl-lt small{display:block;opacity:.8;font-size:11.5px}.vl-lt b{white-space:nowrap}" +
+    ".vl-lt.r{background:#1a0808;border-color:#7a2a2a}.vl-lt.y{background:#1a0f05;border-color:#7a4b1f}.vl-lt.g{background:#07140c;border-color:#1f5f3a}" +
+    "#vlSh{position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,.78);display:flex;align-items:flex-end;justify-content:center;font-family:inherit;color:#eaf0f8}" +
+    "#vlSh .bx{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#0b111c;border:1.5px solid #3b82f6;border-radius:18px 18px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 14px);box-sizing:border-box}" +
+    "#vlSh h3{margin:0;font-size:19px}#vlSh .sb{font-size:13px;color:#94a3b8;margin-bottom:8px}#vlSh .rw{display:grid;grid-template-columns:1.35fr 1fr .7fr;gap:6px}#vlSh label{display:block;font-size:12px;color:#94a3b8;margin:6px 0 3px}" +
+    "#vlSh input{width:100%;box-sizing:border-box;background:#0d1420;border:1px solid #334155;border-radius:10px;padding:11px 8px;color:#fff;font-size:15px;font-family:inherit}" +
+    "#vlSh button{width:100%;padding:13px 8px;border-radius:12px;border:1px solid #475569;background:#111827;color:#e2e8f0;font-weight:900;font-size:15px;font-family:inherit;margin-top:8px}" +
+    "#vlSh button.az{background:#0c2340 !important;border:2px solid #3b82f6 !important;color:#fff !important}#vlSh button.vd{background:#15803d !important;border-color:#22c55e !important;color:#fff !important}" +
+    "#vlSh .ln{display:flex;align-items:center;gap:6px;background:#0d1420;border:1px solid #1e293b;border-radius:10px;padding:8px;margin-top:5px;font-size:13.5px}#vlSh .ln span{flex:1}#vlSh .ln.nv{border-color:#3b82f6}" +
+    "#vlSh .ln button{width:auto;margin:0;padding:6px 10px;font-size:16px}#vlSh .ct{font-size:12px;color:#93c5fd;text-align:right;margin-top:4px}#vlSh .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#vlSh .msg{font-size:12.5px;color:#fcd34d;margin-top:6px}" +
+    "#vlEd{margin:10px 0 4px;background:#0a1220;border:1px solid #1e3a5f;border-radius:12px;padding:9px;color:#eaf0f8}#vlEd .vl-h{font-weight:900;font-size:14px}#vlEd .ln{display:flex;align-items:center;gap:6px;background:#0d1420;border:1px solid #1e293b;border-radius:9px;padding:7px;margin-top:5px;font-size:13px}#vlEd .ln span{flex:1}" +
+    "#vlEd .ln button{padding:4px 9px;border-radius:8px;border:1px solid #475569;background:#111827;color:#fff}#vlEd .rw{display:grid;grid-template-columns:1.35fr 1fr .7fr;gap:6px;margin-top:8px}#vlEd input{width:100%;box-sizing:border-box;background:#0d1420;border:1px solid #334155;border-radius:9px;padding:9px 6px;color:#fff;font-size:14px}" +
+    "#vlEd .ad{width:100%;margin-top:6px;padding:11px;border-radius:10px;border:2px solid #3b82f6;background:#0c2340;color:#fff;font-weight:900;font-size:14px}#vlEd small{color:#94a3b8;font-size:11.5px}";
+  function css() { if ($("vlCss")) return; var s = document.createElement("style"); s.id = "vlCss"; s.textContent = CSS; document.head.appendChild(s); }
+  css();
+  function hojeISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function abrirFunc(r, envia, repinta, aviso) {
+    if (!r) return;
+    var L = lotesFunc(r).L.map(function (o) { return Object.assign({}, o); }), novos = {}, msg = "";
+    var o = $("vlSh"); if (o) o.remove(); o = document.createElement("div"); o.id = "vlSh"; o.style.setProperty("display", "flex", "important"); document.body.appendChild(o);
+    function pinta() {
+      o.innerHTML = '<div class="bx"><h3>📅 Validade e lote</h3><div class="sb">' + esc(r.nome) + "</div>" +
+        '<div class="rw"><div><label>Validade</label><input type="date" id="vlD" min="2020-01-01"></div><div><label>Lote (se tiver)</label><input type="text" id="vlL" maxlength="30" autocomplete="off"></div><div><label>Qtd</label><input type="number" id="vlQ" min="0" inputmode="numeric"></div></div>' +
+        (msg ? '<div class="msg">' + esc(msg) + "</div>" : "") +
+        '<button type="button" class="az" data-v="add">➕ ADICIONAR ESTE LOTE</button>' +
+        (window.__validadeFotoV197api && window.__validadeFotoV197api.lerFoto ? '<button type="button" data-v="foto">📸 LER A DATA PELA FOTO</button><input type="file" accept="image/*" capture="environment" id="vlF" style="display:none">' : "") +
+        '<div style="margin-top:12px;font-weight:900;font-size:14px">Lotes deste produto</div>' +
+        (L.length ? L.map(function (x, i) { var n = dias(x.d); return '<div class="ln' + (novos[x.d + "|" + x.l] ? " nv" : "") + '"><span>' + (novos[x.d + "|" + x.l] ? "🆕" : bola(n)) + " " + br(x.d) + " · " + (x.l ? esc(x.l) : "sem lote") + (x.q ? " · " + x.q + " un" : "") + '</span><button type="button" data-x="' + i + '">🗑️</button></div>'; }).join("") : '<div class="sb" style="margin-top:6px">Nenhum lote ainda.</div>') +
+        '<div class="ct">' + L.length + " de " + MAX + " lotes</div>" +
+        '<div class="two"><button type="button" class="vd" data-v="env">✅ ENVIAR PARA O JOEL</button><button type="button" data-v="x">FECHAR</button></div></div>';
+    }
+    pinta();
+    o.addEventListener("change", function (e) {
+      if (e.target.id !== "vlF" || !e.target.files || !e.target.files[0]) return;
+      var f = e.target.files[0]; msg = "⏳ lendo a foto… (na primeira vez baixa o leitor, precisa de internet)"; pinta();
+      window.__validadeFotoV197api.lerFoto(f).then(function (rp) {
+        msg = rp && rp.validade ? "Achei " + br(rp.validade) + (rp.lote ? " · lote " + rp.lote : "") + ". Confira e toque em ➕ ADICIONAR." : "Não consegui ler a data. Digite a data acima.";
+        pinta(); if (rp && rp.validade) { $("vlD").value = rp.validade; if (rp.lote) $("vlL").value = rp.lote; }
+      }).catch(function () { msg = "Não consegui ler a foto. Digite a data acima."; pinta(); });
+    });
+    o.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.x != null) { L.splice(+b.dataset.x, 1); msg = ""; pinta(); return; }
+      var v = b.dataset.v;
+      if (v === "x") { o.remove(); return; }
+      if (v === "foto") { var fi = $("vlF"); if (fi) fi.click(); return; }
+      if (v === "add") {
+        var d = ($("vlD").value || "").trim(), l = ($("vlL").value || "").trim().toUpperCase(), q = Math.max(0, Math.round(Number($("vlQ").value) || 0));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { msg = "Coloque a data de validade (dia/mês/ano)."; pinta(); return; }
+        if (L.length >= MAX) { msg = "Já tem " + MAX + " lotes. Apague um (🗑️) para colocar outro."; pinta(); return; }
+        var ja = L.filter(function (x) { return x.d === d && (x.l || "") === l; })[0];
+        if (ja) { ja.q = q || ja.q; msg = "Esse lote já estava na lista: atualizei a quantidade."; }
+        else { L.push({ d: d, l: l, q: q, por: "func", em: Date.now() }); novos[d + "|" + l] = 1; msg = dias(d) < 0 ? "⚠️ Essa data já venceu — confira." : ""; }
+        L = limpa(L); pinta(); return;
+      }
+      if (v === "env") {
+        var lot = limpa(L), pp = pend(); pp[norm(r.nome)] = { lotes: lot, em: Date.now() }; gravaK(KP, pp);
+        var dados = { itens: [], validades: [{ nome: r.nome, grupo: r.grupo || "", lotes: lot }] };
+        o.remove(); try { repinta && repinta(); } catch (er) {}
+        Promise.resolve(envia("estoque", dados)).then(function (ok) { try { aviso && aviso(ok ? "📤 Validades mandadas para a Central (" + lot.length + (lot.length === 1 ? " lote)" : " lotes)") : "📶 Sem internet: as validades vão sozinhas quando voltar."); } catch (er) {} });
+      }
+    });
+  }
+  function eValidade(e) { return !!(e && e.dados && Array.isArray(e.dados.validades)); }
+
+  /* ================= CENTRAL (aparelho do dono) ================= */
+  function filtra(lst, marca) {
+    if (!Array.isArray(lst)) return lst;
+    var ap = lerK(KA, {}), feitos = [], novo = false;
+    lst.forEach(function (e) {
+      if (!eValidade(e)) return;
+      if (!ap[e.id]) {
+        var t = new Date(e.criado).getTime() || Date.now();
+        e.dados.validades.forEach(function (v) { var lot = limpa((v.lotes || []).map(function (o) { return Object.assign({}, o, { por: o.por || "func", em: o.em || t }); })); if (grava(v.nome, lot, t)) feitos.push(v.nome); });
+        ap[e.id] = Date.now(); novo = true;
+      }
+      try { marca && Promise.resolve(marca(e.id, "aprovado")).catch(function () {}); } catch (er) {}
+    });
+    if (novo) { var ks = Object.keys(ap); if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(function (k) { delete ap[k]; }); gravaK(KA, ap); try { (window.renderListOnly || window.render)(); } catch (er) {} }
+    if (feitos.length) toast("📅 Validades do funcionário", feitos.length + (feitos.length === 1 ? " produto atualizado: " : " produtos atualizados: ") + feitos.slice(0, 4).join(", ") + (feitos.length > 4 ? "…" : ""));
+    return lst.filter(function (e) { return !eValidade(e); });
+  }
+  function toast(t, x) {
+    var o = $("vlToast"); if (o) o.remove(); o = document.createElement("div"); o.id = "vlToast";
+    o.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:2147483500;max-width:520px;margin:0 auto;background:#0c2340;border:2px solid #3b82f6;border-radius:14px;padding:12px;color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #000a";
+    o.innerHTML = "<b>" + esc(t) + "</b><br>" + esc(x); document.body.appendChild(o); o.onclick = function () { o.remove(); };
+    setTimeout(function () { if (o.isConnected) o.remove(); }, 9000);
+  }
+  /* painel: um item por lote */
+  function lotesPainel(p) { return temLista(p) ? lotesDe(p) : null; }
+  function tira(id, lk) {
+    var r = DB().filter(function (x) { return x && String(x.id) === String(id); })[0]; if (!r) return false;
+    var L = lotesDe(r).filter(function (o) { return o.d + "|" + o.l !== lk; }); grava(r.nome, L); return true;
+  }
+  /* Editar produto: lotes do produto aberto */
+  var edId = null;
+  function produtoAberto() { try { return window.__validadeFotoV197api ? window.__validadeFotoV197api.produtoAtual() : null; } catch (e) { return null; } }
+  function pintaEd() {
+    var ev = $("ev"); if (!ev) return; var r = produtoAberto(); edId = r ? String(r.id) : null;
+    var box = $("vlEd"); if (!box) { box = document.createElement("div"); box.id = "vlEd"; var ref = $("valFotoBtn") || ev; ref.parentNode.insertBefore(box, ref.nextSibling); }
+    if (!r) { box.innerHTML = ""; box.style.display = "none"; return; }
+    box.style.display = "";
+    var L = lotesDe(r);
+    box.innerHTML = '<div class="vl-h">📅 ' + (L.length ? L.length + (L.length === 1 ? " lote" : " lotes") : "Lotes") + ' <small>(até ' + MAX + ")</small></div>" +
+      L.map(function (x) { var n = dias(x.d); return '<div class="ln"><span>' + bola(n) + " " + br(x.d) + " · " + (x.l ? esc(x.l) : "sem lote") + (x.q ? " · " + x.q + " un" : "") + (x.por === "func" ? " · 👷" : "") + '</span><button type="button" data-vk="' + esc(x.d + "|" + x.l) + '">🗑️</button></div>'; }).join("") +
+      '<div class="rw"><input type="date" id="vlEdD"><input type="text" id="vlEdL" placeholder="lote" maxlength="30"><input type="number" id="vlEdQ" placeholder="qtd" min="0"></div><button type="button" class="ad" data-vk="+">➕ ADICIONAR LOTE</button>';
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#vlEd [data-vk]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var r = produtoAberto(); if (!r) return; var L = lotesDe(r), k = b.getAttribute("data-vk");
+    if (k === "+") {
+      var d = ($("vlEdD").value || "").trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { alert("Coloque a data de validade."); return; }
+      if (L.length >= MAX) { alert("Já tem " + MAX + " lotes. Apague um para colocar outro."); return; }
+      L.push({ d: d, l: ($("vlEdL").value || "").trim().toUpperCase(), q: Math.round(Number($("vlEdQ").value) || 0), por: "dono", em: Date.now() });
+    } else L = L.filter(function (o) { return o.d + "|" + o.l !== k; });
+    grava(r.nome, L); var ev = $("ev"); var L2 = lotesDe(r); if (ev) ev.value = L2.length ? L2[0].d : "";
+    pintaEd(); try { window.dispatchEvent(new Event("sx-validade")); } catch (er) {}
+  }, true);
+  setInterval(function () {
+    var m = $("editModal"); if (!m || getComputedStyle(m).display === "none") { edId = null; return; }
+    var r = produtoAberto(), id = r ? String(r.id) : null; if (id !== edId || !$("vlEd")) pintaEd();
+  }, 700);
+
+  window.__valLotes = { quandoMudou: quandoMudou, MAX: MAX, lotesDe: lotesDe, grava: grava, compacta: compacta, funcH: funcH, abrirFunc: abrirFunc, filtra: filtra, eValidade: eValidade, lotesPainel: lotesPainel, tira: tira, limpa: limpa };
+})();
+</script>
 <script id="libera-memoria">
 /* ===== v227: LIBERA A MEMÓRIA PRINCIPAL (localStorage) =====
    Quando ela enche, a Caixa do Claude, os pedidos e o login da nuvem deixam de salvar.
@@ -35753,7 +35969,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "228", DATA = "14/12/2026";
+  var VER = "229", DATA = "14/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   function poe() {
     var m = document.getElementById("navMore"); if (!m) return;
