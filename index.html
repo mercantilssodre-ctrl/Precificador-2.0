@@ -31561,7 +31561,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       nodes += '<div class="nd" data-k="' + it.k + '" style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + 'px"><div class="sq">' + it.e + (bd ? '<span class="bd">' + bd + '</span>' : "") + '</div><b>' + it.n + '</b></div>';
     });
     svg += "</svg>";
-    h += svg + '<div class="cen" style="left:' + cx + "px;top:" + cy + 'px"><i>🏷️</i><b>Menu</b><small>' + T[1] + '</small></div>' + nodes + '<div class="hint">toque fora para fechar · deslize para trocar</div>';
+    h += svg + '<div class="cen" style="left:' + cx + "px;top:" + cy + 'px"><i>🏷️</i><b>Menu</b><small>' + T[1] + '</small></div>' + nodes + '<div class="hint">toque fora para fechar · deslize para trocar' + (window.__APP_VER ? '<br><span style="opacity:.75">Versão ' + window.__APP_VER + " · " + (window.__APP_VER_DATA || "") + "</span>" : "") + '</div>';
     ov.innerHTML = h;
   }
   function cria() {
@@ -35558,6 +35558,20 @@ html.cx190-on body{overflow:hidden!important}
   }
   instalar(); var k = 0, iv = setInterval(function () { instalar(); if (++k > 30) clearInterval(iv); }, 1000);
   window.__diasBoleto = { abrir: abrir, sugerir: sugerir, estado: S, mensagem: mensagem, melhores: melhores, foto: foto };
+})();
+</script>
+<script id="versao-app">
+/* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
+(function () {
+  var VER = "223", DATA = "14/12/2026";
+  window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
+  function poe() {
+    var m = document.getElementById("navMore"); if (!m) return;
+    var v = document.getElementById("appVersao");
+    if (!v) { v = document.createElement("div"); v.id = "appVersao"; v.style.cssText = "grid-column:1/-1;text-align:center;font-size:11.5px;color:#64748b;padding:6px 0 0;border-top:1px solid #1e293b;margin-top:2px;pointer-events:none"; v.textContent = "Versão " + VER + " · " + DATA; }
+    if (m.lastElementChild !== v) m.appendChild(v);
+  }
+  poe(); setInterval(poe, 2000);
 })();
 </script>
 </body>
