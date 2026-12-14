@@ -35681,10 +35681,58 @@ html.cx190-on body{overflow:hidden!important}
   window.__enviarCaixa = { abrir: function () { ARQ = null; tela(); }, resumo: resumo };
 })();
 </script>
+<script id="libera-memoria">
+/* ===== v227: LIBERA A MEMÓRIA PRINCIPAL (localStorage) =====
+   Quando ela enche, a Caixa do Claude, os pedidos e o login da nuvem deixam de salvar.
+   Aqui guardas que o app não usa no dia a dia (cópia dos produtos apagados e dados da versão antiga v18)
+   são MOVIDAS para o IndexedDB "sx_ls_arquivo" (nada é apagado: primeiro copia, depois tira daqui). ===== */
+(function () {
+  "use strict";
+  if (window.__liberaMemoria) return;
+  var IDB = "sx_ls_arquivo", ST = "k";
+  function tam(k) { try { return (localStorage.getItem(k) || "").length; } catch (e) { return 0; } }
+  function chaves() { var a = []; try { for (var i = 0; i < localStorage.length; i++) a.push(localStorage.key(i)); } catch (e) {} return a; }
+  function abre() { return new Promise(function (ok, no) { try { var r = indexedDB.open(IDB, 1); r.onupgradeneeded = function () { r.result.createObjectStore(ST); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; } catch (e) { no(e); } }); }
+  function alvos() {
+    var catOk = Array.isArray(window.db) && window.db.length > 50;
+    return chaves().filter(function (k) {
+      if (!k) return false;
+      if (k === "sodre_catalogo_v21_last_deleted" || k === "sodre_catalogo_v21_auto_snapshot") return true;
+      if (catOk && k.indexOf("sodre_v18_") === 0) return true; /* versão antiga: o catálogo já está no IndexedDB */
+      return false;
+    }).filter(function (k) { return tam(k) > 0; });
+  }
+  async function mover() {
+    var ks = alvos(); if (!ks.length || !window.indexedDB) return { movidas: [], livre: 0 };
+    var d = await abre(), feito = [], livre = 0;
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i], v; try { v = localStorage.getItem(k); } catch (e) { continue; }
+      if (v == null) continue;
+      var ok = await new Promise(function (res) { try { var t = d.transaction(ST, "readwrite"); t.objectStore(ST).put({ v: v, em: Date.now() }, k + "@" + Date.now()); t.oncomplete = function () { res(true); }; t.onerror = t.onabort = function () { res(false); }; } catch (e) { res(false); } });
+      if (ok) { try { localStorage.removeItem(k); feito.push(k); livre += v.length; } catch (e) {} }
+    }
+    return { movidas: feito, livre: livre };
+  }
+  function cabe(n) { var k = "__sx_teste_espaco"; try { localStorage.setItem(k, new Array(n + 1).join("x")); localStorage.removeItem(k); return true; } catch (e) { try { localStorage.removeItem(k); } catch (e2) {} return false; } }
+  function maiores(n) { return chaves().map(function (k) { return [k, tam(k)]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 6); }
+  window.__liberaMemoria = { mover: mover, maiores: maiores, cabe: cabe };
+  setTimeout(function () {
+    mover().then(function (r) {
+      if (r.movidas.length) try { console.log("[memória] liberados", Math.round(r.livre / 1024), "KB:", r.movidas.join(", ")); } catch (e) {}
+      if (!cabe(200000)) {
+        var avisado = 0; try { avisado = +sessionStorage.getItem("sx_mem_aviso") || 0; } catch (e) {}
+        if (avisado) return; try { sessionStorage.setItem("sx_mem_aviso", "1"); } catch (e) {}
+        alert("⚠️ A memória principal do aparelho continua cheia.\nTire um print desta mensagem e mande para o Claude.\n\n" +
+          maiores(6).map(function (x) { return "• " + x[0] + " — " + Math.round(x[1] / 1024) + " KB"; }).join("\n"));
+      }
+    }).catch(function () {});
+  }, 6000);
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "226", DATA = "14/12/2026";
+  var VER = "227", DATA = "14/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   function poe() {
     var m = document.getElementById("navMore"); if (!m) return;
