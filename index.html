@@ -25233,7 +25233,7 @@ window.__boleto = __boleto;
 
   /* ---------- margem de 1 em 1 (30% a 100%) com ✨ nos preços redondos (,00 e ,50) ---------- */
   /* v230: ✏️ OUTRA % — digitar qualquer margem (o funcionário vê o preço com ela) */
-  function outraMargem(r, c, m0) {
+  function outraMargem(r, c, m0, fim) {
     var o = document.getElementById("mgSh"); if (o) o.remove();
     o = document.createElement("div"); o.id = "mgSh";
     o.style.cssText = "position:fixed;inset:0;z-index:2147483300;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;font-family:inherit;color:#eaf0f8";
@@ -25254,7 +25254,7 @@ window.__boleto = __boleto;
       var b = e.target.closest("[data-mg]"); if (!b) return;
       if (b.getAttribute("data-mg") === "x") { o.remove(); return; }
       var n = val(); if (!n) { mostra(); return; }
-      o.remove(); window.chooseMargin(n, String(r.id), false);
+      o.remove(); if (typeof fim === "function") { fim(n); return; } window.chooseMargin(n, String(r.id), false);
       try { (window.renderListOnly || window.render)(); } catch (er) {}
     });
   }
@@ -25344,14 +25344,15 @@ window.__boleto = __boleto;
       var mp = card.querySelector(".home-recent-margins"); if (!mp || mp.__tx || !sum) return; mp.__tx = 1;
       var grid = mp.querySelector(".home-margin-grid"); if (!grid) return;
       var strip = document.createElement("div"); strip.className = "tx-strip";
-      var lbl = document.createElement("div"); lbl.className = "tx-mlbl"; lbl.innerHTML = "<span>MARGEM · arraste ↔ de 30% a 100%</span>";
+      var lbl = document.createElement("div"); lbl.className = "tx-mlbl"; lbl.innerHTML = "<span>MARGEM · arraste ↔ de 30% a 300% e toque</span>";
       sum.after(lbl); lbl.after(strip); mp.classList.add("tx-moved"); strip.appendChild(mp);
       try {
         var c0 = custoDe(p), pm0 = margemDe(p);
         if (c0 > 0) {
           var st0 = estrelas(c0); grid.innerHTML = "";
-          PCS.forEach(function (pc) {
-            var cell = document.createElement("div"); cell.className = "home-margin-value" + (pc === pm0 ? " active" : "") + (st0[pc] ? " tx-star" : ""); cell.setAttribute("role", "button"); cell.tabIndex = 0;
+          var PCSh = PCS.indexOf(pm0) < 0 && pm0 >= 1 && pm0 <= 1000 ? PCS.concat([pm0]).sort(function (a, b) { return a - b; }) : PCS; /* v231: margem digitada aparece na faixa */
+          PCSh.forEach(function (pc) {
+            var cell = document.createElement("div"); cell.className = "home-margin-value" + (pc === pm0 ? " active" : "") + (st0[pc] ? " tx-star" : ""); cell.setAttribute("role", "button"); cell.tabIndex = 0; cell.__pc = pc;
             cell.innerHTML = '<span class="home-margin-percent">+' + pc + "%" + (st0[pc] ? " ✨" : "") + '</span><b class="home-margin-price">R$ ' + br(precoPc(c0, pc)) + "</b>";
             cell.addEventListener("click", function (ev) {
               ev.stopPropagation(); p.margemSelecionada = pc;
@@ -25362,6 +25363,20 @@ window.__boleto = __boleto;
             });
             grid.appendChild(cell);
           });
+          /* v231: ✏️ OUTRA % também na tela do produto pesquisado */
+          var ou = document.createElement("div"); ou.className = "home-margin-value tx-outra"; ou.setAttribute("role", "button"); ou.tabIndex = 0; ou.style.cssText = "border-color:#3b82f6;background:#0c2340";
+          ou.innerHTML = '<span class="home-margin-percent">✏️ OUTRA %</span><b class="home-margin-price">digitar</b>';
+          ou.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            outraMargem(p, c0, margemDe(p), function (n) {
+              p.margemSelecionada = n; try { if (typeof v21Write === "function") v21Write(); } catch (e) {}
+              try { if (card.__sxUpdate) card.__sxUpdate(n); } catch (e) {}
+              var ac = null; Array.prototype.forEach.call(grid.querySelectorAll(".home-margin-value"), function (x) { var on = x.__pc === n; x.classList.toggle("active", on); if (on) ac = x; });
+              if (!ac) { var cell = document.createElement("div"); cell.className = "home-margin-value active"; cell.__pc = n; cell.innerHTML = '<span class="home-margin-percent">+' + n + '%</span><b class="home-margin-price">R$ ' + br(precoPc(c0, n)) + "</b>"; var nx = null; Array.prototype.forEach.call(grid.querySelectorAll(".home-margin-value"), function (x) { if (!nx && x.__pc > n) nx = x; }); grid.insertBefore(cell, nx || ou); }
+              setTimeout(function () { if (grid.__centra) grid.__centra(); }, 30);
+            });
+          });
+          grid.appendChild(ou);
         }
       } catch (e) {}
       faixa(strip, grid, grid.querySelector(".home-margin-value.active"));
@@ -36057,7 +36072,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "231", DATA = "14/12/2026";
+  var VER = "232", DATA = "14/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
