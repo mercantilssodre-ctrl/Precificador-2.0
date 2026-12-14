@@ -16958,6 +16958,7 @@ var __photoMem = new Map();
     if(!source.length){host.classList.remove('is-changing');host.textContent='';host.appendChild(create('span','home-recent-empty','Ainda não há produtos com foto no catálogo.'));return}
     var draw=function(){host.textContent='';var count=selectedSearch?1:Math.min(VISIBLE_COUNT,source.length);host.classList.toggle('single-photo-card',count===1);
       for(var j=0;j<count;j++){var e=selectedSearch?source[0]:source[(offset+j)%source.length];host.appendChild(makeCard(e,j))}
+      try{if(selectedSearch&&window.__vistos)window.__vistos.mostrou(selectedSearch.latest,host)}catch(x){}
       host.classList.remove('is-changing');host.classList.add('is-visible');
     };
     if(animate&&!reducedMotion()&&host.children.length){host.classList.remove('is-visible');host.classList.add('is-changing');clearTimeout(transitionTimer);transitionTimer=setTimeout(draw,160)}else draw();
@@ -27254,8 +27255,13 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         if (c0 > 0 && c1 / c0 > 0.6 && c1 / c0 < 1.6 && Math.abs(c1 / c0 - 1) > 0.03) et.push({ id: String(r.id), r: r, de: venda(h[1]), para: venda(r), foto: foto.get(k) || foto.get("N\u0001" + norm(r.nome)) || "" });
       }
     });
+    try { (window.__vistos ? window.__vistos.lista() : []).forEach(function (v) {
+      var k = String(v.g || "") + "\u0001" + norm(v.n), h = hist.get(k); if (!h || !h.length || vistos[k]) return; vistos[k] = 1;
+      ult.push({ r: h[0], prev: h.length > 1 ? custo(h[1]) : null, foto: foto.get(k) || foto.get("N\u0001" + norm(h[0].nome)) || "", visto: v.t });
+    }); } catch (e) {}
+    var nVis = ult.length;
     rows.forEach(function (r) {
-      var k = String(r.grupo || "") + "\u0001" + norm(r.nome); if (vistos[k] || ult.length >= 30) return; vistos[k] = 1;
+      var k = String(r.grupo || "") + "\u0001" + norm(r.nome); if (vistos[k] || ult.length >= 30 + nVis) return; vistos[k] = 1;
       var h = hist.get(k); ult.push({ r: r, prev: h.length > 1 ? custo(h[1]) : null, foto: foto.get(k) || foto.get("N\u0001" + norm(r.nome)) || "" });
     });
     var lista = ordem.map(function (g) { return notas[g]; }).sort(function (a, b) { return b.t - a.t; });
@@ -27292,7 +27298,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     ".ti2-lr{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #16233f;cursor:pointer}.ti2-lr:first-child{border-top:0}.ti2-lr img,.ti2-ph{width:68px;height:68px;border-radius:11px;object-fit:cover;background:#000;flex:0 0 auto;display:grid;place-items:center;font-size:20px}" +
     ".ti2-li{flex:1;min-width:0}.ti2-ln{font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}.ti2-lg{font-size:10px;color:#8ea3c7;margin:1px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".ti2-lv{text-align:right;flex:0 0 auto}.ti2-lv small{display:block;font-size:10px;color:#8ea3c7}.ti2-lv b{color:#4ade80;font-size:15px}" +
-    ".ti2-em{font-style:normal;font-weight:800;font-size:10px;border-radius:10px;padding:1px 6px;display:inline-block}.ti2-up{background:#3b1414;color:#fca5a5}.ti2-dn{background:#0f3220;color:#86efac}.ti2-eq{background:#1c2740;color:#9cb2d8}.ti2-nw{background:#13213d;color:#9cc7ff}" +
+    ".ti2-em{font-style:normal;font-weight:800;font-size:10px;border-radius:10px;padding:1px 6px;display:inline-block}.ti2-up{background:#3b1414;color:#fca5a5}.ti2-dn{background:#0f3220;color:#86efac}.ti2-eq{background:#1c2740;color:#9cb2d8}.ti2-nw{background:#13213d;color:#9cc7ff}.ti2-vi{background:#0b2a3d;color:#38bdf8;border:1px solid #1d6b94}" +
     "#ti2Et{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center}#ti2Et .bx{width:100%;max-width:520px;max-height:86vh;overflow-y:auto;background:#0b1424;border:1px solid #2a3d66;border-radius:20px 20px 0 0;padding:14px;color:#e8eefc}" +
     "#ti2Et h3{margin:0 0 4px;font-size:18px}#ti2Et p{margin:0 0 10px;color:#9cb2d8;font-size:13px}.ti2-tr{display:flex;align-items:center;gap:10px;background:#111d36;border:1px solid #233761;border-radius:12px;padding:7px;margin-bottom:6px}.ti2-tr.ok{opacity:.5}.ti2-tr.ok .ti2-ln{text-decoration:line-through}" +
     ".ti2-ck{width:36px;height:36px;border-radius:10px;border:2px solid #4b6cb7;background:transparent;color:#06210f;font-weight:900;font-size:18px;flex:0 0 auto}.ti2-tr.ok .ti2-ck{background:#4ade80;border-color:#4ade80}" +
@@ -27363,7 +27369,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (gi >= gl.length) gi = 0;
     var tot = D.notas.reduce(function (s, x) { return s + x.t; }, 0), np = D.notas.reduce(function (s, x) { return s + x.n; }, 0);
     var nr = D.notas.length ? D.notas.map(function (x) { var im = th(G[x.g], 160); return '<div class="ti2-nr" data-g="' + esc(x.g) + '"><div class="ti2-ni"' + (im ? ' style="background-image:url(' + im + ')"' : "") + ">" + (im ? "" : "🏢") + '</div><div class="ti2-nt"><b>' + esc(x.g) + "</b><small>" + x.n + " produto" + (x.n > 1 ? "s" : "") + '</small></div><div class="ti2-nv">' + br(x.t) + "</div></div>"; }).join("") : '<div class="ti2-vz">Nenhuma nota lançada hoje ainda.</div>';
-    var lr = D.ult.map(function (x, i) { var r = x.r; return '<div class="ti2-lr" data-i="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto, 220) + '">' : '<div class="ti2-ph">📦</div>') + '<div class="ti2-li"><div class="ti2-ln">' + esc(r.nome) + '</div><div class="ti2-lg">' + esc(r.grupo) + " · " + esc(diaTxt(r).slice(0, 5)) + " · " + (Number(r.qtd) || 0).toLocaleString("pt-BR") + " un</div>" + varTxt(x) + '</div><div class="ti2-lv"><small>custo ' + br(custo(r)) + "</small><b>" + br(venda(r)) + "</b></div></div>"; }).join("");
+    var lr = D.ult.map(function (x, i) { var r = x.r; return '<div class="ti2-lr" data-i="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto, 220) + '">' : '<div class="ti2-ph">📦</div>') + '<div class="ti2-li"><div class="ti2-ln">' + esc(r.nome) + '</div><div class="ti2-lg">' + esc(r.grupo) + " · " + esc(diaTxt(r).slice(0, 5)) + " · " + (Number(r.qtd) || 0).toLocaleString("pt-BR") + " un</div>" + (x.visto ? '<em class="ti2-em ti2-vi">🔎 ' + (window.__vistos ? window.__vistos.quando(x.visto) : "visto") + "</em>" : varTxt(x)) + '</div><div class="ti2-lv"><small>custo ' + br(custo(r)) + "</small><b>" + br(venda(r)) + "</b></div></div>"; }).join("");
     var scs = [].map.call(box.querySelectorAll(".ti2-sc"), function (x) { return x.scrollTop; });
     box.innerHTML = avisos() +
       '<div class="ti2-card ti2-c1"><div class="ti2-h"><div class="e169c"><i><b data-e169="p">—</b> itens</i><i><b data-e169="g">—</b> grupos</i><i class="sf"><b data-e169="s">—</b> sem foto</i></div><span><button type="button" class="ti2-tm">⏱ ' + tempo() + 's</button></span></div><div class="ti2-gs" id="ti2Gs"></div><div class="ti2-dots" id="ti2Dots"></div></div>' +
@@ -27854,15 +27860,15 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (naoAchou) {
       h = '<div class="cd"><div style="font-size:54px">▦</div><div class="nm" style="font-size:21px;margin-top:6px">Código não cadastrado</div><div class="cn">' + esc(naoAchou) + '</div><div class="gp">Sabe qual produto é esse?</div><button type="button" class="bt vd" data-f="ligar">🔗 LIGAR A UM PRODUTO</button><button type="button" class="bt cz" data-f="scan">▦ LER OUTRO CÓDIGO</button></div>';
     } else if (atual || q) {
-      if (atual) h += cartao(atual);
+      if (atual) { h += cartao(atual); try { window.__vistos && window.__vistos.mostrou(atual.r, null, "f"); } catch (e) {} }
       if (lista.length) h += (atual ? '<div class="tt">Outros parecidos</div>' : "") + lista.map(item).join("");
       if (!atual && !lista.length) h = '<div class="vz">Nenhum produto encontrado.</div>';
     } else if (aba === "grupos") {
       if (grupoSel) { var tudo = grupoSel === "*"; lista = indice().filter(function (x) { return tudo || (x.r.grupo || "SEM GRUPO") === grupoSel; }).sort(function (a, b) { return a.n < b.n ? -1 : 1; }); var tot = lista.length; lista = lista.slice(0, mostrar); h = '<button type="button" class="vt" data-f="grupos">← Grupos</button><div class="tt2">' + (tudo ? "📦 Todos os produtos da loja" : "▦ " + esc(grupoSel)) + " · " + tot + "</div>" + lista.map(item).join("") + (tot > lista.length ? '<button type="button" class="bt cz" data-f="mais">MOSTRAR MAIS (' + (tot - lista.length) + ")</button>" : ""); }
       else h = '<div class="tt2">▦ Grupos</div><button type="button" class="gr tl" data-g="*"><b>📦 TODOS OS PRODUTOS DA LOJA</b><span>' + indice().length + " ›</span></button>" + gruposL().map(function (g) { return '<button type="button" class="gr" data-g="' + esc(g.g) + '"><b>' + esc(g.g) + "</b><span>" + g.n + " ›</span></button>"; }).join("");
     } else {
-      lista = ultimos();
-      h = banner() + '<div class="tt2">🆕 Últimos produtos lançados</div>' + lista.map(item).join("");
+      lista = ultimos(); var VV = []; try { var ix = indice(), vk = {}; (window.__vistos ? window.__vistos.lista("f") : []).forEach(function (v) { var y = null; for (var i = 0; i < ix.length; i++) if (ix[i].r.nome === v.n && (ix[i].r.grupo || "") === (v.g || "")) { y = ix[i]; break; } if (y && !vk[y.r.nome + "|" + y.r.grupo]) { vk[y.r.nome + "|" + y.r.grupo] = 1; VV.push({ x: y, t: v.t }); } }); lista = VV.map(function (o) { return o.x; }).concat(lista.filter(function (x) { return !vk[x.r.nome + "|" + x.r.grupo]; })).slice(0, 50 + VV.length); } catch (e) {}
+      h = banner() + '<div class="tt2">🆕 Últimos produtos</div>' + lista.map(function (x, i) { var s0 = item(x, i); return i < VV.length ? s0.replace("<em>", '<em><small class="vi">🔎 ' + window.__vistos.quando(VV[i].t) + "</small>") : s0; }).join("");
     }
     var y = cx.scrollTop, mesmaTela = cx.getAttribute("data-t") === aba + "|" + grupoSel + "|" + !!atual + q;
     cx.innerHTML = h; cx.setAttribute("data-t", aba + "|" + grupoSel + "|" + !!atual + q); cx.scrollTop = mesmaTela ? y : 0;
@@ -35998,10 +36004,60 @@ html.cx190-on body{overflow:hidden!important}
   }, 6000);
 })();
 </script>
+<script id="vistos-recentes">
+/* v231: produtos que você escaneou/pesquisou/abriu sobem em "Últimos produtos" (dono e funcionário, cada aparelho com os seus)
+   + ✕ FECHAR no topo da tela do produto pesquisado (só do dono) */
+(function () {
+  var K = { d: "sx_vistos_v1", f: "sx_func_vistos_v1" }, MAX = 20, ult = { d: "", f: "" };
+  function ler(m) { try { var a = JSON.parse(localStorage.getItem(K[m]) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function lista(m) { return ler(m || "d"); }
+  function marca(r, m) {
+    if (!r || !r.nome) return; m = m || "d"; var n = String(r.nome), g = String(r.grupo || ""), id = n + "|" + g;
+    var a = ler(m); if (ult[m] === id && a.length && a[0].n === n && a[0].g === g && Date.now() - a[0].t < 60000) return; ult[m] = id;
+    a = a.filter(function (v) { return !(v.n === n && v.g === g); }); a.unshift({ n: n, g: g, t: Date.now() }); a = a.slice(0, MAX);
+    try { localStorage.setItem(K[m], JSON.stringify(a)); } catch (e) {}
+  }
+  function quando(t) {
+    var d = new Date(t), p = function (x) { return (x < 10 ? "0" : "") + x; };
+    if (Date.now() - t < 5 * 60000) return "visto agora";
+    if (d.toDateString() === new Date().toDateString()) return "visto " + p(d.getHours()) + ":" + p(d.getMinutes());
+    return "visto " + p(d.getDate()) + "/" + p(d.getMonth() + 1);
+  }
+  function fechar() {
+    var i = document.getElementById("homeProductSearchInput"); if (!i) return;
+    clearTimeout(esp); if (pend && Date.now() - pend.t > 700) marca(pend.r, pend.m); pend = null;
+    i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true }));
+    try { i.blur(); } catch (e) {}
+    var r = document.getElementById("homeProductSearchResults"); if (r) r.textContent = "";
+  }
+  function barra(host) {
+    if (!host || document.body.classList.contains("func-on")) return;
+    var i = document.getElementById("homeProductSearchInput"), q = i ? String(i.value || "").trim() : "";
+    var b = document.createElement("div"); b.className = "vx-bar";
+    b.innerHTML = '<span>🔎 ' + q.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }) + '</span><button type="button" class="vx-x">✕ FECHAR</button>';
+    b.querySelector(".vx-x").addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); fechar(); });
+    host.insertBefore(b, host.firstChild);
+  }
+  var esp = 0, pend = null;
+  function mostrou(r, host, m) {
+    if (!host) { marca(r, m); return; }
+    barra(host);
+    /* no dono, a busca escolhe o 1º resultado enquanto digita: só conta como visto se o produto ficar na tela */
+    clearTimeout(esp); pend = { r: r, m: m, t: Date.now() }; esp = setTimeout(function () { pend = null; var i = document.getElementById("homeProductSearchInput"); if (i && String(i.value || "").trim() && document.querySelector("#homeRecentProducts .vx-bar")) marca(r, m); }, 2500);
+  }
+  var st = document.createElement("style");
+  st.textContent = ".vx-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;background:#0f172a;border:1.5px solid #ef4444;border-radius:12px;padding:6px 6px 6px 10px;margin:0 0 6px;flex:0 0 auto;grid-column:1/-1}" +
+    ".vx-bar span{color:#9fb3d1;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
+    ".vx-x{flex:none;background:#ef4444;color:#fff;border:0;border-radius:9px;padding:8px 12px;font:inherit;font-weight:900;font-size:14px}.vx-x:active{transform:scale(.95)}" +
+    "#fnTela .it em small.vi{display:block;color:#38bdf8;font-size:10px;font-weight:800}";
+  document.head.appendChild(st);
+  window.__vistos = { lista: lista, marca: marca, quando: quando, mostrou: mostrou, fechar: fechar };
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "230", DATA = "14/12/2026";
+  var VER = "231", DATA = "14/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
