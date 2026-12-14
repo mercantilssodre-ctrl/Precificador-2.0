@@ -33136,7 +33136,8 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
           else tx += ' · <span style="color:#94a3b8">sem estoque ideal</span>';
         }
         var mv = MOV[e.id + "|" + nz(x.nome)]; if (mv) tx += '<br><span style="color:#93c5fd">📥 chegou ' + (mv.entrou > 0 ? "+" + mv.entrou : "0") + " · 📤 <b>saiu " + mv.saiu + " cx</b> desde " + dm(mv.de) + "</span>";
-        return '<div class="pr"><b>' + esc(x.nome) + '<small class="obs">' + tx + tag + "</small>" + (x.obs ? '<small class="obs" style="color:#fcd34d">✏️ "' + esc(x.obs) + '"</small>' : "") + "</b></div>";
+        var fe = r ? fotoDe(x.nome) : "", ir = r ? ' data-ir="' + esc(x.nome) + '"' : "";
+        return '<div class="pr"><i' + ir + ">" + (fe ? '<img src="' + fe + '" alt="">' : r ? "📦" : "✍️") + "</i><b><span class=\"irn\"" + ir + ">" + esc(x.nome) + (r ? ' <em>abrir ›</em>' : "") + '</span><small class="obs">' + tx + tag + "</small>" + (x.obs ? '<small class="obs" style="color:#fcd34d">✏️ "' + esc(x.obs) + '"</small>' : "") + "</b></div>";
       }).join("") + "</div>";
     }).join("");
     h += '<div class="okb">✅ Estoque já atualizado sozinho no seu app</div><div class="bs">' + (falta ? '<button type="button" class="g" data-pe="' + e.id + '" style="flex-basis:100%">🛒 COLOCAR O QUE FALTA NA LISTA DE PEDIDO (' + falta + ")</button>" : "") + '<button type="button" class="b" data-vi="' + e.id + '">✔ JÁ VI</button><button type="button" class="r" data-ag="' + e.id + '">✖ APAGAR</button></div></div>';
@@ -33173,6 +33174,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     "#fdSh .rec{border:1.5px solid #f59e0b;background:#1f1503;border-radius:12px;padding:10px;margin:8px 0}#fdSh .rec b{color:#facc15}#fdSh .rec div{margin-top:4px;font-size:14.5px;white-space:pre-wrap}" +
     "#fdSh .gpo{border:1px solid #2563eb;background:#0f1a2b;border-radius:12px;padding:8px 10px;margin-top:8px}#fdSh .gpo.sc{border-color:#f59e0b}#fdSh .gpo h4{margin:0 0 4px;font-size:14px;color:#93c5fd}#fdSh .gpo.sc h4{color:#facc15}#fdSh .gpo .pr:first-of-type{border-top:0}" +
     "#fdSh .pr small.ok,#fdSh .pr small.zr,#fdSh .pr small.obs{text-transform:none!important}#fdSh .pr small.ok{display:block;color:#4ade80;font-weight:800;font-size:12.5px;margin-top:2px}#fdSh .pr small.zr{display:block;color:#f87171;font-weight:800;font-size:12.5px;margin-top:2px}#fdSh .pr small.obs{display:block;color:#cbd5e1;font-size:12.5px;margin-top:2px}"; /* v213 */
+  CSS += "#fdSh [data-ir]{cursor:pointer}#fdSh .irn{display:block}#fdSh .pr i img{width:100%;height:100%;object-fit:contain;border-radius:9px;background:#000;display:block}#fdSh .irn em{font-style:normal;font-size:11.5px;font-weight:800;color:#60a5fa;white-space:nowrap}"; /* v224 */
   function css() { if ($("fdCss")) return; var s = document.createElement("style"); s.id = "fdCss"; s.textContent = CSS; document.head.appendChild(s); }
   function quem(e) { var a = String(e.aparelho || ""); return a.indexOf("cod:") === 0 ? "de " + esc(a.slice(4)) : "do funcionário"; }
   function cartao(e) {
@@ -33180,7 +33182,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (e.tipo === "codigo") {
       var p = prod(d.nome), f = fotoDe(d.nome), cp = window.__codigosProduto, outros = [], ja = false;
       try { if (p && cp) { outros = cp.donos(d.codigo, p); ja = cp.codigosDe(p).indexOf(String(d.codigo)) >= 0; } } catch (x) {}
-      return '<div class="cd"><div class="tg">▦ CÓDIGO NOVO · ' + quem(e) + '</div><div class="sb">' + hora(e.criado) + '</div><div class="cod">' + esc(d.codigo) + '</div><div class="pr"><i' + (f ? ' style="background-image:url(' + f + ');background-color:#000"' : "") + ">" + (f ? "" : "📦") + "</i><b>" + esc(d.nome) + "<small>" + esc(d.grupo || "") + "</small></b></div>" +
+      return '<div class="cd"><div class="tg">▦ CÓDIGO NOVO · ' + quem(e) + '</div><div class="sb">' + hora(e.criado) + '</div><div class="cod">' + esc(d.codigo) + '</div><div class="pr"><i>' + (f ? '<img src="' + f + '" alt="">' : "📦") + "</i><b>" + esc(d.nome) + "<small>" + esc(d.grupo || "") + "</small></b></div>" +
         (!p ? '<div class="av">⚠️ Não achei esse produto no seu catálogo (nome mudou?). Só dá para recusar.</div>' : "") +
         (ja ? '<div class="av">✅ Esse código já está neste produto.</div>' : "") +
         (outros.length ? '<div class="av">⚠️ Esse código hoje está em: <b>' + esc(outros.map(function (o) { return o.nome; }).join(", ")) + "</b>. Aprovar tira de lá e coloca neste.</div>" : "") +
@@ -33196,7 +33198,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     ordem.sort(function (a, b) { return (a.charAt(0) === "✍" ? 1 : 0) - (b.charAt(0) === "✍" ? 1 : 0) || (a < b ? -1 : 1); });
     return '<div class="cd" data-fl="' + e.id + '"><div class="tg">🛒 FALTANDO NO ESTOQUE · ' + quem(e) + '</div><div class="sb">' + hora(e.criado) + " · " + it.length + (it.length === 1 ? " item" : " itens") + (ordem.length > 1 ? " · separado por fornecedor" : "") + " · desmarque o que não quer pedir</div>" +
       (d.recado ? '<div class="rec"><b>💬 Recado ' + quem(e) + "</b><div>" + esc(d.recado) + "</div></div>" : "") +
-      ordem.map(function (g) { var sc = g.charAt(0) === "✍"; return '<div class="gpo' + (sc ? " sc" : "") + '"><h4>' + (sc ? "" : "▦ ") + esc(g) + " · " + grp[g].length + "</h4>" + grp[g].map(function (o) { var x = o.x, p = o.p, f = p ? fotoDe(x.nome) : ""; return '<label class="pr"><i' + (f ? ' style="background-image:url(' + f + ');background-color:#000"' : "") + ">" + (f ? "" : x.manual || !p ? "✍️" : "📦") + "</i><b>" + esc(x.nome) + tem(x) + (x.obs ? '<small class="obs">✍️ ' + esc(x.obs) + "</small>" : "") + '</b><input type="checkbox" checked data-ck="' + o.i + '"></label>'; }).join("") + "</div>"; }).join("") +
+      ordem.map(function (g) { var sc = g.charAt(0) === "✍"; return '<div class="gpo' + (sc ? " sc" : "") + '"><h4>' + (sc ? "" : "▦ ") + esc(g) + " · " + grp[g].length + "</h4>" + grp[g].map(function (o) { var x = o.x, p = o.p, f = p ? fotoDe(x.nome) : ""; var ir = p ? ' data-ir="' + esc(x.nome) + '"' : ""; return '<label class="pr"><i' + ir + ">" + (f ? '<img src="' + f + '" alt="">' : x.manual || !p ? "✍️" : "📦") + "</i><b><span class=\"irn\"" + ir + ">" + esc(x.nome) + (p ? ' <em>abrir ›</em>' : "") + "</span>" + tem(x) + (x.obs ? '<small class="obs">✍️ ' + esc(x.obs) + "</small>" : "") + '</b><input type="checkbox" checked data-ck="' + o.i + '"></label>'; }).join("") + "</div>"; }).join("") +
       '<div class="bs"><button type="button" class="g" data-pd="' + e.id + '" style="flex-basis:100%">🛒 COLOCAR NA LISTA DE PEDIDO</button><button type="button" class="b" data-vi="' + e.id + '">✔ JÁ VI</button><button type="button" class="r" data-ag="' + e.id + '">✖ APAGAR</button></div></div>';
   }
   function stTxt(s) { return s === "aprovado" ? "✅ aprovado" : s === "recusado" ? "✖ recusado" : s === "pedido" ? "🛒 foi para o pedido" : s === "visto" ? "✔ visto" : s === "apagado" ? "🗑️ apagado" : esc(s); }
@@ -33216,6 +33218,8 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     o.querySelector("#fdFt").addEventListener("toggle", function () { var d = this; if (!d.open || d.dataset.ok) return; d.dataset.ok = 1; lerFeitos().then(function (l) { d.innerHTML = "<summary>✅ Já resolvidos</summary>" + (l.length ? l.map(function (e) { var x = e.dados || {}; return '<div class="hs"><span>' + (e.tipo === "estoque" ? "📋 contagem de " + (x.itens || []).length + " produtos" : e.tipo === "codigo" ? "▦ " + esc(x.codigo) + " → " + esc(x.nome) : "🛒 " + (x.itens || []).length + " itens") + " · " + hora(e.criado) + "</span><b>" + stTxt(e.status) + "</b></div>"; }).join("") : '<div class="sb">Nada ainda.</div>'); }).catch(function () {}); });
     o.addEventListener("click", async function (ev) {
       if (ev.target === o || ev.target.closest("[data-x]")) { o.remove(); return; }
+      /* v224: tocar na foto ou no nome abre o produto no grupo da compra mais recente */
+      var ir = ev.target.closest("[data-ir]"); if (ir) { ev.preventDefault(); var rp = prod(ir.getAttribute("data-ir")); if (rp && window.__irGrupo) { o.remove(); var cx = $("cxSh"); if (cx) cx.remove(); window.__irGrupo(rp.grupo, rp.nome); } return; }
       var b = ev.target.closest("button[data-ap],button[data-re],button[data-vi],button[data-pd],button[data-ag],button[data-pe]"); if (!b) return;
       var id = b.dataset.ap || b.dataset.re || b.dataset.vi || b.dataset.pd || b.dataset.ag || b.dataset.pe, e = LISTA.filter(function (x) { return String(x.id) === String(id); })[0]; if (!e) return;
       var d = e.dados || {}, st = "", msg = "";
@@ -35563,7 +35567,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "223", DATA = "14/12/2026";
+  var VER = "224", DATA = "14/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   function poe() {
     var m = document.getElementById("navMore"); if (!m) return;
