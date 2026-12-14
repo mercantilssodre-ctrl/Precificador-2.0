@@ -35703,7 +35703,7 @@ html.cx190-on body{overflow:hidden!important}
     }).filter(function (k) { return tam(k) > 0; });
   }
   async function mover() {
-    var ks = alvos(); if (!ks.length || !window.indexedDB) return { movidas: [], livre: 0 };
+    var ks = alvos(); if (!window.indexedDB) return { movidas: [], livre: 0 };
     var d = await abre(), feito = [], livre = 0;
     for (var i = 0; i < ks.length; i++) {
       var k = ks[i], v; try { v = localStorage.getItem(k); } catch (e) { continue; }
@@ -35711,7 +35711,28 @@ html.cx190-on body{overflow:hidden!important}
       var ok = await new Promise(function (res) { try { var t = d.transaction(ST, "readwrite"); t.objectStore(ST).put({ v: v, em: Date.now() }, k + "@" + Date.now()); t.oncomplete = function () { res(true); }; t.onerror = t.onabort = function () { res(false); }; } catch (e) { res(false); } });
       if (ok) { try { localStorage.removeItem(k); feito.push(k); livre += v.length; } catch (e) {} }
     }
+    /* v228: fotos dos grupos — o catálogo no IndexedDB já guarda todas; a cópia aqui só sai se for idêntica */
+    try {
+      var GK = "sodre_catalogo_v21_group_images", gl = localStorage.getItem(GK);
+      if (gl && gl.length > 50000 && Array.isArray(window.db) && window.db.length > 50) {
+        var lsObj = JSON.parse(gl), main = await lerMain(), gi = main && main.groupImages;
+        var igual = gi && typeof gi === "object" && Object.keys(lsObj).every(function (k) { return gi[k] === lsObj[k]; });
+        if (igual) {
+          var okG = await new Promise(function (res) { try { var t = d.transaction(ST, "readwrite"); t.objectStore(ST).put({ v: gl, em: Date.now() }, GK + "@" + Date.now()); t.oncomplete = function () { res(true); }; t.onerror = t.onabort = function () { res(false); }; } catch (e) { res(false); } });
+          if (okG) { localStorage.removeItem(GK); feito.push(GK); livre += gl.length; }
+        }
+      }
+    } catch (e) {}
     return { movidas: feito, livre: livre };
+  }
+  function lerMain() {
+    return new Promise(function (ok) {
+      try {
+        var r = indexedDB.open("sodre_precificador_v21_catalogo");
+        r.onsuccess = function () { try { var c = r.result; if (!c.objectStoreNames.contains("state")) { c.close(); return ok(null); } var q = c.transaction("state", "readonly").objectStore("state").get("main"); q.onsuccess = function () { ok(q.result || null); c.close(); }; q.onerror = function () { ok(null); c.close(); }; } catch (e) { ok(null); } };
+        r.onerror = function () { ok(null); };
+      } catch (e) { ok(null); }
+    });
   }
   function cabe(n) { var k = "__sx_teste_espaco"; try { localStorage.setItem(k, new Array(n + 1).join("x")); localStorage.removeItem(k); return true; } catch (e) { try { localStorage.removeItem(k); } catch (e2) {} return false; } }
   function maiores(n) { return chaves().map(function (k) { return [k, tam(k)]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n || 6); }
@@ -35732,7 +35753,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "227", DATA = "14/12/2026";
+  var VER = "228", DATA = "14/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   function poe() {
     var m = document.getElementById("navMore"); if (!m) return;
