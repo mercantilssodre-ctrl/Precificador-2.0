@@ -31520,7 +31520,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   if (window.__v170) return; window.__v170 = true;
   function $(i) { return document.getElementById(i); }
   var TABS = [
-    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"], ["aumMenuBtn", "🔺", "Aumentos"]]],
+    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["envCxMenuBtn", "📤", "Enviar p/ Caixa"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
     ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["faMenuBtn", "👷", "Acesso funcionário"], ["visMenuBtn", "👀", "Acesso boletos"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
@@ -35564,10 +35564,108 @@ html.cx190-on body{overflow:hidden!important}
   window.__diasBoleto = { abrir: abrir, sugerir: sugerir, estado: S, mensagem: mensagem, melhores: melhores, foto: foto };
 })();
 </script>
+<script id="enviar-caixa">
+/* v225: 📤 ENVIAR PARA A CAIXA — escolhe um arquivo .json (nota-completa, pedido a chegar ou pagamentos)
+   e coloca UMA linha na Caixa de entrada do Claude com a sessão da ☁️ Nuvem do dono.
+   O app lança pelo caminho de sempre (busca de 45 s, lança com 15 s parado, ⏳ quando precisa de conferência). */
+(function () {
+  "use strict";
+  if (window.__enviarCaixa) return;
+  function $(i) { return document.getElementById(i); }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function R(v) { return "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function logado() { try { var s = JSON.parse(localStorage.getItem("sx_nuvem_sessao_v1") || "null"); return !!(s && s.access_token); } catch (e) { return false; } }
+  function hash(t) { var h = 2166136261 >>> 0; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + "." + t.length; }
+  var ICON = { precificador_nota_completa: "🧾", precificador_pedido: "📦", precificador_notas: "💳" };
+  var NOME = { precificador_nota_completa: "Nota completa", precificador_pedido: "Pedido a chegar", precificador_notas: "Pagamentos / boletos" };
+  function resumo(d) {
+    var t = d && d.tipo;
+    if (t === "precificador_nota_completa") { var L = d.lancamento || {}; return { titulo: String(L.grupo || L.fornecedor || "").trim() + " · NF " + String(L.notaNum || "").replace(/^0+/, ""), valor: Number(L.total) || 0 }; }
+    if (t === "precificador_pedido") { var p = d.pedido || {}; var pq = String(p.numero || "").trim(); if (!pq && p.data) { var pd = String(p.data).split("-"); pq = pd.length === 3 ? pd[2] + "/" + pd[1] : String(p.data); } return { titulo: (String(p.grupo || p.fornecedor || "").trim() + " · pedido a chegar " + pq).trim(), valor: Number(p.total) || 0 }; }
+    if (t === "precificador_notas") {
+      var bs = (d.agenda || []).map(function (a) { return a.boleto || a; }), nomes = {};
+      bs.forEach(function (b) { var f = String(b.fornecedor || "").trim(); if (f) nomes[f] = 1; });
+      var pago = bs.length && bs.every(function (b) { return b.status === "pago"; });
+      return { titulo: Object.keys(nomes).sort().join(" + ").slice(0, 80) + (pago ? " · pago" : " · boleto"), valor: Math.round(bs.reduce(function (s, b) { return s + (Number(b.valor) || 0); }, 0) * 100) / 100 };
+    }
+    return null;
+  }
+  var css = document.createElement("style");
+  css.textContent = "#ecSh{position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;font:15px/1.45 system-ui,sans-serif;color:#e8edf5}" +
+    "#ecSh .cx{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:#0b111c;border:1.5px solid #3b82f6;border-radius:18px 18px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 14px)}" +
+    "#ecSh h3{margin:0 0 4px;font-size:19px}#ecSh .sb{font-size:13px;color:#94a3b8}#ecSh .bx{background:#0d1420;border:1px solid #1e293b;border-radius:12px;padding:12px;margin-top:12px}" +
+    "#ecSh .av{border-color:#f59e0b;background:#1f1503}#ecSh .ok{border-color:#22c55e;background:#0f2a1c}#ecSh .er{border-color:#ef4444;background:#2a0f12}" +
+    "#ecSh .arq{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:16px;border:2px dashed #3b82f6;border-radius:12px;background:#0f1a2b;color:#bfdbfe;font-weight:900;text-align:center}#ecSh .arq input{display:none}" +
+    "#ecSh .ic{font-size:30px}#ecSh .tt{font-size:17px;font-weight:900;margin-top:4px}#ecSh .vl{font-size:20px;font-weight:900;color:#4ade80;margin-top:2px}" +
+    "#ecSh button{display:block;width:100%;margin-top:10px;padding:14px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font:inherit;font-weight:900}" +
+    "#ecSh button.go{background:#22c55e !important;border-color:#22c55e !important;color:#04150b;font-size:17px}#ecSh button:disabled{opacity:.55}";
+  document.head.appendChild(css);
+  var ARQ = null, ULT = (function () { try { return localStorage.getItem("sx_nuvem_env_ult") || ""; } catch (e) { return ""; } })();
+  function folha(corpo) {
+    var o = $("ecSh"); if (!o) { o = document.createElement("div"); o.id = "ecSh"; document.body.appendChild(o); o.addEventListener("click", clique); o.addEventListener("change", escolheu); }
+    o.innerHTML = '<div class="cx"><h3>📤 Enviar para a Caixa</h3><div class="sb">Coloca um arquivo do Claude (nota completa, pedido a chegar ou pagamentos) na 📨 Caixa do Claude. O app lança sozinho, como sempre.</div>' + corpo + '<button type="button" data-ec="x">FECHAR</button></div>';
+  }
+  function tela(msg) {
+    if (window.__modoFunc && window.__modoFunc.on()) { folha('<div class="bx av">🔒 No modo funcionário não dá para enviar.</div>'); return; }
+    if (!logado() || !(window.__caixaClaude && window.__caixaClaude._api)) { folha('<div class="bx av">⚠️ Entre primeiro na <b>☁️ Nuvem</b> com a conta do dono (Menu → Segurança → Nuvem). Sem isso a página não envia nada.</div>'); return; }
+    var h = msg || "";
+    if (ARQ) h += '<div class="bx"><div class="ic">' + ICON[ARQ.d.tipo] + '</div><div class="sb">' + esc(NOME[ARQ.d.tipo]) + " · " + esc(ARQ.nome) + " · " + (ARQ.tam / 1048576).toFixed(1) + ' MB</div><div class="tt">' + esc(ARQ.r.titulo) + '</div><div class="vl">' + R(ARQ.r.valor) + "</div></div>" +
+      '<button type="button" class="go" data-ec="enviar">✅ ENVIAR PARA A CAIXA</button><button type="button" data-ec="limpa">ESCOLHER OUTRO ARQUIVO</button>';
+    else h += '<label class="arq">📂 ESCOLHER ARQUIVO (.json)<input type="file" id="ecArq" accept=".json,application/json"></label>';
+    folha(h);
+  }
+  function escolheu(ev) {
+    if (!ev.target || ev.target.id !== "ecArq") return;
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var tx = String(rd.result || ""), d = null; try { d = JSON.parse(tx); } catch (e) {}
+      var r = d && resumo(d);
+      if (!r) { ARQ = null; tela('<div class="bx er">⚠️ Esse arquivo não é nota completa, pedido a chegar nem pagamentos do app. Nada foi enviado.</div>'); return; }
+      ARQ = { d: d, r: r, nome: f.name, tam: f.size, h: hash(tx) }; tela();
+    };
+    rd.onerror = function () { tela('<div class="bx er">⚠️ Não consegui ler o arquivo.</div>'); };
+    rd.readAsText(f);
+  }
+  var enviando = false;
+  async function clique(ev) {
+    var o = $("ecSh"); if (ev.target === o) { if (!enviando) o.remove(); return; }
+    var b = ev.target.closest("[data-ec]"); if (!b) return; var k = b.getAttribute("data-ec");
+    if (k === "x") { if (!enviando) { ARQ = null; o.remove(); } return; }
+    if (k === "limpa") { ARQ = null; tela(); return; }
+    if (k !== "enviar" || !ARQ || enviando) return;
+    if (ARQ.h === ULT && !confirm("Esse mesmo arquivo acabou de ser enviado.\n\nEnviar de novo vai colocar ele duas vezes na Caixa. Enviar mesmo assim?")) return;
+    enviando = true; b.disabled = true; b.textContent = "⏳ ENVIANDO…";
+    o.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+    var a = ARQ;
+    try {
+      var out = await window.__caixaClaude._api("POST", "caixa_entrada", { tipo: a.d.tipo, titulo: a.r.titulo, valor: a.r.valor, status: "novo", dados: a.d }, { Prefer: "return=representation" }, 180000);
+      var id = out && out[0] && out[0].id;
+      ULT = a.h; try { localStorage.setItem("sx_nuvem_env_ult", ULT); } catch (e) {}
+      ARQ = null; enviando = false;
+      tela('<div class="bx ok">✅ <b>Enviado!</b> Já aparece na 📨 Caixa do Claude' + (id ? " (nº " + id + ")" : "") + '.<br><span class="sb">' + ICON[a.d.tipo] + " " + esc(a.r.titulo) + " · " + R(a.r.valor) + "</span></div>");
+    } catch (e) {
+      enviando = false;
+      var m = (e && e.message) || String(e);
+      if (/42501|row-level security|violates/i.test(m)) m += " — falta rodar no Supabase o código que deixa o dono enviar para a Caixa.";
+      tela('<div class="bx er">⚠️ Não enviei. ' + esc(m) + "</div>");
+    }
+  }
+  function instalar() {
+    var m = $("navMore"); if (!m) return false; if ($("envCxMenuBtn")) return true;
+    var b = document.createElement("button"); b.type = "button"; b.id = "envCxMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = "<span>📤 Enviar para a Caixa</span>";
+    b.addEventListener("click", function () { try { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else m.classList.remove("open"); } catch (e) {} ARQ = null; tela(); });
+    m.appendChild(b); return true;
+  }
+  instalar(); setInterval(function () { if (!$("envCxMenuBtn")) instalar(); }, 2000);
+  window.__enviarCaixa = { abrir: function () { ARQ = null; tela(); }, resumo: resumo };
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "224", DATA = "14/12/2026";
+  var VER = "225", DATA = "14/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   function poe() {
     var m = document.getElementById("navMore"); if (!m) return;
