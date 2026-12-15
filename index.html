@@ -18511,6 +18511,18 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
     } catch (e) { big.innerHTML = '<div class="nt-empty">Não consegui mostrar este PDF aqui (' + esc(e && e.message || "erro") + ').<br>Toque em ABRIR / COMPARTILHAR.</div>'; }
   }
   window.__notasRenderPdf = renderPdf;
+  /* v238: só a 1ª folha do PDF, pequena (para a nota paga que fica guardada no Drive) */
+  window.__notasPrimeiraPagina = async function (blob, larg) {
+    var lib = await loadPdfJs(), doc = await lib.getDocument({ data: (window.__arquivoTipo ? await window.__arquivoTipo.pdfBytes(blob) : new Uint8Array(await blob.arrayBuffer())) }).promise;
+    try {
+      var pg = await doc.getPage(1), vp0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(3, (larg || 800) / vp0.width) });
+      var cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvasContext: cx, viewport: vp }).promise;
+      var u = cv.toDataURL("image/jpeg", 0.9); cv.width = cv.height = 1; try { pg.cleanup(); } catch (x) {}
+      return u;
+    } finally { try { doc.destroy(); } catch (x) {} }
+  };
   /* libera as imagens das páginas quando a tela da nota fecha */
   new MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.removedNodes, function (n) { if (n.nodeType !== 1) return; var bs = n.matches && n.matches(".nt-pages") ? [n] : n.querySelectorAll ? n.querySelectorAll(".nt-pages") : []; Array.prototype.forEach.call(bs, function (b) { (b.__urls || []).forEach(function (u) { try { URL.revokeObjectURL(u); } catch (x) {} }); b.__urls = []; }); }); }); }).observe(document.body, { childList: true, subtree: true });
   /* ---------- ligar a nota a produtos na mão (mesmo sem ler a nota) ---------- */
@@ -18586,7 +18598,12 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
     var v = document.createElement("div"); v.id = "notasView"; v.setAttribute("data-nota-id", id);
     v.innerHTML = '<div class="nt-box"><div class="nt-top"><button type="button" class="nt-btn" data-a="close">← VOLTAR</button><div class="nt-title"><b>' + esc(r.numero ? "Nota " + r.numero : "Nota sem número") + "</b><small>" + esc(r.grupo) + " · " + esc(brDate(r.data)) + (r.valor ? " · " + esc(money(r.valor)) : "") + '</small></div></div><div class="nt-big" id="ntBig"><div class="nt-empty">Carregando…</div></div><div class="nt-row"><button type="button" class="nt-btn" data-a="share">📤 ABRIR / COMPARTILHAR</button><button type="button" class="nt-btn" data-a="edit">✏️ EDITAR</button><button type="button" class="nt-btn nt-danger" data-a="del">🗑️ APAGAR</button></div><button type="button" class="nt-btn" data-a="link" id="ntLinkBtn" style="width:100%;margin-top:8px;border-color:#35d07f;color:#b8ffd5">🔗 LIGAR A PRODUTOS' + linkCount(id) + '</button>' + (r.etiquetas && r.etiquetas.itens && r.etiquetas.itens.length ? '<button type="button" class="nt-btn" data-a="etq" style="width:100%;margin-top:8px;border-color:#d9a82e;color:#ffd666">📊 RESUMO E ETIQUETAS DESTA NOTA</button>' : "") + '</div>';
     document.body.appendChild(v);
-    if (true) { var lb = document.createElement("button"); lb.type = "button"; lb.className = "nt-btn"; lb.setAttribute("data-a", "ler"); lb.textContent = "🔎 LER ITENS DA NOTA"; var bg0 = v.querySelector("#ntBig"); bg0.parentNode.insertBefore(lb, bg0); }
+    if (r.pequena && r.pequena.d) { /* v238: nota paga guardada no Drive — aqui fica só uma foto pequena */
+      var pq = document.createElement("div"); pq.style.cssText = "margin:8px 0;padding:12px;border:1.5px solid #60a5fa;border-radius:12px;background:#0c1e3d;color:#cfe3ff;text-align:center";
+      pq.innerHTML = '<b style="color:#4ade80">✅ Nota paga · guardada no Drive</b><br><small style="opacity:.85">Aqui fica só uma foto pequena, para reconhecer.</small><button type="button" class="nt-btn" data-a="drive" style="width:100%;margin-top:10px;padding:14px;border:1.5px solid #60a5fa;background:#13305e;color:#fff;font-weight:900;font-size:16px">📁 ABRIR NO DRIVE</button>' + (r.pequena.p ? '<small style="display:block;margin-top:8px;opacity:.85">' + esc(r.pequena.p) + "</small>" : "");
+      var bgq = v.querySelector("#ntBig"); bgq.parentNode.insertBefore(pq, bgq);
+    }
+    else { var lb = document.createElement("button"); lb.type = "button"; lb.className = "nt-btn"; lb.setAttribute("data-a", "ler"); lb.textContent = "🔎 LER ITENS DA NOTA"; var bg0 = v.querySelector("#ntBig"); bg0.parentNode.insertBefore(lb, bg0); }
     var data = await getBlob(id), big = v.querySelector("#ntBig");
     var blob = null;
     try { blob = data ? await (await fetch(data)).blob() : null; } catch (e) {}
@@ -18606,6 +18623,7 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
     v.onclick = async function (ev) {
       var b = ev.target.closest("[data-a]"); if (!b) return; var a = b.getAttribute("data-a");
       if (a === "close") v.remove();
+      else if (a === "drive") { window.open("https://drive.google.com/file/d/" + encodeURIComponent(r.pequena.d) + "/view", "_blank"); }
       else if (a === "del") { if (confirm("Apagar esta nota? Não dá para desfazer.")) { await delRec(id, r.paginas); v.remove(); render(); } }
       else if (a === "ler") { if (blob && window.__notasLer) window.__notasLer(r, blob); else toast("Arquivo não encontrado."); }
       else if (a === "edit") { v.remove(); form(r); }
@@ -31915,13 +31933,14 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda TUDO de uma vez: produtos, fotos, estoque, pedidos a chegar, notas e boletos (use se quiser garantir). O automático já faz isso aos poucos.</small>' +
         '<button type="button" class="nv-b nv-up" data-a="enviar">⬆️ ENVIAR PARA A NUVEM</button></div>' +
         '<div class="nv-c" id="nvDrvFalta" style="display:none"></div>' +
+        '<div class="nv-c" id="nvDrvPeq" style="display:none"></div>' +
         '<div class="nv-c"><b>⬇️ Baixar da nuvem</b><br><small>Traz o que está na nuvem e JUNTA com este aparelho, sem apagar nada. Antes, o app faz uma cópia de proteção.</small>' +
         '<button type="button" class="nv-b nv-dn" data-a="baixar">⬇️ BAIXAR E JUNTAR</button></div>' +
         '<div class="nv-msg" id="nvMsg">' + esc(msg || "") + '</div>' +
         '<button type="button" class="nv-b nv-s" data-a="sair">SAIR DA CONTA NESTE APARELHO</button>';
     }
     w.innerHTML = h;
-    if (s) { espaco(); drvFaltaCartao(); }
+    if (s) { espaco(); drvFaltaCartao(); peqCartao(); }
     w.onclick = function (e) {
       var b = e.target.closest("[data-a]"); if (!b) return;
       var a = b.getAttribute("data-a");
@@ -31931,6 +31950,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (a === "apsim") { if (confirm("Apagar também no outro aparelho o que foi apagado aqui?\n(Só apaga lá o que ninguém mexeu depois.)")) decidirApagar(true); return; }
       if (a === "apnao") { decidirApagar(false); return; }
       if (a === "enviar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } enviar(); return; }
+      if (a === "drvpeq") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } deixarPequenas(); return; }
       if (a === "drvfalta") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } mandarDrvFalta(); return; }
       if (a === "baixar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } baixar(); return; }
       if (a === "entrar" || a === "criar") {
@@ -31989,6 +32009,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     try {
       var st = lerLS(KDF, {}), loc = await drvFaltaLocais(), falta = loc.filter(function (m) { return !(st.feitos || {})[m.id]; });
       if (!loc.length) return;
+      if (!falta.length && Object.keys(lerLS(KPQ, {}).links || {}).length) return;   /* v238: já salvas no Drive */
       box.style.display = ""; box.style.border = "2px solid #facc15";
       box.innerHTML = falta.length
         ? "<b>📁 Notas pagas que faltam no Drive</b><br><small><b style='color:#facc15'>" + falta.length + " notas pagas</b> só estão neste celular.<br>Toque para mandar ao Claude: ele salva cada uma em PDF no Drive, na pasta da empresa.<br>Nada é apagado do celular. Vai aos poucos.</small>" +
@@ -32025,6 +32046,107 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var l = await listar("drive_temp"); var ps = l.filter(function (x) { return x && x.id; }).map(function (x) { return "drive_temp/" + x.name; });
     if (ps.length) await apagar(ps);
     st.limpo = Date.now(); gravarLS(KDF, st);
+  }
+
+  /* ---------- v238: notas pagas guardadas no Drive ficam pequenas no celular ----------
+     O Claude confere no Drive e manda (pela 📥 Caixa) a lista nota → arquivo do Drive (sx_notas_drive_v1).
+     Só entra nota paga há mais de 15 dias e sem boleto em aberto (mesma regra da cópia da Nuvem).
+     A nota inteira sai do celular; fica uma foto pequena da 1ª folha e o botão 📁 ABRIR NO DRIVE. */
+  var KPQ = "sx_notas_drive_v1";
+  async function peqCandidatas() {
+    var links = lerLS(KPQ, {}).links || {}; if (!Object.keys(links).length) return { lista: [], links: links, feitas: 0 };
+    var A = window.__agendaDados, abertos = {}, limRec = Date.now() - 15 * 86400000;
+    function dg(v) { return String(v || "").replace(/\D/g, "").replace(/^0+/, ""); }
+    if (A) { try { A.limparCache && A.limparCache(); } catch (e) {} (await A.todos()).forEach(function (b) { if (!b || b.status === "pago") return; if (b.notaId) abertos["id:" + b.notaId] = 1; var nn = dg(b.notaNum); if (nn.length >= 3) abertos["n:" + nn] = 1; }); }
+    var d = await abreNotas(), lista = [], feitas = 0;
+    try {
+      var ms = await rq(d.transaction("meta", "readonly").objectStore("meta").getAll());
+      ms.forEach(function (m) {
+        if (!m || !m.id || !links[m.id]) return;
+        if (m.pequena) { feitas++; return; }
+        if ((Number(m.atualizado) || Number(m.criado) || 0) >= limRec || abertos["id:" + m.id]) return;
+        var nn = dg(m.numero); if (nn && abertos["n:" + nn]) return;
+        lista.push(m);
+      });
+    } finally { d.close(); }
+    return { lista: lista, links: links, feitas: feitas };
+  }
+  function mb(b) { return (b / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: b < 10485760 ? 1 : 0 }) + " MB"; }
+  async function peqCartao() {
+    var box = $("nvDrvPeq"); if (!box) return;
+    try {
+      var c = await peqCandidatas(); if (!c.lista.length && !c.feitas) return;
+      var est = c.lista.reduce(function (t, m) { return t + (Number(m.bytes) || 0) * 1.37 + (Number(m.paginas) || 0) * 120000; }, 0);
+      box.style.display = ""; box.style.border = "2px solid #facc15";
+      box.innerHTML = c.lista.length
+        ? "<b>📁 Notas pagas guardadas no Drive</b><br><small><b style='color:#4ade80'>✅ " + c.lista.length + " notas pagas</b> já estão salvas no Drive (o Claude conferiu).<br>No celular elas ocupam <b style='color:#facc15'>≈ " + mb(est) + "</b>.<br><br>Toque para deixar elas <b>pequenas</b>: fica só uma foto pequena da 1ª folha e o botão <b>📁 ABRIR NO DRIVE</b>.</small>" +
+          '<button type="button" class="nv-b" data-a="drvpeq" style="border:1.5px solid #60a5fa;background:#0c1e3d;color:#93c5fd">🗜️ DEIXAR PEQUENAS (libera ≈ ' + mb(est) + ")</button>" +
+          "<small style='display:block;margin-top:8px'>🔒 Nota com boleto <b>em aberto</b> ou lançada nos últimos 15 dias <b>nunca</b> fica pequena." + (c.feitas ? "<br>✅ " + c.feitas + " já estão pequenas." : "") + "</small>"
+        : "<b>✅ " + c.feitas + " notas pagas estão pequenas</b><br><small>A nota inteira está no Drive: abra a nota e toque em <b>📁 ABRIR NO DRIVE</b>.</small>";
+    } catch (e) {}
+  }
+  function encolher(url, larg) {
+    return new Promise(function (ok, no) {
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var r = Math.min(1, larg / im.naturalWidth), c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(im.naturalWidth * r)); c.height = Math.max(1, Math.round(im.naturalHeight * r));
+          var cx = c.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height);
+          try { cx.filter = "grayscale(1)"; } catch (e) {}
+          cx.drawImage(im, 0, 0, c.width, c.height);
+          var u = c.toDataURL("image/webp", 0.5); if (u.indexOf("data:image/webp") !== 0) u = c.toDataURL("image/jpeg", 0.55);
+          c.width = c.height = 1; ok(u);
+        } catch (e) { no(e); }
+      };
+      im.onerror = function () { no(new Error("imagem")); };
+      im.src = url;
+    });
+  }
+  async function fotoPequena(m, d) {
+    var src = null;
+    if (Number(m.paginas) > 0) src = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(m.id + "#0"));
+    if (!src) {
+      var data = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(m.id));
+      if (!data || typeof data !== "string") return null;
+      if (/^data:image\//.test(data)) src = data;
+      else if (/^data:application\/(pdf|octet-stream)|^data:[^,]*;base64,JVBERi/.test(data.slice(0, 80)) && window.__notasPrimeiraPagina) src = await window.__notasPrimeiraPagina(await (await fetch(data)).blob(), 1000);
+      data = null;
+    }
+    if (!src || typeof src !== "string" || !/^data:image\//.test(src)) return null;
+    return await encolher(src, 800);
+  }
+  async function deixarPequenas() {
+    if (ocupado) return;
+    var c = await peqCandidatas(); if (!c.lista.length) { peqCartao(); return; }
+    if (!confirm("⚠️ Confirmar\n\nAs " + c.lista.length + " notas pagas ficam pequenas NESTE celular.\nA nota inteira continua no Drive, na pasta da empresa e do mês.\nProdutos, boletos e comprovantes não mudam.\n\nDeixar pequenas?")) return;
+    ocupado = true; var feitas = 0, pulou = 0, livre = 0, tot = c.lista.length;
+    try {
+      for (var i = 0; i < tot; i++) {
+        var m = c.lista[i], L = c.links[m.id];
+        painel("<b>🗜️ Deixando as notas pequenas…</b><br><small>" + esc(m.grupo || "") + (m.numero ? " · NF " + esc(m.numero) : "") + "<br>" + (i + 1) + " de " + tot + "</small>", i / tot * 100);
+        var d = await abreNotas();
+        try {
+          var foto = null; try { foto = await fotoPequena(m, d); } catch (e) { foto = null; }
+          if (!foto) { pulou++; continue; }
+          var keys = (await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys())).map(String).filter(function (k) { return k === m.id || k.indexOf(m.id + "#") === 0; });
+          var antes = 0; for (var k = 0; k < keys.length; k++) { var v = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(keys[k])); antes += String(v || "").length; v = null; }
+          var nm = {}; Object.keys(m).forEach(function (x) { nm[x] = m[x]; });
+          nm.tipoOrig = m.tipo; nm.paginasOrig = m.paginas || 0; nm.tipo = "img"; nm.paginas = 0; nm.bytes = foto.length;
+          nm.pequena = { d: L.d, p: L.p || "", em: Date.now(), antes: antes };
+          var t = d.transaction(["meta", "blobs"], "readwrite"), bs = t.objectStore("blobs");
+          keys.forEach(function (k) { if (k !== m.id) bs.delete(k); });
+          bs.put(foto, m.id); t.objectStore("meta").put(nm);
+          await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; });
+          feitas++; livre += Math.max(0, antes - foto.length);
+        } finally { d.close(); }
+        await sleep(30);
+      }
+      sigNotasCache = null;
+      painel("<b>✅ " + feitas + " notas ficaram pequenas</b><br><small>Liberou <b style='color:#4ade80'>" + mb(livre) + "</b> no celular." + (pulou ? "<br>" + pulou + " não deu para diminuir e continuam do jeito que estavam." : "") + "<br>O outro celular fica igual sozinho pela sincronização automática (ou toque em ⬆️ ENVIAR PARA A NUVEM).</small>", null, true);
+    } catch (e) {
+      painel("<b>❌ Parou no meio</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>Toque de novo no botão: ele continua de onde parou.</small>", null, true);
+    } finally { ocupado = false; peqCartao(); drvFaltaCartao(); }
   }
 
   /* ---------- montar os arquivos ---------- */
@@ -32584,6 +32706,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     try {
       for (var k = 0; k < notas.length; k++) {
         var n = notas[k]; if (!n || !n.meta || !n.meta.id) continue;
+        if (n.meta.pequena) { var velhas = (await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys())).map(String).filter(function (x) { return x.indexOf(n.meta.id + "#") === 0; }); if (velhas.length) { var tv = d.transaction("blobs", "readwrite"); velhas.forEach(function (x) { tv.objectStore("blobs").delete(x); }); await new Promise(function (ok, no) { tv.oncomplete = ok; tv.onerror = tv.onabort = function () { no(tv.error); }; }); } }   /* v238: nota que ficou pequena no outro celular */
         var t = d.transaction(["meta", "blobs"], "readwrite"); t.objectStore("meta").put(n.meta);
         Object.keys(n.arquivos || {}).forEach(function (key) { t.objectStore("blobs").put(n.arquivos[key], key); });
         await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; });
@@ -32845,7 +32968,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   var n0 = 0; (function t() { instalar(); if (!$("nuvemMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
 
-  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _pacotesProdutos: pacotesProdutos, _auto: { tick: function (f) { return tick(f); }, CFG: CFG, ligar: ligar, base: function () { return BASE; }, estado: autoEstado, decidir: decidirApagar },
+  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _aplicarNotas: aplicarNotas, _pacotesProdutos: pacotesProdutos, _auto: { tick: function (f) { return tick(f); }, CFG: CFG, ligar: ligar, base: function () { return BASE; }, estado: autoEstado, decidir: decidirApagar },
     /* a agenda chama estes nomes (eram da nuvem antiga do Google Drive) */
     agendaSalvou: function () { ultDiff = ""; setTimeout(function () { tick(false); }, 1500); },
     dados: function () { return Promise.reject(new Error("Este arquivo está guardado no Google Drive. Abra pelo botão 📂 DRIVE do boleto.")); },
@@ -33010,6 +33133,12 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (auto) { var ps = $("pcSh"), px = ps && ps.querySelector('[data-pc="x"]'); if (px) px.click(); }
       return { st: "aplicado", txt: "pedido guardado como 🟡 A CHEGAR (preço e estoque não mudam)" };
     }
+    if (j.tipo === "precificador_notas" && j.subtipo === "drive_links") {   /* v238: lista do Claude — nota → arquivo dela no Google Drive */
+      var KPQ = "sx_notas_drive_v1", cur = lerLS(KPQ, {}), lk = cur.links || {}, n = 0;
+      Object.keys(j.links || {}).forEach(function (id) { var x = j.links[id]; if (x && x.d) { lk[id] = { d: String(x.d), p: String(x.p || "") }; n++; } });
+      cur.links = lk; cur.em = Date.now(); gravarLS(KPQ, cur);
+      return { st: "aplicado", txt: n + " notas pagas ligadas ao Drive · Menu → Segurança → ☁️ Nuvem" };
+    }
     if (j.tipo === "precificador_notas") {
       if (!window.__notasBackup) return { st: "erro", txt: "restaurar notas não carregou" };
       var f = new File([JSON.stringify(j)], "caixa-" + item.id + ".json", { type: "application/json" });
@@ -33042,6 +33171,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
 
   function curto(it, r) {
     if (it.tipo === "precificador_pedido") return "Guardado em Pedidos a chegar";
+    if (/ligadas ao Drive/.test(r.txt || "")) return r.txt;
     if (it.tipo === "precificador_notas") return "Atualizado em Boletos";
     var cb = /código de barras salvo em (\d+)/i.exec(r.txt), cbt = cb ? " · 🏷️ código de barras em " + cb[1] + (cb[1] === "1" ? " produto" : " produtos") : "";
     if (/já foi lançada/i.test(r.txt)) return "Já estava lançada · nada duplicado" + cbt;
@@ -36132,7 +36262,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "237", DATA = "15/12/2026";
+  var VER = "238", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
