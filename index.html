@@ -31995,10 +31995,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       cur.push(p); tam += l;
     }
     if (cur.length) partes.push(cur);
-    return { fotos: fotos, bFotos: bFotos, itens: db.length, textos: partes.map(function (lista, i) {
-      var st = i === 0 ? Object.assign({}, base) : {}; st.sodre_catalogo_v21_db = lista;
+    /* v234: cada parte vira texto só na hora de enviar (antes montava tudo junto e o celular fechava o app por falta de memória) */
+    return { fotos: fotos, bFotos: bFotos, itens: db.length, n: partes.length, texto: function (i) {
+      var lista = partes[i], st = i === 0 ? Object.assign({}, base) : {}; st.sodre_catalogo_v21_db = lista;
       return JSON.stringify({ tipo: "precificador_sincronizacao", versao: "V46", exportadoEm: new Date().toISOString(), dispositivo: "Precificador Mercantil Sodre (nuvem)", nuvem: { parte: i + 1, de: partes.length }, storage: st });
-    }) };
+    } };
   }
   /* ---------- cofres do celular que não ficam no catálogo ----------
      ped = fotos dos itens e páginas do espelho dos pedidos a chegar; pim/pib = Pasta de imagens (dados e imagens) */
@@ -32047,7 +32048,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       }
     }
     if (cur.length) partes.push(cur);
-    return { bytes: bytes, fotos: fotos, textos: partes.map(function (p, i) { return JSON.stringify({ tipo: "precificador_nuvem_cofre", versao: 1, parte: i + 1, de: partes.length, itens: p }); }) };
+    return { bytes: bytes, fotos: fotos, n: partes.length, texto: function (i) { var p = partes[i]; partes[i] = null; return JSON.stringify({ tipo: "precificador_nuvem_cofre", versao: 1, parte: i + 1, de: partes.length, itens: p }); } };
   }
   /* o que fica só neste aparelho (sessão da nuvem, lembretes de backup, telas abertas, correções que cada aparelho faz sozinho, caches) */
   var SO_AQUI = { sodre_catalogo_v21_db: 1, sodre_catalogo_v21_auto_snapshot: 1, sodre_catalogo_v21_active: 1, sodre_catalogo_v21_last_deleted: 1,
@@ -32104,11 +32105,12 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     itens.forEach(function (n) { if (cur.length && sz + n.tam > CH_NOTAS) { partes.push(cur); cur = []; sz = 0; } cur.push(n); sz += n.tam; });
     if (cur.length) partes.push(cur);
     var base = "nuvem_notas";
-    return { notas: nNotas, boletos: nBol, textos: partes.map(function (p, i) {
+    return { notas: nNotas, boletos: nBol, n: partes.length, texto: function (i) {
+      var p = partes[i]; partes[i] = null;
       return JSON.stringify({ tipo: "precificador_notas", versao: 1, backup: base, parte: i + 1, de: partes.length, exportadoEm: new Date().toISOString(),
         notas: p.filter(function (n) { return !n.boleto; }).map(function (n) { return { meta: n.meta, arquivos: n.arquivos }; }),
         agenda: p.filter(function (n) { return n.boleto; }).map(function (n) { return { boleto: n.boleto, arquivos: n.arquivos }; }) });
-    }) };
+    } };
   }
 
   /* ---------- ENVIAR ---------- */
@@ -32123,13 +32125,13 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var prod = pacotesProdutos(), extras = pacoteExtras();
       painel("<b>☁️ Preparando o envio…</b><br><small>Lendo as notas e os boletos.</small>", 3);
       var nt = await pacotesNotas();
-      var pd = { bytes: 0, fotos: 0, textos: [] }; try { pd = await pacotesCofres(); } catch (e) {}
-      var bProd = 0, bNotas = 0, pasta = "v/" + Date.now(), arquivos = [], total = prod.textos.length + nt.textos.length + pd.textos.length + 1, feito = 0, mb = 0;
+      var pd = { bytes: 0, fotos: 0, n: 0, texto: null }; try { pd = await pacotesCofres(); } catch (e) {}
+      var bProd = 0, bNotas = 0, pasta = "v/" + Date.now(), arquivos = [], total = prod.n + nt.n + pd.n + 1, feito = 0, mb = 0;
       function passo(txt) { painel("<b>☁️ Enviando para a nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 5 + feito / total * 90); }
-      for (var i = 0; i < prod.textos.length; i++) { var n1 = pasta + "/produtos_" + pad(i + 1) + ".json"; passo("Produtos e fotos"); await enviarArq(n1, prod.textos[i]); mb += prod.textos[i].length; bProd += prod.textos[i].length; arquivos.push({ nome: n1, tipo: "produtos" }); feito++; prod.textos[i] = null; }
+      for (var i = 0; i < prod.n; i++) { var n1 = pasta + "/produtos_" + pad(i + 1) + ".json"; passo("Produtos e fotos"); var t1 = prod.texto(i); await enviarArq(n1, t1); mb += t1.length; bProd += t1.length; t1 = null; arquivos.push({ nome: n1, tipo: "produtos" }); feito++; await sleep(30); }
       passo("Estoque, pedidos e listas"); var n2 = pasta + "/extras.json"; await enviarArq(n2, extras); mb += extras.length; arquivos.push({ nome: n2, tipo: "extras" }); feito++;
-      for (var j = 0; j < nt.textos.length; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); await enviarArq(n3, nt.textos[j]); mb += nt.textos[j].length; bNotas += nt.textos[j].length; arquivos.push({ nome: n3, tipo: "notas" }); feito++; nt.textos[j] = null; }
-      for (var q = 0; q < pd.textos.length; q++) { var n4 = pasta + "/cofre_" + pad(q + 1) + ".json"; passo("Pasta de imagens e pedidos a chegar"); await enviarArq(n4, pd.textos[q]); mb += pd.textos[q].length; arquivos.push({ nome: n4, tipo: "cofre" }); feito++; pd.textos[q] = null; }
+      for (var j = 0; j < nt.n; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); var t3 = nt.texto(j); await enviarArq(n3, t3); mb += t3.length; bNotas += t3.length; t3 = null; arquivos.push({ nome: n3, tipo: "notas" }); feito++; await sleep(30); }
+      for (var q = 0; q < pd.n; q++) { var n4 = pasta + "/cofre_" + pad(q + 1) + ".json"; passo("Pasta de imagens e pedidos a chegar"); var t4 = pd.texto(q); await enviarArq(n4, t4); mb += t4.length; t4 = null; arquivos.push({ nome: n4, tipo: "cofre" }); feito++; await sleep(30); }
       var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, fotosCofres: pd.fotos, tamanhos: { fotos: prod.bFotos + pd.bytes, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
       try { var antigo = JSON.parse(await baixarArq("manifesto.json")); var ta = antigo.tamanhos; if (ta) man.anterior = (ta.fotos || 0) + (ta.dados || 0) + (ta.notas || 0); } catch (e) {}
       painel("<b>☁️ Finalizando…</b>", 97);
@@ -36072,7 +36074,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "233", DATA = "15/12/2026";
+  var VER = "234", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
