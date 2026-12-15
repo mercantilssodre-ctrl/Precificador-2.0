@@ -32288,7 +32288,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
      De tempos em tempos compara: o que mudou ou foi apagado vai para a nuvem num arquivo pequeno (delta/…).
      O outro aparelho confere a pasta delta/ e aplica. Apagar só vale se o outro aparelho não mexeu naquilo. */
   var KA = "sx_nuvem_auto_v1", KDEV = "sx_nuvem_aparelho_v1";
-  var CFG = { tick: 15000, calma: 25000, receber: 60000, notasCada: 2, guardaDias: 7, maxArq: 8000000, maxDeltas: 600, maxApagar: 20 };
+  var CFG = { tick: 15000, calma: 25000, receber: 60000, notasCada: 2, guardaDias: 3, maxArq: 8000000, maxDeltas: 600, maxApagar: 20 };
   /* v222: com o localStorage cheio o estado não gravava — o app esquecia o que já recebeu e baixava
      os mesmos arquivos ("recebendo do outro aparelho… x de 42") toda hora. Agora fica também na memória
      e no IndexedDB próprio da nuvem (sodre_nuvem → kv "auto" e "dev"). */
@@ -36072,7 +36072,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "232", DATA = "14/12/2026";
+  var VER = "233", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
