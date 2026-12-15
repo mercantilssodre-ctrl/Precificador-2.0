@@ -32079,21 +32079,25 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     });
   }
   async function pacotesNotas() {
-    var itens = [], nNotas = 0, nBol = 0;
+    var itens = [], nNotas = 0, nBol = 0, nFora = 0;
+    /* v235: nota já paga (nenhum boleto em aberto) e com mais de 15 dias fica só no celular e no Drive — não vai na cópia completa da Nuvem */
+    var A = window.__agendaDados, lista = [], abertos = {}, limRec = Date.now() - 15 * 86400000;
+    function dg(v) { return String(v || "").replace(/\D/g, "").replace(/^0+/, ""); }
+    if (A) { try { A.limparCache && A.limparCache(); } catch (e) {} lista = await A.todos(); }
+    lista.forEach(function (b) { if (!b || b.status === "pago") return; if (b.notaId) abertos["id:" + b.notaId] = 1; var nn = dg(b.notaNum); if (nn.length >= 3) abertos["n:" + nn] = 1; });
+    function ficaNaNuvem(m) { if ((Number(m.atualizado) || Number(m.criado) || 0) >= limRec) return true; if (abertos["id:" + m.id]) return true; var nn = dg(m.numero); return !!(nn && abertos["n:" + nn]); }
     var d = await abreNotas();
     try {
       var metas = await rq(d.transaction("meta", "readonly").objectStore("meta").getAll());
       var keys = await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys());
       for (var i = 0; i < metas.length; i++) {
         var m = metas[i], arq = {}, tam = JSON.stringify(m).length;
+        if (!ficaNaNuvem(m)) { nFora++; continue; }
         for (var k = 0; k < keys.length; k++) { var key = keys[k]; if (key === m.id || String(key).indexOf(m.id + "#") === 0) { var v = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(key)); arq[key] = v; tam += String(v || "").length + String(key).length; } }
         itens.push({ meta: m, arquivos: arq, tam: tam }); nNotas++;
       }
     } finally { d.close(); }
-    var A = window.__agendaDados;
     if (A) {
-      try { A.limparCache && A.limparCache(); } catch (e) {}
-      var lista = await A.todos();
       for (var j = 0; j < lista.length; j++) {
         var b = lista[j], ar = {}, tm = JSON.stringify(b).length;
         var ks = [b.arqBoleto, b.arqComprovante];
@@ -32105,7 +32109,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     itens.forEach(function (n) { if (cur.length && sz + n.tam > CH_NOTAS) { partes.push(cur); cur = []; sz = 0; } cur.push(n); sz += n.tam; });
     if (cur.length) partes.push(cur);
     var base = "nuvem_notas";
-    return { notas: nNotas, boletos: nBol, n: partes.length, texto: function (i) {
+    return { notas: nNotas, fora: nFora, boletos: nBol, n: partes.length, texto: function (i) {
       var p = partes[i]; partes[i] = null;
       return JSON.stringify({ tipo: "precificador_notas", versao: 1, backup: base, parte: i + 1, de: partes.length, exportadoEm: new Date().toISOString(),
         notas: p.filter(function (n) { return !n.boleto; }).map(function (n) { return { meta: n.meta, arquivos: n.arquivos }; }),
@@ -32132,19 +32136,19 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       passo("Estoque, pedidos e listas"); var n2 = pasta + "/extras.json"; await enviarArq(n2, extras); mb += extras.length; arquivos.push({ nome: n2, tipo: "extras" }); feito++;
       for (var j = 0; j < nt.n; j++) { var n3 = pasta + "/notas_" + pad(j + 1) + ".json"; passo("Notas e boletos"); var t3 = nt.texto(j); await enviarArq(n3, t3); mb += t3.length; bNotas += t3.length; t3 = null; arquivos.push({ nome: n3, tipo: "notas" }); feito++; await sleep(30); }
       for (var q = 0; q < pd.n; q++) { var n4 = pasta + "/cofre_" + pad(q + 1) + ".json"; passo("Pasta de imagens e pedidos a chegar"); var t4 = pd.texto(q); await enviarArq(n4, t4); mb += t4.length; t4 = null; arquivos.push({ nome: n4, tipo: "cofre" }); feito++; await sleep(30); }
-      var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, fotosCofres: pd.fotos, tamanhos: { fotos: prod.bFotos + pd.bytes, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
+      var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, notasSoDrive: nt.fora || 0, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, fotosCofres: pd.fotos, tamanhos: { fotos: prod.bFotos + pd.bytes, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
       try { var antigo = JSON.parse(await baixarArq("manifesto.json")); var ta = antigo.tamanhos; if (ta) man.anterior = (ta.fotos || 0) + (ta.dados || 0) + (ta.notas || 0); } catch (e) {}
       painel("<b>☁️ Finalizando…</b>", 97);
       await enviarArq("manifesto.json", JSON.stringify(man));
       /* apaga envios antigos (só depois que o novo está completo) */
       try {
         /* guarda a cópia anterior (quem estiver baixando agora termina sem erro); apaga as mais velhas */
-        var velhas = (await listar("v")).filter(function (x) { return x && x.name && "v/" + x.name !== pasta; }).sort(function (a, b) { return a.name < b.name ? 1 : -1; }).slice(1);
+        var velhas = (await listar("v")).filter(function (x) { return x && x.name && "v/" + x.name !== pasta; }).sort(function (a, b) { return a.name < b.name ? 1 : -1; });   /* v235: a cópia nova já está completa → apaga todas as antigas (guardar a anterior lotava o espaço grátis) */
         for (var v = 0; v < velhas.length; v++) { var dentro = await listar("v/" + velhas[v].name); await apagar(dentro.filter(function (x) { return x && x.id; }).map(function (x) { return "v/" + velhas[v].name + "/" + x.name; })); }
       } catch (e) {}
       var u = lerLS(KU, {}); u.envio = Date.now(); gravarLS(KU, u);
       try { await depoisEnviar(); } catch (e) {}
-      painel("<b>✅ Enviado para a nuvem</b><br><small>" + prod.itens + " produtos · " + prod.fotos + " fotos · " + nt.notas + " notas · " + nt.boletos + " boletos (" + (mb / 1048576).toFixed(1) + " MB).<br>No outro aparelho: Menu → SEGURANÇA → ☁️ Nuvem → BAIXAR E JUNTAR.</small>", null, true);
+      painel("<b>✅ Enviado para a nuvem</b><br><small>" + prod.itens + " produtos · " + prod.fotos + " fotos · " + nt.notas + " notas · " + nt.boletos + " boletos (" + (mb / 1048576).toFixed(1) + " MB)." + (nt.fora ? "<br>📁 " + nt.fora + " notas já pagas ficaram só no celular e no Drive." : "") + "<br>No outro aparelho: Menu → SEGURANÇA → ☁️ Nuvem → BAIXAR E JUNTAR.</small>", null, true);
     } catch (e) {
       painel("<b>❌ O envio não terminou</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>O que já estava na nuvem continua lá.</small>", null, true);
     } finally { ocupado = false; }
@@ -36074,7 +36078,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "234", DATA = "15/12/2026";
+  var VER = "235", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
