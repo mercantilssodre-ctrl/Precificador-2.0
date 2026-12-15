@@ -27341,9 +27341,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         if (c0 > 0 && c1 / c0 > 0.6 && c1 / c0 < 1.6 && Math.abs(c1 / c0 - 1) > 0.03) et.push({ id: String(r.id), r: r, de: venda(h[1]), para: venda(r), foto: foto.get(k) || foto.get("N\u0001" + norm(r.nome)) || "" });
       }
     });
-    try { (window.__vistos ? window.__vistos.lista() : []).forEach(function (v) {
+    try { var VF = []; try { VF = JSON.parse(localStorage.getItem("sx_vistos_func_dono_v1") || "[]"); } catch (e) {} if (!Array.isArray(VF)) VF = []; /* v243: + o que o funcionário escaneou/pesquisou */
+      (window.__vistos ? window.__vistos.lista() : []).concat(VF).sort(function (a, b) { return (Number(b.t) || 0) - (Number(a.t) || 0); }).slice(0, 40).forEach(function (v) {
       var k = String(v.g || "") + "\u0001" + norm(v.n), h = hist.get(k); if (!h || !h.length || vk[k]) return; vk[k] = 1;
-      vis.push({ r: h[0], prev: h.length > 1 ? custo(h[1]) : null, foto: foto.get(k) || foto.get("N\u0001" + norm(h[0].nome)) || "", visto: v.t });
+      vis.push({ r: h[0], prev: h.length > 1 ? custo(h[1]) : null, foto: foto.get(k) || foto.get("N\u0001" + norm(h[0].nome)) || "", visto: v.t, fq: v.q || "", fc: v.c || "" });
     }); } catch (e) {}
     var nVis = ult.length;
     rows.forEach(function (r) {
@@ -27386,6 +27387,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     ".ti2-lr{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid #16233f;cursor:pointer}.ti2-lr:first-child{border-top:0}.ti2-lr img,.ti2-ph{width:68px;height:68px;border-radius:11px;object-fit:cover;background:#000;flex:0 0 auto;display:grid;place-items:center;font-size:20px}" +
     ".ti2-li{flex:1;min-width:0}.ti2-ln{font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}.ti2-lg{font-size:10px;color:#8ea3c7;margin:1px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".ti2-lv{text-align:right;flex:0 0 auto}.ti2-lv small{display:block;font-size:10px;color:#8ea3c7}.ti2-lv b{color:#4ade80;font-size:15px}" +
+    ".ti2-fu{background:#3a2405;color:#fde68a;border:1px solid #f59e0b}" +
     ".ti2-em{font-style:normal;font-weight:800;font-size:10px;border-radius:10px;padding:1px 6px;display:inline-block}.ti2-up{background:#3b1414;color:#fca5a5}.ti2-dn{background:#0f3220;color:#86efac}.ti2-eq{background:#1c2740;color:#9cb2d8}.ti2-nw{background:#13213d;color:#9cc7ff}.ti2-vi{background:#0b2a3d;color:#38bdf8;border:1px solid #1d6b94}" +
     "#ti2Et{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center}#ti2Et .bx{width:100%;max-width:520px;max-height:86vh;overflow-y:auto;background:#0b1424;border:1px solid #2a3d66;border-radius:20px 20px 0 0;padding:14px;color:#e8eefc}" +
     "#ti2Et h3{margin:0 0 4px;font-size:18px}#ti2Et p{margin:0 0 10px;color:#9cb2d8;font-size:13px}.ti2-tr{display:flex;align-items:center;gap:10px;background:#111d36;border:1px solid #233761;border-radius:12px;padding:7px;margin-bottom:6px}.ti2-tr.ok{opacity:.5}.ti2-tr.ok .ti2-ln{text-decoration:line-through}" +
@@ -27457,7 +27459,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (gi >= gl.length) gi = 0;
     var tot = D.notas.reduce(function (s, x) { return s + x.t; }, 0), np = D.notas.reduce(function (s, x) { return s + x.n; }, 0);
     var nr = D.notas.length ? D.notas.map(function (x) { var im = th(G[x.g], 160); return '<div class="ti2-nr" data-g="' + esc(x.g) + '"><div class="ti2-ni"' + (im ? ' style="background-image:url(' + im + ')"' : "") + ">" + (im ? "" : "🏢") + '</div><div class="ti2-nt"><b>' + esc(x.g) + "</b><small>" + x.n + " produto" + (x.n > 1 ? "s" : "") + '</small></div><div class="ti2-nv">' + br(x.t) + "</div></div>"; }).join("") : '<div class="ti2-vz">Nenhuma nota lançada hoje ainda.</div>';
-    function linhaLR(x, i, at) { var r = x.r; return '<div class="ti2-lr" ' + at + '="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto, 220) + '">' : '<div class="ti2-ph">📦</div>') + '<div class="ti2-li"><div class="ti2-ln">' + esc(r.nome) + '</div><div class="ti2-lg">' + esc(r.grupo) + " · " + esc(diaTxt(r).slice(0, 5)) + " · " + (Number(r.qtd) || 0).toLocaleString("pt-BR") + " un</div>" + (x.visto ? '<em class="ti2-em ti2-vi">🔎 ' + (window.__vistos ? window.__vistos.quando(x.visto) : "visto") + "</em>" : varTxt(x)) + '</div><div class="ti2-lv"><small>custo ' + br(custo(r)) + "</small><b>" + br(venda(r)) + "</b></div></div>"; }
+    function linhaLR(x, i, at) { var r = x.r; return '<div class="ti2-lr" ' + at + '="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto, 220) + '">' : '<div class="ti2-ph">📦</div>') + '<div class="ti2-li"><div class="ti2-ln">' + esc(r.nome) + '</div><div class="ti2-lg">' + esc(r.grupo) + " · " + esc(diaTxt(r).slice(0, 5)) + " · " + (Number(r.qtd) || 0).toLocaleString("pt-BR") + " un</div>" + (x.visto ? (x.fq ? '<em class="ti2-em ti2-fu">👷 ' + esc(x.fq) + " " + esc(x.fc) + " · " + (window.__vistos ? window.__vistos.quando(x.visto).replace(/^visto /, "") : "") + "</em>" : '<em class="ti2-em ti2-vi">🔎 ' + (window.__vistos ? window.__vistos.quando(x.visto) : "visto") + "</em>") : varTxt(x)) + '</div><div class="ti2-lv"><small>custo ' + br(custo(r)) + "</small><b>" + br(venda(r)) + "</b></div></div>"; }
     var lr = D.ult.map(function (x, i) { return linhaLR(x, i, "data-i"); }).join("") || '<div class="ti2-vz">Nenhuma nota recente.</div>';
     var lv = (D.vis || []).map(function (x, i) { return linhaLR(x, i, "data-v"); }).join("") || '<div class="ti2-vz">Nada pesquisado ainda. Os produtos que você pesquisar, escanear ou abrir aparecem aqui.</div>';
     var scs = [].map.call(box.querySelectorAll(".ti2-sc"), function (x) { return x.scrollTop; });
@@ -27471,6 +27473,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     pintaTela(); pintaGrupo(); roda(); rodaPag();
   }
   /* ---------- 2ª página: boletos de hoje ---------- */
+  window.__ti2Montar = function () { try { if (document.getElementById("ti2")) montar(); } catch (e) {} }; /* v243 */
   async function pintaBol() {
     var el = $("ti2Bol"); if (!el || !window.__agendaDados) return;
     var L = []; try { L = (await window.__agendaDados.todos()) || []; } catch (e) {}
@@ -27886,6 +27889,15 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando. Tente de novo.");
     await f("POST", "func_envio", { tipo: tipo, dados: dados, aparelho: "funcionario" }, { Prefer: "return=minimal" });
   }
+  /* v243: cada produto que o funcionário escaneia/pesquisa vai para a página 🔎 Pesquisados do dono (vai como "estoque" com dados.vistos; não mexe no estoque) */
+  var VE = {};
+  function mandaVisto(r) {
+    try {
+      if (!r || !r.nome) return; var k = r.nome + "|" + (r.grupo || ""), agora = Date.now(); if (VE[k] && agora - VE[k] < 120000) return; VE[k] = agora;
+      var c = ultCod ? "escaneou" : q ? "pesquisou" : "abriu";
+      enviaOuFila("estoque", { vistos: [{ n: String(r.nome), g: String(r.grupo || ""), t: agora, c: c }] });
+    } catch (e) {}
+  }
   async function enviaOuFila(tipo, dados) {
     try { await mandar(tipo, dados); return true; }
     catch (e) { var q0 = lerK(KQ, []); if (!Array.isArray(q0)) q0 = []; q0.push({ tipo: tipo, dados: dados }); gravaK(KQ, q0); return false; }
@@ -27897,7 +27909,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     gravaK(KQ, resto);
   }
   async function meus(tipo) {
-    var semVal = function (l) { return Array.isArray(l) && window.__valLotes ? l.filter(function (e) { return !window.__valLotes.eValidade(e); }) : l; }; /* v229 */
+    var semVal = function (l) { l = Array.isArray(l) ? l.filter(function (e) { return !(e && e.dados && Array.isArray(e.dados.vistos)); }) : l; return Array.isArray(l) && window.__valLotes ? l.filter(function (e) { return !window.__valLotes.eValidade(e); }) : l; }; /* v229 · v243 */
     if (COD) { try { return semVal((await rpcF("func_pub_meus", { p_codigo: COD, p_tipo: tipo })) || []); } catch (e) { return null; } }
     var f = api(); if (!f) return null;
     try { return semVal((await f("GET", "func_envio?select=id,criado,tipo,dados,status&tipo=eq." + tipo + "&order=id.desc&limit=25")) || []); } catch (e) { return null; }
@@ -27955,7 +27967,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (naoAchou) {
       h = '<div class="cd"><div style="font-size:54px">▦</div><div class="nm" style="font-size:21px;margin-top:6px">Código não cadastrado</div><div class="cn">' + esc(naoAchou) + '</div><div class="gp">Sabe qual produto é esse?</div><button type="button" class="bt vd" data-f="ligar">🔗 LIGAR A UM PRODUTO</button><button type="button" class="bt cz" data-f="scan">▦ LER OUTRO CÓDIGO</button></div>';
     } else if (atual || q) {
-      if (atual) { h += cartao(atual); try { window.__vistos && window.__vistos.mostrou(atual.r, null, "f"); } catch (e) {} }
+      if (atual) { h += cartao(atual); try { window.__vistos && window.__vistos.mostrou(atual.r, null, "f"); } catch (e) {} mandaVisto(atual.r); }
       if (lista.length) h += (atual ? '<div class="tt">Outros parecidos</div>' : "") + lista.map(item).join("");
       if (!atual && !lista.length) h = '<div class="vz">Nenhum produto encontrado.</div>';
     } else if (aba === "grupos") {
@@ -33429,8 +33441,23 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   function prod(nome) { var k = norm(nome), m = null; DB().forEach(function (r) { if (r && r.nome && norm(r.nome) === k && (!m || (Number(r.raw) || 0) > (Number(m.raw) || 0))) m = r; }); return m; }
   function fotoDe(nome) { var k = norm(nome), f = ""; DB().some(function (r) { if (r && r.imagem && norm(r.nome) === k) { f = r.imagem; return true; } return false; }); return f; }
   var N = 0, LISTA = [], ULT = -1;
-  async function lerNovos() { var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando."); var l = (await f("GET", "func_envio?select=id,criado,tipo,dados,status,aparelho&status=eq.novo&order=id.asc&limit=50")) || []; return window.__valLotes ? window.__valLotes.filtra(l, marca) : l; /* v229: validades entram sozinhas */ }
-  async function lerFeitos() { var f = api(); return (await f("GET", "func_envio?select=id,criado,tipo,dados,status,visto_em&status=neq.novo&order=id.desc&limit=20")) || []; }
+  async function lerNovos() { var f = api(); if (!f) throw new Error("A ☁️ Nuvem ainda está carregando."); var l = (await f("GET", "func_envio?select=id,criado,tipo,dados,status,aparelho&status=eq.novo&order=id.asc&limit=50")) || []; l = vistosFunc(l); return window.__valLotes ? window.__valLotes.filtra(l, marca) : l; /* v229: validades entram sozinhas */ }
+  /* v243: 🔎 o que o funcionário escaneou/pesquisou → página Pesquisados da tela inicial do dono */
+  var KVF = "sx_vistos_func_dono_v1";
+  function vistosFunc(l) {
+    if (!Array.isArray(l)) return l; var novo = false, a = null;
+    var fica = l.filter(function (e) {
+      if (!(e && e.dados && Array.isArray(e.dados.vistos))) return true;
+      if (!a) { try { a = JSON.parse(localStorage.getItem(KVF) || "[]"); } catch (x) { a = []; } if (!Array.isArray(a)) a = []; }
+      var quem = String(e.aparelho || ""); quem = /^cod:/.test(quem) ? quem.slice(4) : "Funcionário";
+      e.dados.vistos.forEach(function (v) { if (!v || !v.n) return; var t = Number(v.t) || new Date(e.criado).getTime() || Date.now(); a = a.filter(function (o) { return !(o.n === v.n && o.g === (v.g || "")); }); a.unshift({ n: String(v.n), g: String(v.g || ""), t: t, c: v.c || "pesquisou", q: quem }); novo = true; });
+      try { Promise.resolve(marca(e.id, "aprovado")).catch(function () {}); } catch (x) {}
+      return false;
+    });
+    if (novo) { a.sort(function (x, y) { return y.t - x.t; }); try { localStorage.setItem(KVF, JSON.stringify(a.slice(0, 40))); } catch (x) {} try { window.__ti2Montar && window.__ti2Montar(); } catch (x) {} }
+    return fica;
+  }
+  async function lerFeitos() { var f = api(); return ((await f("GET", "func_envio?select=id,criado,tipo,dados,status,visto_em&status=neq.novo&order=id.desc&limit=60")) || []).filter(function (e) { return !(e && e.dados && Array.isArray(e.dados.vistos)); }).slice(0, 20); }
   async function marca(id, st) { var f = api(); await f("PATCH", "func_envio?id=eq." + id, { status: st, visto_em: new Date().toISOString() }, { Prefer: "return=minimal" }); }
   /* v215: 📋 contagem de estoque do funcionário → atualiza sozinho o Controle de estoque do produto */
   var KAP = "sx_func_est_aplicado_v1", KMV = "sx_func_est_mov_v1", MOV = (function () { try { return JSON.parse(localStorage.getItem(KMV) || "{}") || {}; } catch (e) { return {}; } })();
@@ -36444,7 +36471,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "242", DATA = "15/12/2026";
+  var VER = "243", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
