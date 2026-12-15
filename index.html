@@ -28451,7 +28451,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function linkDrive(id) { return "https://drive.google.com/file/d/" + id + "/view"; }
   function msg(t) { try { alert(t); } catch (e) {} }
   async function copiar(t) { var ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { try { var ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch (x) {} } if (!ok) { try { prompt("Copie:", t); } catch (e) {} } return ok; }
-  var INICIO = "2026-11-01"; /* a tela de Boletos começa em 01/11/2026; os antigos continuam na Agenda */
+  var INICIO = "2000-01-01"; /* v239: a tela de Boletos mostra todos os meses (antes começava em 01/11/2026) */
   async function lista() { try { return ((window.__visDados ? window.__visDados.slice() : await window.__agendaDados.todos()) || []).filter(function (b) { return !b.vencimento || b.vencimento >= INICIO; }); } catch (e) { return []; } }
   function ehPago(b) { return b.status === "pago"; }
   /* v199: pago à vista (dinheiro na hora, ou lançado pelo ➕ LANÇAR PAGAMENTO À VISTA) */
@@ -36262,7 +36262,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "238", DATA = "15/12/2026";
+  var VER = "239", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
