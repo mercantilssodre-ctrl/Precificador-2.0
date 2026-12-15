@@ -5060,7 +5060,30 @@ html body #groupImagePanel .group-hero,html body .group-hero{padding:6px 5px!imp
         if (sobra <= tol && base > 0) return base / 100;
         return (base + passo) / 100;
       };
-      function saleRoundHtml(saleText) { try { var v = Number(String(saleText).replace(/\./g, "").replace(",", ".")), r = window.__precoRedondo(v); return '<div class="sale-round" data-sale-round><span>🔢 VENDER POR</span><b>R$ ' + money(r) + "</b></div>"; } catch (e) { return ""; } }
+      /* v240: arredondamento escolhido por produto (Editar produto → 🔢 Arredondar este produto). Guardado por nome em sx_arred_prod_v1 (vai para o outro celular) */
+      window.__arredKey = function (n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim(); };
+      window.__arredProd = function (nome, c) {
+        var K = "sx_arred_prod_v1", raw = "", map = {};
+        try { raw = localStorage.getItem(K) || ""; } catch (e) {}
+        if (window.__arredCache && window.__arredCache.raw === raw) map = window.__arredCache.map; else { try { map = JSON.parse(raw || "{}") || {}; } catch (e) { map = {}; } window.__arredCache = { raw: raw, map: map }; }
+        var k = window.__arredKey(nome); if (!k) return null;
+        if (c === undefined) return map[k] || null;
+        var m2 = Object.assign({}, map); if (!c || c.m === "padrao") delete m2[k]; else m2[k] = c;
+        try { localStorage.setItem(K, JSON.stringify(m2)); } catch (e) {} window.__arredCache = null; return c;
+      };
+      window.__precoProduto = function (r, v) {
+        v = Number(v) || 0; var c = null; try { c = r && r.nome ? window.__arredProd(r.nome) : null; } catch (e) {}
+        if (c && c.m === "fixo" && Number(c.v) > 0) return Math.round(Number(c.v) * 100) / 100;
+        if (!(v > 0)) return 0;
+        var cent = Math.round(v * 100);
+        if (c && c.m === "sem") return cent / 100;
+        if (c && c.m === "10") return Math.ceil(cent / 10) * 10 / 100;
+        return window.__precoRedondo(v);
+      };
+      function saleRoundHtml(saleText, prod) { try { var v = Number(String(saleText).replace(/\./g, "").replace(",", ".")), r = prod ? window.__precoProduto(prod, v) : window.__precoRedondo(v), c = prod && prod.nome ? window.__arredProd(prod.nome) : null, tag = "", av = "";
+        if (c) { tag = ' <small style="font-size:11px;font-weight:700;color:#86efac;background:#052e16;border-radius:20px;padding:2px 8px;margin-left:4px">' + (c.m === "fixo" ? "✏️ preço fixo" : c.m === "10" ? "10 em 10 ¢" : "sem arredondar") + "</small>";
+          if (c.m === "fixo") { var cu = 0; try { cu = Number(displayCost(prod)) || 0; } catch (x) {} if (cu > 0 && (r / cu - 1) < 0.15) av = '<div style="background:#3b2a05;color:#fde68a;border-radius:8px;padding:6px 8px;font-size:12px;margin-top:4px">⚠️ Margem com R$ ' + money(r) + ": " + Math.round((r / cu - 1) * 100) + "%. Revise o preço em ✏️ EDITAR.</div>"; } }
+        return '<div class="sale-round" data-sale-round><span>🔢 VENDER POR' + tag + '</span><b>R$ ' + money(r) + "</b></div>" + av; } catch (e) { return ""; } }
       function unitLabel(e) {
         return (
           {
@@ -5198,7 +5221,7 @@ html body #groupImagePanel .group-hero,html body .group-hero{padding:6px 5px!imp
         if (costNode) costNode.textContent = "R$ " + summary.cost;
         if (marginNode) marginNode.textContent = "+" + a + "%";
         if (profitNode) profitNode.textContent = "R$ " + summary.profit;
-        try { var srn = card.querySelector("[data-sale-round] b"); if (srn) srn.textContent = "R$ " + money(window.__precoRedondo(Number(String(summary.sale).replace(/\./g, "").replace(",", ".")))); } catch (x) {}
+        try { var srn = card.querySelector("[data-sale-round] b"); if (srn) srn.textContent = "R$ " + money(window.__precoProduto(product, Number(String(summary.sale).replace(/\./g, "").replace(",", ".")))); } catch (x) {}
         return true;
       }
       function chooseMargin(e, a, t) {
@@ -5686,7 +5709,7 @@ var __cardPool = null;
                 s = document.createElement("div");
               ((s.className = "card item"),
                 (s.dataset.productId = String(r.id)),
-                listFragment.appendChild(__cardPick(s, r, `${r.imagem ? `<img class="product-thumb-zoom" loading="lazy" decoding="async" fetchpriority="low" alt="${escapeGlobal(r.nome)}" title="Toque para ampliar" style="cursor:zoom-in;width:72px;height:72px;object-fit:cover;border-radius:12px;float:right;margin:0 0 8px 10px;border:1px solid var(--line)">` : ""}<div class="item-name">📌 ${escapeGlobal(r.nome)}</div><div class="date">🕒 ÚLTIMO CADASTRO: ${escapeGlobal(r.data)}</div><div class="source">🏢 ${escapeGlobal(r.grupo)} · 📦 ${effectiveProductQuantity(r)} ${calcUnitLabel(r)} · 💰 Total R$ ${money(r.total)}</div><div class="category-badge">${escapeGlobal(productCategoryText(r.cat,r.nome))}</div>${r.notaId ? `<button type="button" class="category-badge sx-notabtn" style="margin-left:6px;cursor:pointer;font-family:inherit;border-color:#2f5f9a;background:rgba(20,45,85,.92);color:#cfe3ff" onclick="event.stopPropagation();window.__notasArquivo&&window.__notasArquivo.view(decodeURIComponent('${encodeURIComponent(String(r.notaId))}'))">📎 NOTA ${escapeGlobal(r.notaNum || '')}</button>` : ''}${racaoSavedText(r)}${packagingText(r)}<div class="cost-margin-summary"><div class="summary-box summary-cost"><span>CUSTO/${productUnitShort(r)}</span><b data-unit-cost>R$ ${saleSummary.cost}</b></div><div class="summary-box summary-margin"><span>MARGEM</span><b data-sale-margin>+${productMargin(r)}%</b></div><div class="summary-box summary-profit"><span>LUCRO</span><b data-sale-profit>R$ ${saleSummary.profit}</b></div></div>${saleRoundHtml(saleSummary.sale)}<div class="margins"><div class="row margin-row ${30 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(30,'${String(r.id)}',false)">📈 +30% <b>R$ ${money(1.3 * A)} ${30 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${35 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(35,'${String(r.id)}',false)">📈 +35% <b>R$ ${money(1.35 * A)} ${35 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${40 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(40,'${String(r.id)}',false)">📈 +40% <b>R$ ${money(1.4 * A)} ${40 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${45 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(45,'${String(r.id)}',false)">📈 +45% <b>R$ ${money(1.45 * A)} ${45 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${50 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(50,'${String(r.id)}',false)">📈 +50% <b>R$ ${money(1.5 * A)} ${50 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${60 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(60,'${String(r.id)}',false)">📈 +60% <b>R$ ${money(1.6 * A)} ${60 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${70 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(70,'${String(r.id)}',false)">📈 +70% <b>R$ ${money(1.7 * A)} ${70 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${80 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(80,'${String(r.id)}',false)">📈 +80% <b>R$ ${money(1.8 * A)} ${80 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${90 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(90,'${String(r.id)}',false)">📈 +90% <b>R$ ${money(1.9 * A)} ${90 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${100 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(100,'${String(r.id)}',false)">📈 +100% <b>R$ ${money(2 * A)} ${100 === productMargin(r) ? "✅" : ""}</b></div></div><div class="validity-display ${validityClass(r.validade)}">📅 VALIDADE: ${formatValidity(r.validade)}</div>${i}${l}${stockHtml(r)}<div class="actions"><button onclick="copy('${encodeURIComponent(String(r.id))}')">📋 WHATSAPP</button><button class="edit" onclick="openEdit('${encodeURIComponent(String(r.id))}')">✏️ EDITAR</button><button class="move" onclick="event.stopPropagation();openMoveGroup('${encodeURIComponent(String(r.id))}')">🔀 MOVER GRUPO</button><button class="del" onclick="event.stopPropagation();del('${encodeURIComponent(String(r.id))}')">🗑️ EXCLUIR ITEM</button></div>`)));
+                listFragment.appendChild(__cardPick(s, r, `${r.imagem ? `<img class="product-thumb-zoom" loading="lazy" decoding="async" fetchpriority="low" alt="${escapeGlobal(r.nome)}" title="Toque para ampliar" style="cursor:zoom-in;width:72px;height:72px;object-fit:cover;border-radius:12px;float:right;margin:0 0 8px 10px;border:1px solid var(--line)">` : ""}<div class="item-name">📌 ${escapeGlobal(r.nome)}</div><div class="date">🕒 ÚLTIMO CADASTRO: ${escapeGlobal(r.data)}</div><div class="source">🏢 ${escapeGlobal(r.grupo)} · 📦 ${effectiveProductQuantity(r)} ${calcUnitLabel(r)} · 💰 Total R$ ${money(r.total)}</div><div class="category-badge">${escapeGlobal(productCategoryText(r.cat,r.nome))}</div>${r.notaId ? `<button type="button" class="category-badge sx-notabtn" style="margin-left:6px;cursor:pointer;font-family:inherit;border-color:#2f5f9a;background:rgba(20,45,85,.92);color:#cfe3ff" onclick="event.stopPropagation();window.__notasArquivo&&window.__notasArquivo.view(decodeURIComponent('${encodeURIComponent(String(r.notaId))}'))">📎 NOTA ${escapeGlobal(r.notaNum || '')}</button>` : ''}${racaoSavedText(r)}${packagingText(r)}<div class="cost-margin-summary"><div class="summary-box summary-cost"><span>CUSTO/${productUnitShort(r)}</span><b data-unit-cost>R$ ${saleSummary.cost}</b></div><div class="summary-box summary-margin"><span>MARGEM</span><b data-sale-margin>+${productMargin(r)}%</b></div><div class="summary-box summary-profit"><span>LUCRO</span><b data-sale-profit>R$ ${saleSummary.profit}</b></div></div>${saleRoundHtml(saleSummary.sale, r)}<div class="margins"><div class="row margin-row ${30 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(30,'${String(r.id)}',false)">📈 +30% <b>R$ ${money(1.3 * A)} ${30 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${35 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(35,'${String(r.id)}',false)">📈 +35% <b>R$ ${money(1.35 * A)} ${35 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${40 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(40,'${String(r.id)}',false)">📈 +40% <b>R$ ${money(1.4 * A)} ${40 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${45 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(45,'${String(r.id)}',false)">📈 +45% <b>R$ ${money(1.45 * A)} ${45 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${50 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(50,'${String(r.id)}',false)">📈 +50% <b>R$ ${money(1.5 * A)} ${50 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${60 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(60,'${String(r.id)}',false)">📈 +60% <b>R$ ${money(1.6 * A)} ${60 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${70 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(70,'${String(r.id)}',false)">📈 +70% <b>R$ ${money(1.7 * A)} ${70 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${80 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(80,'${String(r.id)}',false)">📈 +80% <b>R$ ${money(1.8 * A)} ${80 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${90 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(90,'${String(r.id)}',false)">📈 +90% <b>R$ ${money(1.9 * A)} ${90 === productMargin(r) ? "✅" : ""}</b></div><div class="row margin-row ${100 === productMargin(r) ? "selected-margin" : ""}" onclick="chooseMargin(100,'${String(r.id)}',false)">📈 +100% <b>R$ ${money(2 * A)} ${100 === productMargin(r) ? "✅" : ""}</b></div></div><div class="validity-display ${validityClass(r.validade)}">📅 VALIDADE: ${formatValidity(r.validade)}</div>${i}${l}${stockHtml(r)}<div class="actions"><button onclick="copy('${encodeURIComponent(String(r.id))}')">📋 WHATSAPP</button><button class="edit" onclick="openEdit('${encodeURIComponent(String(r.id))}')">✏️ EDITAR</button><button class="move" onclick="event.stopPropagation();openMoveGroup('${encodeURIComponent(String(r.id))}')">🔀 MOVER GRUPO</button><button class="del" onclick="event.stopPropagation();del('${encodeURIComponent(String(r.id))}')">🗑️ EXCLUIR ITEM</button></div>`)));
             }),
           __cardReconcile(listNode, listFragment.nodes),
           __listaMaisBotao(listNode),
@@ -13618,7 +13641,7 @@ var __photoMem = new Map();
           state.p = p;
           state.name = String(p.nome || "PRODUTO");
           state.margin = marginOf(p);
-          state.original = costOf(p) * (1 + state.margin / 100); try { if (window.__precoRedondo) state.original = window.__precoRedondo(state.original); } catch (x) {}
+          state.original = costOf(p) * (1 + state.margin / 100); try { if (window.__precoProduto) state.original = window.__precoProduto(p, state.original); } catch (x) {}
           state.price = state.original;
           state.showMargin = false;
           document.getElementById("v49Name").value = state.name;
@@ -27258,7 +27281,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function gravaEt(o) { try { localStorage.setItem(KE, JSON.stringify(o)); } catch (e) {} }
   function margemPadrao() { var m = 50; try { m = Number(JSON.parse(localStorage.getItem("sodre_catalogo_v21_suggested_margin"))) || 50; } catch (e) {} return m; }
   function custo(r) { var q = Number(r.qtd) || 0; return q > 0 ? (Number(r.total) || 0) / q : 0; }
-  function venda(r) { var fx = Number(r && r.precoFixo); if (fx > 0) return fx; var m = Number(r.margemSelecionada); if (!(m > 0)) m = margemPadrao(); var v = custo(r) * (1 + m / 100); return window.__precoRedondo ? window.__precoRedondo(v) : v; } /* v190: preço redondo */
+  function venda(r) { var fx = Number(r && r.precoFixo); if (fx > 0) return fx; var m = Number(r.margemSelecionada); if (!(m > 0)) m = margemPadrao(); var v = custo(r) * (1 + m / 100); return window.__precoProduto ? window.__precoProduto(r, v) : v; } /* v190: preço redondo */
   function diaTxt(r) { return String(r.data || "").slice(0, 10); }
   function p2(n) { return (n < 10 ? "0" : "") + n; }
   function hojeTxt(off) { var d = window.__ti2Hoje ? new Date(window.__ti2Hoje) : new Date(); d.setDate(d.getDate() - (off || 0)); return p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + "/" + d.getFullYear(); }
@@ -27739,7 +27762,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (!custo) { var q = Number(r.qtd) || 0; custo = q > 0 ? (Number(r.total) || 0) / q : 0; }
     var m = 50; try { m = typeof productMargin === "function" ? Number(productMargin(r)) || 50 : (Number(r.margemSelecionada) || 50); } catch (e) {}
     var fx = Number(r && r.precoFixo); if (fx > 0) return fx;
-    return window.__precoRedondo ? window.__precoRedondo(custo * (1 + m / 100)) : redondo(custo * (1 + m / 100));
+    return window.__precoProduto ? window.__precoProduto(r, custo * (1 + m / 100)) : redondo(custo * (1 + m / 100));
   }
   /* preço redondo só no aparelho do funcionário: abaixo de R$ 3,00 sobe de 10 em 10 centavos; de R$ 3,00 para cima, para o próximo R$ 0,50 ou R$ 1,00 */
   function redondo(v) { v = Number(v) || 0; if (v <= 0) return 0; var c = Math.round(v * 100); return c < 300 ? Math.ceil(c / 10) * 10 / 100 : Math.ceil(c / 50) * 50 / 100; }
@@ -34058,7 +34081,7 @@ html.cx190-on body{overflow:hidden!important}
     return c;
   }
   function margemDe(r) { var m = 50; try { m = typeof productMargin === "function" ? Number(productMargin(r)) || 50 : (Number(r.margemSelecionada) || 50); } catch (e) {} return m; }
-  function precoDe(r) { var f = Number(r && r.precoFixo); if (f > 0) return f; return window.__precoRedondo(custoDe(r) * (1 + margemDe(r) / 100)); }
+  function precoDe(r) { var f = Number(r && r.precoFixo); if (f > 0) return f; return window.__precoProduto(r, custoDe(r) * (1 + margemDe(r) / 100)); }
   function ehKg(r) { var k = r && r.nome ? chaveP(r) : ""; return !!k && lsGet("sodreCaixaKg", []).indexOf(k) >= 0; }
   function trocaKg(k) { var L = lsGet("sodreCaixaKg", []), i = L.indexOf(k); if (i >= 0) L.splice(i, 1); else L.push(k); lsSet("sodreCaixaKg", L); }
 
@@ -36259,10 +36282,81 @@ html.cx190-on body{overflow:hidden!important}
   window.__vistos = { lista: lista, marca: marca, quando: quando, mostrou: mostrou, fechar: fechar };
 })();
 </script>
+<script id="v240-arredondar-produto">
+/* v240: 🔢 Arredondar este produto — no Editar produto, embaixo de Custo/Margem/Venda.
+   Todo produto começa no "Padrão do app". Só muda o produto em que o dono escolher outra opção. */
+(function () {
+  "use strict";
+  if (window.__v240) return; window.__v240 = true;
+  function $(i) { return document.getElementById(i); }
+  function br(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ","); }
+  function num(t) { var n = parseFloat(String(t || "").replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".")); return isFinite(n) ? n : 0; }
+  var st = document.createElement("style");
+  st.textContent = "#arr240{margin:10px 0;padding:12px;border:1px solid #2a2a2a;border-radius:14px;background:#111;color:#eee}" +
+    "#arr240 h4{margin:0 0 8px;font-size:15px}#arr240 .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
+    "#arr240 .g button{border:1px solid #374151;border-radius:10px;padding:9px 4px;background:#0b0b0b;color:#eee;font:inherit;font-size:13px;line-height:1.25}" +
+    "#arr240 .g button small{display:block;color:#9ca3af;font-size:12px}#arr240 .g button.on{border:2px solid #4ade80;background:#052e16;color:#bbf7d0;font-weight:700}" +
+    "#arr240 input{width:100%;box-sizing:border-box;margin-top:8px;background:#000;border:1px solid #4ade80;color:#fff;font-size:20px;padding:8px;border-radius:8px}" +
+    "#arr240 .ln{display:flex;justify-content:space-between;margin-top:8px;font-size:14px}#arr240 .ln b{color:#4ade80;font-size:18px}" +
+    "#arr240 .av{background:#3b2a05;color:#fde68a;border-radius:8px;padding:7px 8px;font-size:12.5px;margin-top:8px}";
+  document.head.appendChild(st);
+  var mudou = false;
+  function prod() { try { return (window.db || []).find(function (x) { return String(x.id) === String(editId); }) || null; } catch (e) { return null; } }
+  function desenha() {
+    var m = $("editModal"); if (!m || m.style.display !== "flex") return;
+    var b = m.querySelector(".edit-modal-box"); if (!b) return;
+    var t = prod(); if (!t) return;
+    var el = $("arr240");
+    if (!el) { el = document.createElement("div"); el.id = "arr240"; var ref = $("e169Stats"); if (ref && ref.parentNode === b) b.insertBefore(el, ref.nextSibling); else b.insertBefore(el, b.querySelector(".modal-actions") || null); }
+    var c = window.__arredProd(t.nome) || { m: "padrao" }, cu = 0, mg = 0;
+    try { cu = Number(displayCost(t)) || 0; mg = Number(productMargin(t)) || 0; } catch (e) {}
+    var v = cu * (1 + mg / 100), cv = Math.round(v * 100) / 100;
+    function op(k, tit, sub) { return '<button type="button" data-m="' + k + '" class="' + (c.m === k ? "on" : "") + '">' + tit + "<small>" + sub + "</small></button>"; }
+    var h = "<h4>🔢 Arredondar este produto</h4><div class=\"g\">" +
+      op("padrao", "Padrão do app", br(cv) + " → " + br(window.__precoRedondo(v))) +
+      op("10", "De 10 em 10 ¢", br(cv) + " → " + br(Math.ceil(Math.round(v * 100) / 10) * 10 / 100)) +
+      op("sem", "Sem arredondar", br(cv) + " → " + br(cv)) +
+      op("fixo", "✏️ Preço que eu quero", "digito o valor") + "</div>";
+    if (c.m === "fixo") {
+      var fx = Number(c.v) || 0;
+      h += '<input id="arr240v" inputmode="decimal" placeholder="R$ 0,00" value="' + (fx > 0 ? fx.toFixed(2).replace(".", ",") : "") + '">';
+      if (fx > 0 && cu > 0) { var mr = Math.round((fx / cu - 1) * 100); h += '<div class="ln"><span>Margem com esse preço</span><b' + (mr < 15 ? ' style="color:#fbbf24"' : "") + ">" + mr + "%</b></div>"; if (mr < 15) h += '<div class="av">⚠️ Margem abaixo de 15%. O card do grupo vai mostrar aviso amarelo.</div>'; }
+    }
+    var fim = window.__precoProduto(t, v);
+    h += '<div class="ln"><span>VENDER POR</span><b>' + br(fim) + "</b></div>";
+    if (el.__h !== h) { el.innerHTML = h; el.__h = h; }
+  }
+  document.addEventListener("click", function (ev) {
+    var bt = ev.target.closest && ev.target.closest("#arr240 button[data-m]"); if (!bt) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var t = prod(); if (!t) return;
+    var k = bt.getAttribute("data-m"), old = window.__arredProd(t.nome) || {};
+    window.__arredProd(t.nome, k === "fixo" ? { m: "fixo", v: Number(old.v) || 0 } : { m: k });
+    mudou = true; desenha();
+    if (k === "fixo") setTimeout(function () { var i = $("arr240v"); if (i) i.focus(); }, 50);
+  }, true);
+  document.addEventListener("change", function (ev) {
+    if (!ev.target || ev.target.id !== "arr240v") return;
+    var t = prod(); if (!t) return;
+    var v = Math.round(num(ev.target.value) * 100) / 100;
+    window.__arredProd(t.nome, { m: "fixo", v: v > 0 ? v : 0 }); mudou = true; desenha();
+  }, true);
+  function liga() {
+    var m = $("editModal"); if (!m) return setTimeout(liga, 800);
+    new MutationObserver(function () {
+      if (m.style.display === "flex") { var e = $("arr240"); if (e) e.__h = ""; setTimeout(desenha, 250); setTimeout(desenha, 800); }
+      else if (mudou) { mudou = false; try { if (typeof window.render === "function") window.render(); } catch (e) {} }
+    }).observe(m, { attributes: true, attributeFilter: ["style"] });
+    m.addEventListener("input", function (ev) { if (ev.target && ev.target.id === "arr240v") return; setTimeout(desenha, 200); }, true);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", liga); else liga();
+  window.__arr240 = { desenha: desenha };
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "239", DATA = "15/12/2026";
+  var VER = "240", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
