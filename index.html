@@ -32079,7 +32079,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     });
   }
   async function pacotesNotas() {
-    var itens = [], nNotas = 0, nBol = 0, nFora = 0;
+    var itens = [], nNotas = 0, nBol = 0, nFora = 0, listaFora = [];
     /* v235: nota já paga (nenhum boleto em aberto) e com mais de 15 dias fica só no celular e no Drive — não vai na cópia completa da Nuvem */
     var A = window.__agendaDados, lista = [], abertos = {}, limRec = Date.now() - 15 * 86400000;
     function dg(v) { return String(v || "").replace(/\D/g, "").replace(/^0+/, ""); }
@@ -32092,7 +32092,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var keys = await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys());
       for (var i = 0; i < metas.length; i++) {
         var m = metas[i], arq = {}, tam = JSON.stringify(m).length;
-        if (!ficaNaNuvem(m)) { nFora++; continue; }
+        if (!ficaNaNuvem(m)) { nFora++; var mf = {}; Object.keys(m).forEach(function (k) { if (k !== "thumb") mf[k] = m[k]; }); listaFora.push(mf); continue; }   /* v236: lista leve das notas pagas (sem imagens) para o Claude conferir no Drive */
         for (var k = 0; k < keys.length; k++) { var key = keys[k]; if (key === m.id || String(key).indexOf(m.id + "#") === 0) { var v = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(key)); arq[key] = v; tam += String(v || "").length + String(key).length; } }
         itens.push({ meta: m, arquivos: arq, tam: tam }); nNotas++;
       }
@@ -32109,7 +32109,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     itens.forEach(function (n) { if (cur.length && sz + n.tam > CH_NOTAS) { partes.push(cur); cur = []; sz = 0; } cur.push(n); sz += n.tam; });
     if (cur.length) partes.push(cur);
     var base = "nuvem_notas";
-    return { notas: nNotas, fora: nFora, boletos: nBol, n: partes.length, texto: function (i) {
+    return { notas: nNotas, fora: nFora, listaFora: listaFora, boletos: nBol, n: partes.length, texto: function (i) {
       var p = partes[i]; partes[i] = null;
       return JSON.stringify({ tipo: "precificador_notas", versao: 1, backup: base, parte: i + 1, de: partes.length, exportadoEm: new Date().toISOString(),
         notas: p.filter(function (n) { return !n.boleto; }).map(function (n) { return { meta: n.meta, arquivos: n.arquivos }; }),
@@ -32139,6 +32139,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var man = { tipo: "precificador_nuvem", versao: 1, pasta: pasta, notasSoDrive: nt.fora || 0, enviadoEm: Date.now(), aparelho: (navigator.userAgent || "").replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 80), produtos: prod.itens, fotos: prod.fotos, notas: nt.notas, boletos: nt.boletos, arquivos: arquivos, fotosCofres: pd.fotos, tamanhos: { fotos: prod.bFotos + pd.bytes, dados: Math.max(0, bProd - prod.bFotos) + extras.length, notas: bNotas } };
       try { var antigo = JSON.parse(await baixarArq("manifesto.json")); var ta = antigo.tamanhos; if (ta) man.anterior = (ta.fotos || 0) + (ta.dados || 0) + (ta.notas || 0); } catch (e) {}
       painel("<b>☁️ Finalizando…</b>", 97);
+      try { await enviarArq("notas_so_drive.json", JSON.stringify({ tipo: "precificador_notas_so_drive", versao: 1, em: Date.now(), notas: nt.listaFora || [] })); } catch (e) {}   /* v236 */
       await enviarArq("manifesto.json", JSON.stringify(man));
       /* apaga envios antigos (só depois que o novo está completo) */
       try {
@@ -36078,7 +36079,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "235", DATA = "15/12/2026";
+  var VER = "236", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
