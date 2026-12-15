@@ -27753,6 +27753,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#fnTela .lgw{flex:0 0 112px;height:112px;perspective:500px}#fnTela .lg{position:relative;width:112px;height:112px;animation:fnGira 6s linear infinite;transform-style:preserve-3d}#fnTela .lf{position:absolute;inset:0;border-radius:18px;background:#000 50% 44%/100% auto no-repeat;box-shadow:0 0 18px rgba(59,130,246,.45);display:grid;place-items:center;font-size:50px;backface-visibility:hidden;-webkit-backface-visibility:hidden}#fnTela .lf.lb{transform:rotateY(180deg)}" +
     "@keyframes fnGira{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}@media (prefers-reduced-motion:reduce){#fnTela .lg{animation:none}}" +
     "#fnTela .bt2{display:flex;flex-direction:column;align-items:flex-start;min-width:0}#fnTela .bt2 b{font-size:22px;font-weight:900;letter-spacing:.5px;line-height:1}#fnTela .bt2 span{font-size:32px;font-weight:900;color:#3b82f6;line-height:1.05}#fnTela .bt2 em{margin-top:6px;font-style:normal;background:#e6e9ef;color:#0b1a33;font-weight:900;padding:4px 8px;border-radius:7px;font-size:11.5px;white-space:nowrap}" +
+    "#fnTela .tb3f{display:flex;gap:6px;margin:4px 0 8px}#fnTela .tb3f button{flex:1;padding:9px 0;border-radius:22px;font:inherit;font-size:14px;font-weight:800;background:#0d1526;color:#9cb2d8;border:1px solid #1e2c4a}#fnTela .tb3f button.on{background:#14532d!important;color:#fff!important;border:2px solid #4ade80!important}#fnTela .tt2 .ar3{float:right;font-size:11px;color:#8ea3b8;font-weight:600;margin-top:4px}" +
     "#fnTela .tt2{font-size:16px;font-weight:900;margin:2px 0 8px}#fnTela .it b small,#fnTela .ls b small{display:block;font-size:11px;color:#8ea3b8;font-weight:600;margin-top:2px}#fnTela .it b small.mn{color:#facc15;font-weight:800}" +
     "#fnTela .bt.fl{background:#3a2405;border:2px solid #f59e0b;color:#ffcf6b}#fnTela .bt.fl.ja{background:#0d2a1a;border-color:#2ecc71;color:#8ff0bd}#fnTela .bt.vd{background:#0d3a24;border:2px solid #2ecc71;color:#fff}#fnTela .bt.cz{background:#0b1430;border:2px solid #4f6bff}" +
     "#fnTela .cn{font-size:24px;letter-spacing:2px;color:#facc15;font-weight:900;margin:8px 0}#fnTela .gr{display:flex;width:100%;justify-content:space-between;gap:8px;border:1px solid #1a2736;border-radius:12px;padding:13px;margin-bottom:7px;background:#0a121c;color:#eaf0f8;font:inherit;text-align:left}#fnTela .gr b{font-size:13.5px}#fnTela .gr span{color:#8ea3b8;white-space:nowrap}#fnTela .gr.tl{border:2px solid #4f6bff;background:#0b1430}" +
@@ -27904,7 +27905,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function hora(t) { try { return new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
   function aviso(t) { var o = $("fnAv"); if (o) o.remove(); o = document.createElement("div"); o.id = "fnAv"; o.textContent = t; document.body.appendChild(o); setTimeout(function () { if (o.isConnected) o.remove(); }, 3200); }
 
-  var atual = null, ultCod = "", q = "", lista = [], aba = "inicio", grupoSel = "", naoAchou = "", mostrar = 150;
+  var atual = null, ultCod = "", q = "", lista = [], aba = "inicio", grupoSel = "", naoAchou = "", mostrar = 150, pgF = 0; /* v242: pgF 0 = Chegaram, 1 = Pesquisados */
   function foto(x, cls) { return "<i" + (cls ? ' class="' + cls + '"' : "") + (!x.foto && x.fk ? ' data-fk="' + esc(x.fk) + '"' : "") + (x.foto ? ' style="background-image:url(' + x.foto + ')!important;background-color:#000!important"' : "") + ">" + (x.foto ? "" : "📦") + "</i>"; }
   function cartao(x) {
     var ja = naFalta(x.r.nome);
@@ -27961,11 +27962,15 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       if (grupoSel) { var tudo = grupoSel === "*"; lista = indice().filter(function (x) { return tudo || (x.r.grupo || "SEM GRUPO") === grupoSel; }).sort(function (a, b) { return a.n < b.n ? -1 : 1; }); var tot = lista.length; lista = lista.slice(0, mostrar); h = '<button type="button" class="vt" data-f="grupos">← Grupos</button><div class="tt2">' + (tudo ? "📦 Todos os produtos da loja" : "▦ " + esc(grupoSel)) + " · " + tot + "</div>" + lista.map(item).join("") + (tot > lista.length ? '<button type="button" class="bt cz" data-f="mais">MOSTRAR MAIS (' + (tot - lista.length) + ")</button>" : ""); }
       else h = '<div class="tt2">▦ Grupos</div><button type="button" class="gr tl" data-g="*"><b>📦 TODOS OS PRODUTOS DA LOJA</b><span>' + indice().length + " ›</span></button>" + gruposL().map(function (g) { return '<button type="button" class="gr" data-g="' + esc(g.g) + '"><b>' + esc(g.g) + "</b><span>" + g.n + " ›</span></button>"; }).join("");
     } else {
-      lista = ultimos(); var VV = []; try { var ix = indice(), vk = {}; (window.__vistos ? window.__vistos.lista("f") : []).forEach(function (v) { var y = null; for (var i = 0; i < ix.length; i++) if (ix[i].r.nome === v.n && (ix[i].r.grupo || "") === (v.g || "")) { y = ix[i]; break; } if (y && !vk[y.r.nome + "|" + y.r.grupo]) { vk[y.r.nome + "|" + y.r.grupo] = 1; VV.push({ x: y, t: v.t }); } }); lista = VV.map(function (o) { return o.x; }).concat(lista.filter(function (x) { return !vk[x.r.nome + "|" + x.r.grupo]; })).slice(0, 50 + VV.length); } catch (e) {}
-      h = banner() + '<div class="tt2">🆕 Últimos produtos</div>' + lista.map(function (x, i) { var s0 = item(x, i); return i < VV.length ? s0.replace("<em>", '<em><small class="vi">🔎 ' + window.__vistos.quando(VV[i].t) + "</small>") : s0; }).join("");
+      var VV = []; try { var ix = indice(), vk = {}; (window.__vistos ? window.__vistos.lista("f") : []).forEach(function (v) { var y = null; for (var i = 0; i < ix.length; i++) if (ix[i].r.nome === v.n && (ix[i].r.grupo || "") === (v.g || "")) { y = ix[i]; break; } if (y && !vk[y.r.nome + "|" + y.r.grupo]) { vk[y.r.nome + "|" + y.r.grupo] = 1; VV.push({ x: y, t: v.t }); } }); } catch (e) {}
+      /* v242: duas páginas — 🆕 Chegaram (últimas notas) ⇆ 🔎 Pesquisados (o que este celular pesquisou/escaneou/abriu) */
+      lista = pgF ? VV.map(function (o) { return o.x; }) : ultimos();
+      h = banner() + '<div class="tb3f"><button type="button" data-pf="0" class="' + (pgF ? "" : "on") + '">🆕 Chegaram</button><button type="button" data-pf="1" class="' + (pgF ? "on" : "") + '">🔎 Pesquisados' + (VV.length ? " (" + VV.length + ")" : "") + '</button></div>' +
+        '<div class="tt2">' + (pgF ? "🔎 Pesquisados" : "🆕 Chegaram nas notas") + '<small class="ar3">arraste ⇆</small></div>' +
+        (lista.length ? lista.map(function (x, i) { var s0 = item(x, i); return pgF && VV[i] ? s0.replace("<em>", '<em><small class="vi">🔎 ' + window.__vistos.quando(VV[i].t) + "</small>") : s0; }).join("") : '<div class="vz">' + (pgF ? "Nada pesquisado ainda. Os produtos que você pesquisar, escanear ou abrir aparecem aqui." : "Nenhuma nota recente.") + "</div>");
     }
-    var y = cx.scrollTop, mesmaTela = cx.getAttribute("data-t") === aba + "|" + grupoSel + "|" + !!atual + q;
-    cx.innerHTML = h; cx.setAttribute("data-t", aba + "|" + grupoSel + "|" + !!atual + q); cx.scrollTop = mesmaTela ? y : 0;
+    var y = cx.scrollTop, mesmaTela = cx.getAttribute("data-t") === aba + "|" + grupoSel + "|" + !!atual + q + "|" + pgF;
+    cx.innerHTML = h; cx.setAttribute("data-t", aba + "|" + grupoSel + "|" + !!atual + q + "|" + pgF); cx.scrollTop = mesmaTela ? y : 0;
   }
   function faltaH() {
     var l = falta();
@@ -28037,6 +28042,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var inp = w.querySelector(".sr input"), t = 0;
     inp.addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { q = inp.value.trim(); ultCod = ""; atual = null; naoAchou = ""; lista = q ? busca(q) : []; if (/^\d{8,14}$/.test(q)) { var pc = porCodigo(q); if (pc.length) { atual = pc[0]; ultCod = q; lista = pc.slice(1); } } if (aba !== "inicio" && aba !== "grupos") aba = "inicio"; pinta(); }, 200); });
     function limpa() { q = ""; inp.value = ""; atual = null; ultCod = ""; naoAchou = ""; lista = []; }
+    /* v242: arrastar para o lado na tela inicial troca 🆕 Chegaram ⇆ 🔎 Pesquisados */
+    (function () { var sx = 0, sy = 0, ok = false; w.addEventListener("touchstart", function (e) { var t0 = e.touches && e.touches[0]; ok = !!t0 && aba === "inicio" && !atual && !q && !!e.target.closest(".cx"); if (ok) { sx = t0.clientX; sy = t0.clientY; } }, { passive: true }); w.addEventListener("touchend", function (e) { if (!ok) return; ok = false; var t1 = e.changedTouches && e.changedTouches[0]; if (!t1) return; var dx = t1.clientX - sx, dy = t1.clientY - sy; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { var n = dx < 0 ? 1 : 0; if (n !== pgF) { pgF = n; pinta(); } } }, { passive: true }); })();
     w.addEventListener("click", function (e) {
       var nb = e.target.closest("[data-n]");
       if (nb) { var n = nb.dataset.n; if (n === "sair") { sair(); return; } limpa(); if (n === "grupos" && aba === "grupos") grupoSel = ""; aba = n; pinta(); return; }
@@ -28053,6 +28060,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       var fq = e.target.closest("[data-fq]"); if (fq) { var a = fq.dataset.fq.split("|"); mudaFalta(a[0], function (x) { x.qt = Math.max(0, (Number(x.qt) || 0) + Number(a[1])); if (!x.un) x.un = "caixa"; }); pinta(); return; }
       var fu = e.target.closest("[data-fu]"); if (fu) { var c = fu.dataset.fu.split("|"); mudaFalta(c[0], function (x) { x.un = c[1]; }); pinta(); return; }
       var fa = e.target.closest("[data-fa]"); if (fa) { mudaFalta(fa.dataset.fa, function (x) { x.acabou = !x.acabou; if (x.acabou) x.qt = 0; }); pinta(); return; }
+      var pf = e.target.closest("[data-pf]"); if (pf) { pgF = +pf.dataset.pf; pinta(); return; }
       var b = e.target.closest("[data-f]"), it = e.target.closest(".it[data-i]");
       if (it) { atual = lista[+it.dataset.i]; ultCod = ""; naoAchou = ""; lista = lista.filter(function (x) { return x !== atual; }).slice(0, 6); if (!q) lista = []; pinta(); w.querySelector(".cx").scrollTop = 0; return; }
       if (!b) return; var f = b.dataset.f;
@@ -36436,7 +36444,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "241", DATA = "15/12/2026";
+  var VER = "242", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
