@@ -31914,13 +31914,14 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<div class="nv-c" id="nvEspaco"><b>📊 Espaço na nuvem</b><br><small>Calculando…</small></div>' +
         '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda TUDO de uma vez: produtos, fotos, estoque, pedidos a chegar, notas e boletos (use se quiser garantir). O automático já faz isso aos poucos.</small>' +
         '<button type="button" class="nv-b nv-up" data-a="enviar">⬆️ ENVIAR PARA A NUVEM</button></div>' +
+        '<div class="nv-c" id="nvDrvFalta" style="display:none"></div>' +
         '<div class="nv-c"><b>⬇️ Baixar da nuvem</b><br><small>Traz o que está na nuvem e JUNTA com este aparelho, sem apagar nada. Antes, o app faz uma cópia de proteção.</small>' +
         '<button type="button" class="nv-b nv-dn" data-a="baixar">⬇️ BAIXAR E JUNTAR</button></div>' +
         '<div class="nv-msg" id="nvMsg">' + esc(msg || "") + '</div>' +
         '<button type="button" class="nv-b nv-s" data-a="sair">SAIR DA CONTA NESTE APARELHO</button>';
     }
     w.innerHTML = h;
-    if (s) espaco();
+    if (s) { espaco(); drvFaltaCartao(); }
     w.onclick = function (e) {
       var b = e.target.closest("[data-a]"); if (!b) return;
       var a = b.getAttribute("data-a");
@@ -31930,6 +31931,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (a === "apsim") { if (confirm("Apagar também no outro aparelho o que foi apagado aqui?\n(Só apaga lá o que ninguém mexeu depois.)")) decidirApagar(true); return; }
       if (a === "apnao") { decidirApagar(false); return; }
       if (a === "enviar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } enviar(); return; }
+      if (a === "drvfalta") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } mandarDrvFalta(); return; }
       if (a === "baixar") { if (rodando) { desenhar("Aguarde alguns segundos: a sincronização automática está trabalhando."); return; } baixar(); return; }
       if (a === "entrar" || a === "criar") {
         var em = ($("nvEmail").value || "").trim(), se = $("nvSenha").value || "", m = $("nvMsg");
@@ -31959,10 +31961,10 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         var lista = await listar(man.pasta), tot = 0; lista.forEach(function (x) { tot += (x.metadata && x.metadata.size) || 0; });
         var fot = man.fotos ? tot * 0.85 : 0; t = { fotos: fot, dados: tot * 0.03, notas: tot - fot - tot * 0.03 };
       }
-      var atual = (t.fotos || 0) + (t.dados || 0) + (t.notas || 0), ant = man.anterior || 0, usado = atual + ant, pct = function (b) { return Math.max(b > 0 ? 0.6 : 0, b / LIMITE * 100).toFixed(1) + "%"; };
+      var atual = (t.fotos || 0) + (t.dados || 0) + (t.notas || 0), ant = man.notasSoDrive != null ? 0 : (man.anterior || 0), usado = atual + ant, pct = function (b) { return Math.max(b > 0 ? 0.6 : 0, b / LIMITE * 100).toFixed(1) + "%"; };
       var porFoto = man.fotos ? (t.fotos || 0) / man.fotos : 35000, cabem = Math.max(0, Math.floor((LIMITE * 0.95 / 3 - atual) / (porFoto || 35000)));
       /* no próximo envio ficam 3 cópias por alguns minutos: a atual, a anterior e a nova */
-      var pico = atual * 3, cor = pico > LIMITE * 0.85 ? "#ff6b6b" : pico > LIMITE * 0.6 ? "#ffd666" : "#35d07f";
+      var pico = atual * 2, cor = pico > LIMITE * 0.85 ? "#ff6b6b" : pico > LIMITE * 0.6 ? "#ffd666" : "#35d07f";
       box.innerHTML = "<b>📊 Espaço na nuvem</b><div style='font-size:22px;font-weight:900;margin-top:6px;color:" + cor + "'>" + MB(usado) + " <small style='font-size:14px;color:#9fb6cc;font-weight:700'>de 1 GB usados</small></div>" +
         "<div class='nv-bar'><i style='width:" + pct(t.fotos) + ";background:#35d07f'></i><i style='width:" + pct(t.notas) + ";background:#4a8cff'></i><i style='width:" + pct(t.dados) + ";background:#ffc83d'></i>" + (ant ? "<i style='width:" + pct(ant) + ";background:#5b6b78'></i>" : "") + "</div>" +
         "<div class='nv-lin'><span><i class='nv-dot' style='background:#35d07f'></i>📷 Fotos (" + (man.fotos || 0).toLocaleString("pt-BR") + ")</span><b>" + MB(t.fotos || 0) + "</b></div>" +
@@ -31972,6 +31974,57 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         "<div class='nv-lin' style='margin-top:9px'><span>Livre</span><b>" + MB(Math.max(0, LIMITE - usado)) + "</b></div>" +
         "<small style='display:block;margin-top:8px'>" + (pico > LIMITE * 0.85 ? "⚠️ Perto do limite: o envio precisa de espaço para mais uma cópia por alguns minutos. Me avise para liberarmos espaço." : "Ainda cabem cerca de <b>" + cabem.toLocaleString("pt-BR") + " fotos</b>. Último envio: " + quando(man.enviadoEm) + ".") + "</small>";
     } catch (e) { box.innerHTML = "<b>📊 Espaço na nuvem</b><br><small>Não consegui ver agora (" + esc(traduz(e.message)) + ").</small>"; }
+  }
+
+  /* ---------- v237: notas pagas que só estão no celular → Nuvem (pasta drive_temp) para o Claude salvar em PDF no Drive ---------- */
+  var DRV_FALTA = ["nam5356297", "nam5356299", "nam5356301", "nam5364448", "nam5382115", "nam5382116", "nam5382117", "nam5382118", "nam5382119", "nam5396190", "nam5396289", "nam5419061", "nam5423191", "nam5423192", "nam5423193", "nam5432309", "nam5435948", "nam5442559", "nat2062347", "nat2062348", "nat2062350", "nat2067053", "nat2067054", "nat2067651", "nce20261102", "nmvsar0vh64ke", "nmvsez40vg600", "nmvsmtmdqnehi", "nmvtewkhtwwfc", "nmvudyaa9rxes", "nmvv3hpiqio07", "nmvxr0r3dh9ki", "nmvxudss9aicr", "nmvz72976l9k8", "nmvz7cqgdce9c", "nmvzarko8ucs8", "nmvzn6j04e9rn", "nmvznab2yflhn", "nmvzttru7wgje", "nmw0pkhiwavyx", "nmw12gt11fj84", "nmw1d6qhu1yr4", "nmw1dbzqv9wpx", "nmw3ouddmm8xw", "nmw3qrl5y9na1", "nmw4tl5myqkhv", "nmw4z2wt4svqe", "nmw9c4xwk38mz", "nmwbf4zg4tz2c", "nmwc7czgnwkak", "nmwdg11ekpwqz", "nmwex0buosdos", "nmwf0a6ieso3l", "nmwf30y68q25z", "nmwh3xukujkv5", "nmwh41da500am", "nmwhndmld9f5u", "nmwhvk1vt4vdh", "nmwj7u4eavcbt", "nmwjzoryjso67", "nmwkrf6g582eq", "nmwks464fzyl6", "nmwkxj3pkbpoa", "nmwkxx0tagb6d", "nmwky5bzpk862", "nmwlbiitzdxic", "nmwo92oo3qr18", "nmwozox5xlx29", "nmwshy1lnkght", "nmwt9vz2oxa0s", "nmwvdfv6043vl", "nmww8z3y27ruf", "nmwxmimivgycl", "nmwz5jbngzcap", "nmwzmcj45fiy6", "nmx0iwxjed0jn", "nmx1tgatb14yd", "npr1680124", "npr1692263", "nvit08312026"], KDF = "sx_drv_falta_v1";
+  async function drvFaltaLocais() {
+    var d = await abreNotas(), out = [];
+    try { var ms = await rq(d.transaction("meta", "readonly").objectStore("meta").getAll()), tem = {}; ms.forEach(function (m) { tem[m.id] = m; }); DRV_FALTA.forEach(function (id) { if (tem[id]) out.push(tem[id]); }); }
+    finally { d.close(); }
+    return out;
+  }
+  async function drvFaltaCartao() {
+    var box = $("nvDrvFalta"); if (!box) return;
+    try {
+      var st = lerLS(KDF, {}), loc = await drvFaltaLocais(), falta = loc.filter(function (m) { return !(st.feitos || {})[m.id]; });
+      if (!loc.length) return;
+      box.style.display = ""; box.style.border = "2px solid #facc15";
+      box.innerHTML = falta.length
+        ? "<b>📁 Notas pagas que faltam no Drive</b><br><small><b style='color:#facc15'>" + falta.length + " notas pagas</b> só estão neste celular.<br>Toque para mandar ao Claude: ele salva cada uma em PDF no Drive, na pasta da empresa.<br>Nada é apagado do celular. Vai aos poucos.</small>" +
+          '<button type="button" class="nv-b" data-a="drvfalta" style="border:1.5px solid #60a5fa;background:#0c1e3d;color:#93c5fd">📁 MANDAR NOTAS QUE FALTAM NO DRIVE</button>'
+        : "<b>✅ " + loc.length + " notas mandadas</b><br><small>O Claude vai salvar no Drive. <b style='color:#4ade80'>Avise o Claude no chat.</b><br>Elas somem da Nuvem sozinhas em 3 dias (no celular continuam).</small>";
+    } catch (e) {}
+  }
+  async function mandarDrvFalta() {
+    if (ocupado) return; ocupado = true;
+    try {
+      await token();
+      var st = lerLS(KDF, {}); st.feitos = st.feitos || {};
+      var loc = await drvFaltaLocais(), lista = loc.filter(function (m) { return !st.feitos[m.id]; }), tot = loc.length, feitos = tot - lista.length;
+      for (var i = 0; i < lista.length; i++) {
+        var m = lista[i];
+        painel("<b>📁 Mandando notas para o Drive…</b><br><small>" + esc(m.grupo || "") + " · NF " + esc(m.numero || "") + "<br>" + (feitos + 1) + " de " + tot + "</small>", feitos / tot * 100);
+        var d = await abreNotas(), arq = {};
+        try {
+          var keys = await rq(d.transaction("blobs", "readonly").objectStore("blobs").getAllKeys());
+          for (var k = 0; k < keys.length; k++) { var key = keys[k]; if (key === m.id || String(key).indexOf(m.id + "#") === 0) arq[key] = await rq(d.transaction("blobs", "readonly").objectStore("blobs").get(key)); }
+        } finally { d.close(); }
+        var tx = JSON.stringify({ tipo: "precificador_nota_drive", versao: 1, em: Date.now(), meta: m, arquivos: arq }); arq = null;
+        await enviarArq("drive_temp/" + m.id + ".json", tx); tx = null;
+        st.feitos[m.id] = Date.now(); st.ultimo = Date.now(); gravarLS(KDF, st); feitos++;
+        await sleep(30);
+      }
+      painel("<b>✅ " + tot + " notas mandadas</b><br><small>O Claude vai salvar no Drive. <b style='color:#4ade80'>Avise o Claude no chat.</b><br>Elas somem da Nuvem sozinhas em 3 dias (no celular continuam).</small>", null, true);
+    } catch (e) {
+      painel("<b>❌ Parou no meio</b><br><small>" + esc(traduz(e && e.message || e)) + "<br>Toque de novo no botão: ele continua de onde parou.</small>", null, true);
+    } finally { ocupado = false; drvFaltaCartao(); }
+  }
+  async function limparDrvTemp() {
+    var st = lerLS(KDF, {}); if (!st.ultimo || st.limpo || Date.now() - st.ultimo < 3 * 86400000) return;
+    var l = await listar("drive_temp"); var ps = l.filter(function (x) { return x && x.id; }).map(function (x) { return "drive_temp/" + x.name; });
+    if (ps.length) await apagar(ps);
+    st.limpo = Date.now(); gravarLS(KDF, st);
   }
 
   /* ---------- montar os arquivos ---------- */
@@ -32692,7 +32745,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var ainda = {}; lst.forEach(function (x) { if (vistos[x.name]) ainda[x.name] = vistos[x.name]; }); st.vistos = ainda;
     var st2 = autoEstado(); st.okApagar = st2.okApagar; st.apagarPendente = st2.apagarPendente; st.envio = st2.envio || st.envio;
     autoGravar(st); atualizaCartao();
-    if (Date.now() > proxLimpeza) { proxLimpeza = Date.now() + 3600000; limparVelhos(lst).catch(function () {}); }
+    if (Date.now() > proxLimpeza) { proxLimpeza = Date.now() + 3600000; limparVelhos(lst).catch(function () {}); limparDrvTemp().catch(function () {}); }
   }
   function novosIds(sn, B) { Object.keys(recebidosN).forEach(function (id) { if (sn.n[id]) B.n[id] = sn.n[id]; }); Object.keys(recebidosB).forEach(function (id) { if (sn.b[id]) B.b[id] = sn.b[id]; }); recebidosN = {}; recebidosB = {}; }
   async function listarDelta() {
@@ -36079,7 +36132,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "236", DATA = "15/12/2026";
+  var VER = "237", DATA = "15/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
