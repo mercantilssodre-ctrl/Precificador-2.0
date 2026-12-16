@@ -17776,7 +17776,8 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
           if (m.qsig !== qs) { m.qsig = qs; bySig.set(qs, h); ch = true; }
           if (ck && nk.indexOf(ck) < 0) { nk.push(ck); ch = true; }
           if (it.prodId && np.indexOf(it.prodId) < 0) { np.push(it.prodId); ch = true; }
-          if (it.tipo === "produto" && (m.nome !== it.nome || m.grupo !== it.grupo)) { m.nome = it.nome; m.grupo = it.grupo; ch = true; }
+          /* v245: foto usada por vários produtos — o nome fica sempre o do mesmo produto (o de menor id), senão trocava a cada volta e a Nuvem reenviava tudo */
+          if (it.tipo === "produto" && (m.nome !== it.nome || m.grupo !== it.grupo) && (!it.prodId || np.slice().sort()[0] === it.prodId)) { m.nome = it.nome; m.grupo = it.grupo; ch = true; }
           if (ch) { m.chaves = nk; m.prodIds = np; m.atualizado = Date.now(); await putRec(m, null); }
         }
         if (i % 4 === 3) await tick();
@@ -36484,7 +36485,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "244", DATA = "16/12/2026";
+  var VER = "245", DATA = "16/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
