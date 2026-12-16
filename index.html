@@ -27626,17 +27626,21 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var m = /\s(\d{1,3}) ?X ?\d/.exec(n) || /\sC (\d{1,3})\s/.exec(n) || /\sPACK (?:C )?(\d{1,3})\s/.exec(n) || /\s(?:FD|CX|PCT|FARDO|CAIXA|PACOTE|PAC) (?:C )?(\d{1,3})\s/.exec(n);
     var v = m ? Number(m[1]) : 0; return v > 1 && v <= 200 ? v : 0;
   }
-  var CACHE = null, CK = "";
+  var CACHE = null, CK = "", BYN = null, BYG = null;
   function comPreco() {
     var d = DB(), k = d.length + "|" + (window.__pacoteVer || 0); if (CACHE && CK === k) return CACHE;
-    CACHE = d.filter(function (x) { return x && Number(x.precoPacote) > 0; }); CK = k; return CACHE;
+    CACHE = d.filter(function (x) { return x && Number(x.precoPacote) > 0; }); CK = k;
+    /* v244: índice por nome e por produtoGlobalId (antes comparava cada produto com a lista inteira) */
+    BYN = {}; BYG = {}; var mx = function (m, key, x) { if (!key) return; var o = m[key]; if (!o || (Number(x.raw) || 0) > (Number(o.raw) || 0)) m[key] = x; };
+    CACHE.forEach(function (x) { mx(BYN, norm(x.nome), x); mx(BYG, x.produtoGlobalId, x); });
+    return CACHE;
   }
   function mesmo(a, b) { return (a.produtoGlobalId && a.produtoGlobalId === b.produtoGlobalId) || norm(a.nome) === norm(b.nome); }
   /* {p: preço do pacote, n: unidades} ou null */
   function de(r) {
     if (!r) return null;
     if (r.__pub) return Number(r.pk) > 0 && Number(r.pn) > 1 ? { p: Number(r.pk), n: Number(r.pn) } : null;
-    var best = null; comPreco().forEach(function (x) { if (mesmo(x, r) && (!best || (Number(x.raw) || 0) > (Number(best.raw) || 0))) best = x; });
+    comPreco(); var best = BYN[norm(r.nome)] || null, bg = r.produtoGlobalId ? BYG[r.produtoGlobalId] : null; if (bg && (!best || (Number(bg.raw) || 0) > (Number(best.raw) || 0))) best = bg;
     if (!best) return null; var n = nPac(r) || nPac(best); return n > 1 ? { p: Number(best.precoPacote), n: n } : null;
   }
   window.__pacote = { de: de, n: nPac };
@@ -33731,9 +33735,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var dbn = Array.isArray(window.db) ? window.db.length : 0; if (!dbn) return null;
     enviando = true;
     try {
-      fotoFila = []; window.__modoFunc.catalogo(chaveFoto);
-      try { await mandaFotos(forcar ? 400 : 150); } catch (e) {}
-      var P = window.__modoFunc.catalogo(chaveFoto), loc = lerLS(KL, null);
+      /* v244: monta a lista uma vez só; só monta de novo se subiu foto nova */
+      fotoFila = []; var P = window.__modoFunc.catalogo(chaveFoto), nf = 0;
+      try { nf = await mandaFotos(forcar ? 400 : 150); } catch (e) {}
+      if (nf) P = window.__modoFunc.catalogo(chaveFoto);
+      var loc = lerLS(KL, null);
       var cfr = lerLS(KCF, null), D = { meta: { loc: loc && loc.lat ? { lat: loc.lat, lng: loc.lng, raio: 100 } : null, conferir: cfr && Array.isArray(cfr.itens) && cfr.itens.length ? cfr : null }, p: P };
       var tx = JSON.stringify(D), hs = hashTx(tx);
       if (!forcar && lerLS(KH, "") === hs) return null;
@@ -36066,16 +36072,22 @@ html.cx190-on body{overflow:hidden!important}
     return out.slice(0, MAX);
   }
   /* lotes do produto: o cadastro de mesmo nome com a lista mais nova; sem lista, a validade única antiga */
+  /* v244: índice nome → cadastro com a lista de validades mais nova (antes varria o catálogo inteiro para cada produto) */
+  var VIX = null, VIXt = 0, VIXn = -1;
+  function vix() {
+    var d = DB(), agora = Date.now(); if (VIX && VIXn === d.length && agora - VIXt < 3000) return VIX;
+    VIX = {}; d.forEach(function (x) { if (!x || !Array.isArray(x.validades)) return; var k = norm(x.nome), o = VIX[k]; if (!o) VIX[k] = o = { best: x, t: 0 }; if ((Number(x.validadesEm) || 0) > (Number(o.best.validadesEm) || 0)) o.best = x; o.t = Math.max(o.t, Number(x.validadesEm) || 0); });
+    VIXt = agora; VIXn = d.length; return VIX;
+  }
   function lotesDe(r) {
     if (!r) return [];
     if (r.__pub) return limpa((r.v || []).map(function (a) { return { d: a[0], l: a[1], q: a[2], por: a[3] ? "func" : "" }; }));
-    var k = norm(r.nome), best = null;
-    DB().forEach(function (x) { if (x && Array.isArray(x.validades) && norm(x.nome) === k && (!best || (Number(x.validadesEm) || 0) > (Number(best.validadesEm) || 0))) best = x; });
+    var o = vix()[norm(r.nome)], best = o ? o.best : null;
     if (best) return limpa(best.validades);
     return /^\d{4}-\d{2}-\d{2}$/.test(String(r.validade || "")) ? [{ d: r.validade, l: String(r.lote || ""), q: 0 }] : [];
   }
-  function quandoMudou(r) { var k = norm(r && r.nome), t = 0; DB().forEach(function (x) { if (x && Array.isArray(x.validades) && norm(x.nome) === k) t = Math.max(t, Number(x.validadesEm) || 0); }); return t; }
-  function temLista(r) { var k = norm(r && r.nome); return DB().some(function (x) { return x && Array.isArray(x.validades) && norm(x.nome) === k; }); }
+  function quandoMudou(r) { var o = vix()[norm(r && r.nome)]; return o ? o.t : 0; }
+  function temLista(r) { return !!vix()[norm(r && r.nome)]; }
   function grava(nome, lotes, quando0) {
     var L = limpa(lotes), k = norm(nome), n = 0, em = quando0 || Date.now();
     DB().forEach(function (x) {
@@ -36083,6 +36095,7 @@ html.cx190-on body{overflow:hidden!important}
       x.validades = L.map(function (o) { return Object.assign({}, o); }); x.validadesEm = em;
       x.validade = L.length ? L[0].d : ""; x.lote = L.length ? L[0].l : "";
     });
+    VIX = null; /* v244 */
     if (n) { try { if (typeof window.save === "function") window.save(); } catch (e) {} }
     return n;
   }
@@ -36471,7 +36484,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "243", DATA = "15/12/2026";
+  var VER = "244", DATA = "16/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
