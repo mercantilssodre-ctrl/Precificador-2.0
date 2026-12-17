@@ -32256,9 +32256,15 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       cur.push(p); tam += l;
     }
     if (cur.length) partes.push(cur);
+    /* v246: foto repetida (mesmo produto em várias compras/empresas) vai uma vez só; as outras levam imgDe = id de quem tem a foto */
+    var vistas = new Map();
     /* v234: cada parte vira texto só na hora de enviar (antes montava tudo junto e o celular fechava o app por falta de memória) */
     return { fotos: fotos, bFotos: bFotos, itens: db.length, n: partes.length, texto: function (i) {
-      var lista = partes[i], st = i === 0 ? Object.assign({}, base) : {}; st.sodre_catalogo_v21_db = lista;
+      var lista = partes[i].map(function (p) {
+        if (!p || typeof p.imagem !== "string" || p.imagem.length < 31 || p.id == null) return p;
+        var dono = vistas.get(p.imagem); if (dono == null) { vistas.set(p.imagem, String(p.id)); return p; }
+        var c = Object.assign({}, p); delete c.imagem; c.imgDe = dono; return c;
+      }), st = i === 0 ? Object.assign({}, base) : {}; st.sodre_catalogo_v21_db = lista;
       return JSON.stringify({ tipo: "precificador_sincronizacao", versao: "V46", exportadoEm: new Date().toISOString(), dispositivo: "Precificador Mercantil Sodre (nuvem)", nuvem: { parte: i + 1, de: partes.length }, storage: st });
     } };
   }
@@ -32487,7 +32493,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (tela) tela.remove();
       painel("<b>☁️ Fazendo a cópia de proteção…</b>", 1);
       try { if (window.__protecaoCopiar) await window.__protecaoCopiar("extra", "antes de baixar da nuvem"); } catch (e) {}
-      var sigsNuvem = {}, extrasNuvem = {}, notasIds = [], bolIds = [], cofNuvem = {}, stNuvem = null;
+      var sigsNuvem = {}, extrasNuvem = {}, notasIds = [], bolIds = [], cofNuvem = {}, stNuvem = null, IMGNV = {};
       var fotosPostas = 0, lista = man.arquivos || [], total = lista.length, feito = 0, resumo = [], notasTx = [];
       function passo(txt) { painel("<b>☁️ Baixando da nuvem</b><br><small>" + txt + " · arquivo " + (feito + 1) + " de " + total + "</small>", 3 + feito / total * 90); }
       /* arquivo sumiu no meio: o outro aparelho fez um envio novo e apagou o antigo → recomeça com o envio novo */
@@ -32505,7 +32511,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         try {
         if (a.tipo === "produtos") {
           passo("Produtos e fotos"); var tx = await pega(a.nome);
-          var listaNv = null; try { var jx = JSON.parse(tx); listaNv = jx.storage.sodre_catalogo_v21_db; if (!stNuvem && jx.storage.sodre_catalogo_v21_groups) { stNuvem = Object.assign({}, jx.storage); delete stNuvem.sodre_catalogo_v21_db; } jx = null; } catch (e) {}
+          var listaNv = null; try { var jx = JSON.parse(tx); listaNv = jx.storage.sodre_catalogo_v21_db; if (!stNuvem && jx.storage.sodre_catalogo_v21_groups) { stNuvem = Object.assign({}, jx.storage); delete stNuvem.sodre_catalogo_v21_db; }
+            /* v246: foto enviada uma vez só → devolve a foto a quem tem imgDe */
+            var temRef = false; (listaNv || []).forEach(function (p) { if (!p) return; if (p.imgDe != null && !temFoto(p)) { var im = IMGNV[String(p.imgDe)]; if (im) p.imagem = im; delete p.imgDe; temRef = true; } if (temFoto(p) && p.id != null) IMGNV[String(p.id)] = p.imagem; });
+            if (temRef) tx = JSON.stringify(jx);
+            jx = null; } catch (e) {}
           var m = await importarProdutos(tx); tx = null;
           fotosPostas += preencherFotos(listaNv); (listaNv || []).forEach(function (p) { if (p && p.id != null) sigsNuvem[String(p.id)] = sigP(p); }); listaNv = null;
           var mm = /(\d+) novo\(s\) juntado\(s\), (\d+) atualizado/.exec(m);
@@ -32521,7 +32531,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         }
         } catch (eR) {
           if (eR.novo && recomecos++ < 3) {
-            man = eR.novo; lista = man.arquivos || []; total = lista.length; feito = 0; i = -1; notasTx = []; resumo = []; sigsNuvem = {}; extrasNuvem = {}; notasIds = []; bolIds = []; cofNuvem = {}; stNuvem = null;
+            man = eR.novo; lista = man.arquivos || []; total = lista.length; feito = 0; i = -1; notasTx = []; resumo = []; sigsNuvem = {}; IMGNV = {}; extrasNuvem = {}; notasIds = []; bolIds = []; cofNuvem = {}; stNuvem = null;
             painel("<b>☁️ O outro aparelho acabou de enviar uma versão nova</b><br><small>Recomeçando com ela…</small>", 3); await sleep(800);
             continue;
           }
@@ -36485,7 +36495,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "245", DATA = "16/12/2026";
+  var VER = "246", DATA = "17/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
