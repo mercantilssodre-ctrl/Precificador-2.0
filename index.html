@@ -25800,6 +25800,8 @@ window.__boleto = __boleto;
   function scale(u, mx, q) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { var k = Math.min(1, mx / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", q)); }; im.onerror = function () { ok(u); }; im.src = u; }); }
   function money(s) { var n = parseFloat(String(s || "").replace(/\./g, "").replace(",", ".")); return isNaN(n) ? 0 : n; }
   function toast(t) { var e = document.createElement("div"); e.textContent = t; e.style.cssText = "position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:88%;background:#000;color:#fff;border:1px solid #35d07f;padding:10px 14px;border-radius:12px;font-size:13px;z-index:2147483600;text-align:center"; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 3500); }
+  window.__loteNotaGravar = function (g, n, v, f) { return gravar(g, n, v, f); }; /* v250: usado para anexar a nota a produtos já lançados */
+  window.__loteNotaTemArquivo = async function (id) { var d = await idb(); return await new Promise(function (ok) { try { var r = d.transaction("blobs", "readonly").objectStore("blobs").getKey(id); r.onsuccess = function () { ok(r.result !== undefined); }; r.onerror = function () { ok(false); }; } catch (e) { ok(false); } }); };
   async function gravar(grupo, numero, valor, file) {
     var d = await idb(), all = await new Promise(function (ok, no) { var r = d.transaction("meta", "readonly").objectStore("meta").getAll(); r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; });
     var meta = all.filter(function (m) { return m.grupo === grupo && String(m.numero) === numero; })[0];
@@ -30690,6 +30692,20 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       return { it: it, novo: !mesmo, outro: !mesmo && outro ? outro.grupo : "", u1: u1, u0: u0, pct: u0 > 0 ? (u1 / u0 - 1) * 100 : null };
     });
   }
+  /* v250: nota lançada sem o PDF (arquivo veio com defeito) → ao abrir o arquivo de novo, anexa o PDF aos produtos dela */
+  async function anexarFaltando(L) {
+    if (!L.notaPdf || !window.__loteNotaGravar) return 0;
+    var n = String(L.notaNum || ""), nd = n.replace(/\D/g, ""), nt = norm(n);
+    var ps = DB().filter(function (x) { if (!x || x.grupo !== L.grupo) return false; var xn = String(x.notaNum || ""); return nd ? xn.replace(/\D/g, "") === nd : (!!xn && norm(xn) === nt); });
+    if (!ps.length) return 0;
+    var ids = {}; ps.forEach(function (x) { if (x.notaId) ids[x.notaId] = 1; });
+    if (!ps.some(function (x) { return !x.notaId; }) && window.__loteNotaTemArquivo) { var ks = Object.keys(ids), ok = true; for (var i = 0; i < ks.length; i++) { if (!(await window.__loteNotaTemArquivo(ks[i]))) { ok = false; break; } } if (ok) return 0; }
+    var f = arquivoPdf(L.notaPdf); if (!f) return 0;
+    var m = await window.__loteNotaGravar(L.grupo, String(ps[0].notaNum || n), Number(L.total) || 0, f);
+    ps.forEach(function (x) { x.notaId = m.id; x.notaNum = m.numero; });
+    try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {}
+    return ps.length;
+  }
   function jaLancada(L) {
     var f = feitos(); if (f[L.id]) return f[L.id];
     if (L.complementoDe) return 0; /* v205: complemento de nota já lançada não é repetição */
@@ -30716,7 +30732,9 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   function arquivoPdf(p) {
     if (!p || !p.dados) return null;
-    try { var m = /^data:([^;]+);base64,(.*)$/.exec(p.dados), bin = atob(m[2]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], p.nome || "nota.pdf", { type: m[1] || "application/pdf" }); } catch (e) { return null; }
+    var dd = String(p.dados).replace(/\s+/g, ""); /* v250: aceita também o base64 puro, sem "data:...;base64," */
+    if (!/^data:/.test(dd)) dd = "data:" + (/^\/9j\//.test(dd) ? "image/jpeg" : /^iVBOR/.test(dd) ? "image/png" : "application/pdf") + ";base64," + dd;
+    try { var m = /^data:([^;]+);base64,(.*)$/.exec(dd), bin = atob(m[2]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], p.nome || "nota.pdf", { type: m[1] || "application/pdf" }); } catch (e) { return null; }
   }
   /* v181: grava o código de barras (EAN) de cada item da nota no produto */
   function gtinOk(c) { c = String(c || "").replace(/\D/g, ""); if (!/^(\d{8}|\d{12,14})$/.test(c) || /^0+$/.test(c)) return ""; var n = c.length, s = 0; for (var i = 0; i < n - 1; i++) s += Number(c.charAt(n - 2 - i)) * (i % 2 === 0 ? 3 : 1); return (10 - s % 10) % 10 === Number(c.charAt(n - 1)) ? c : ""; }
@@ -30772,8 +30790,9 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var ja = jaLancada(L);
     if (ja) {
       var ncj = 0; try { ncj = gravarEans(L); } catch (e) {}
+      var anx = 0; try { anx = await anexarFaltando(L); } catch (e) {}
       if (ag.length && window.__agendaImportar) { try { await window.__agendaImportar(ag); } catch (e) {} }
-      await folha('<div class="fim inf"><h3 style="color:#93c5fd">↩️ Esta nota já foi lançada</h3>NF ' + esc(L.notaNum) + " · " + esc(L.grupo) + "<br>Lançada em " + new Date(ja).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ".<br>Os produtos <b>não</b> foram lançados de novo. Nada foi duplicado." + (ag.length ? "<br>Boletos e links conferidos." : "") + (ncj ? "<br>🏷️ Código de barras salvo em " + ncj + (ncj === 1 ? " produto" : " produtos") + "." : "") + "</div>", [["x", "FECHAR", "one"]]);
+      await folha('<div class="fim inf"><h3 style="color:#93c5fd">↩️ Esta nota já foi lançada</h3>NF ' + esc(L.notaNum) + " · " + esc(L.grupo) + "" + (anx ? "<br>📎 A nota estava sem o PDF: anexei agora a " + anx + (anx === 1 ? " produto." : " produtos.") : "") + "<br>Lançada em " + new Date(ja).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ".<br>Os produtos <b>não</b> foram lançados de novo. Nada foi duplicado." + (ag.length ? "<br>Boletos e links conferidos." : "") + (ncj ? "<br>🏷️ Código de barras salvo em " + ncj + (ncj === 1 ? " produto" : " produtos") + "." : "") + "</div>", [["x", "FECHAR", "one"]]);
       return;
     }
     var PC = null;
@@ -36650,7 +36669,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "249", DATA = "17/12/2026";
+  var VER = "250", DATA = "17/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
