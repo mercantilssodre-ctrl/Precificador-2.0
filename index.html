@@ -20530,6 +20530,7 @@ body.tab-busca #homeCatalogSummary{display:none!important}
   var ultimoP=null,valVisto=null;
   function salvaValidade(p,g){
     var k=norm(p.nome),best=null,n=0;rows().forEach(function(r){if(r&&(r===p||norm(r.nome)===k)){r.validade=g.validade;if(g.lote)r.lote=g.lote;n++;if(!best||(Number(r.raw)||0)>(Number(best.raw)||0))best=r}});if(!n){p.validade=g.validade;if(g.lote)p.lote=g.lote}try{if(g.lote&&window.__lotes)window.__lotes.registrar(best||p,g.lote,g.validade)}catch(e){}
+    try{var vl=window.__valLotes?window.__valLotes.lotesPainel(best||p):null;if(vl){vl.push({d:g.validade,l:String(g.lote||'').toUpperCase(),q:0,por:'dono',em:Date.now()});window.__valLotes.grava((best||p).nome,vl)}}catch(e){} /* v248: produto com lista de lotes ganha mais uma data */
     try{if(typeof window.save==='function')window.save();else if(typeof v21Write==='function')v21Write()}catch(x){}
     return best||p;
   }
@@ -20590,6 +20591,40 @@ body.tab-busca #homeCatalogSummary{display:none!important}
       var v=validadeDigitada(d.querySelector('[data-v]').value);if(!v){d.querySelector('[data-err]').textContent='Data não entendida. Escreva assim: 31/07/2027 ou 07/27.';return}
       d.remove();cb(v)});
   }
+  /* v248: produto sem nenhuma validade/lote → janela com validade + lote + quantidade, várias datas de uma vez (mesma lista do funcionário e do Editar produto) */
+  function semValidade(p){if(!p)return false;var k=norm(p.nome);return !rows().some(function(r){return r&&(r===p||norm(r.nome)===k)&&(r.validade||r.lote||(Array.isArray(r.validades)&&r.validades.length))})}
+  function janelaLotes(p,cb){
+    var old=document.getElementById('bcValDig');if(old)old.remove();
+    var d=document.createElement('div');d.id='bcValDig';d.__p=p;var L=[],H=function(t){return String(t==null?'':t).replace(/[<>&"]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]})};
+    var hj=new Date();hj.setHours(0,0,0,0);function dias(iso){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m?Math.round((new Date(+m[1],+m[2]-1,+m[3])-hj)/86400000):null}
+    var inS='box-sizing:border-box;width:100%;padding:11px 8px;border-radius:10px;border:1px solid #2a3a46;background:#000;color:#fff;font-size:17px';
+    d.style.cssText='position:fixed;inset:0;z-index:2147483450;background:#000b;display:flex;align-items:flex-end;justify-content:center;font:15px/1.35 system-ui,sans-serif;color:#eaf0f8';
+    d.innerHTML='<div style="width:100%;max-width:560px;max-height:92vh;overflow:auto;box-sizing:border-box;background:#06130c;border:2px solid #f5b942;border-radius:16px 16px 0 0;padding:14px;display:flex;flex-direction:column;gap:9px">'+
+      '<b style="font-size:16px">📅 Validade e lote deste produto</b><small style="opacity:.85">'+H(p.nome)+'</small>'+
+      '<div style="display:grid;grid-template-columns:1.4fr 1fr .7fr;gap:6px"><div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Validade</small><input data-v type="text" inputmode="numeric" autocomplete="off" placeholder="03/11/2027" style="'+inS+'"></div>'+
+      '<div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Lote (se tiver)</small><input data-l type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" style="'+inS+'"></div>'+
+      '<div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Qtd</small><input data-q type="number" min="0" inputmode="numeric" style="'+inS+'"></div></div>'+
+      '<button type="button" data-a="add" style="padding:11px;border-radius:10px;border:2px solid #3b82f6;background:#0c2340;color:#fff;font-weight:900;font-size:15px">➕ ADICIONAR ESTA DATA</button>'+
+      '<small style="color:#ffd77a">Tem outra data na prateleira? Digite e toque em ➕ de novo. Pode pôr até 20.</small><small data-err style="color:#ff9a9a"></small><div data-lista></div>'+
+      '<div style="display:flex;gap:8px"><button type="button" data-a="n" style="flex:1;padding:12px;border-radius:10px;border:1px solid #2a3a46;background:#0a0f12;color:#fff;font-weight:800">CANCELAR</button><button type="button" data-a="s" style="flex:2;padding:12px;border-radius:10px;border:0;background:#35d07f;color:#000;font-weight:900">💾 SALVAR</button></div></div>';
+    document.body.appendChild(d);
+    var iv=d.querySelector('[data-v]'),il=d.querySelector('[data-l]'),iq=d.querySelector('[data-q]'),er=d.querySelector('[data-err]');
+    iv.addEventListener('input',function(){var v=iv.value;if(!/^[\d\/]*$/.test(v))return;for(var i=0;i<v.length;i++)if(v[i]==='/'&&i!==2&&i!==5)return;var n=v.replace(/\//g,'').slice(0,8),o=n;if(n.length>2)o=n.slice(0,2)+'/'+n.slice(2);if(n.length>4)o=n.slice(0,2)+'/'+n.slice(2,4)+'/'+n.slice(4);if(o!==v){iv.value=o;try{iv.setSelectionRange(o.length,o.length)}catch(e){}}});
+    function pinta(){var b=d.querySelector('[data-lista]');L.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
+      b.innerHTML=L.length?'<div style="font-weight:900;font-size:13.5px;margin:2px 0 4px">Datas deste produto ('+L.length+')</div>'+L.map(function(x,i){var n=dias(x.d),c=n<0?['#1a0808','#7a2a2a','🔴']:n<=30?['#1a0f05','#7a4b1f','🟡']:['#07140c','#1f5f3a','🟢'];return '<div style="display:flex;align-items:center;gap:6px;background:'+c[0]+';border:1px solid '+c[1]+';border-radius:10px;padding:8px;margin-top:5px;font-size:13.5px"><span style="flex:1">'+c[2]+' '+brDate(x.d)+(x.l?' · lote '+H(x.l):'')+(x.q?' · <b>'+x.q+' un</b>':'')+'<br><small style="opacity:.8">'+(n<0?'já venceu':n===0?'vence hoje':'vence em '+n+' dias')+'</small></span><button type="button" data-x="'+i+'" style="padding:5px 10px;border-radius:8px;border:1px solid #475569;background:#111827;color:#fff;font-size:16px">🗑️</button></div>'}).join(''):'';
+      d.querySelector('[data-a="s"]').textContent='💾 SALVAR'+(L.length?' ('+L.length+(L.length===1?' data)':' datas)'):'')}
+    function poe(){var t=iv.value.trim();if(!t)return null;var v=validadeDigitada(t);if(!v){er.textContent='Data não entendida. Escreva assim: 31/07/2027 ou 07/27.';return false}
+      if(L.length>=20){er.textContent='Já tem 20 datas. Apague uma (🗑️) para pôr outra.';return false}
+      var l=il.value.trim().toUpperCase().slice(0,30),q=Math.max(0,Math.round(Number(iq.value)||0)),ja=L.filter(function(x){return x.d===v&&x.l===l})[0];
+      if(ja)ja.q=q||ja.q;else L.push({d:v,l:l,q:q});er.textContent=dias(v)<0?'⚠️ Essa data já venceu — confira.':'';iv.value='';il.value='';iq.value='';pinta();return true}
+    setTimeout(function(){try{iv.focus()}catch(e){}},250);
+    d.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();poe();try{iv.focus()}catch(x){}}});
+    d.addEventListener('click',function(e){var x=e.target.closest('[data-x]');if(x){L.splice(+x.getAttribute('data-x'),1);pinta();return}
+      var b=e.target.closest('[data-a]');if(!b)return;var a=b.getAttribute('data-a');
+      if(a==='n'){d.remove();return}
+      if(a==='add'){if(poe()===null)er.textContent='Digite a validade primeiro.';try{iv.focus()}catch(x){}return}
+      if(a==='s'){if(poe()===false)return;if(!L.length){er.textContent='Digite a validade e toque em ➕ (ou em SALVAR).';return}d.remove();cb(L.slice())}});
+  }
   function validadeDigitada(v){
     v=String(v||'').trim();if(!v)return '';var d=dataDoTexto('VAL '+v,true);if(d)return d;
     var m=/^(\d{1,2})[\/.\-](\d{2,4})$/.exec(v);if(m){var mm=+m[1],yy=+m[2];if(yy<100)yy+=2000;if(mm>=1&&mm<=12){var dd=new Date(yy,mm,0).getDate();return yy+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0')}}
@@ -20636,7 +20671,10 @@ body.tab-busca #homeCatalogSummary{display:none!important}
       if(!(g&&g.validade)&&valVisto&&Date.now()-valVisto.t<120000){var gv=valVisto.g;valVisto=null;setTimeout(function(){offerValidity(p,gv)},700)}}
     if(onCode){var cb=onCode,isCad=cb===cadApply;if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}stop();try{cb(c,p)}catch(e){}if(g&&g.validade)fillValidity(g,isCad?'cadastro':'');else if(foto&&(isCad||p))setTimeout(function(){validadeDaFoto(foto,p,isCad)},500);return}
     if(p){if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}showProduct(p);
-      if(!(g&&g.validade))setTimeout(function(){if(document.getElementById('bcValOffer')||document.getElementById('bcValDig'))return;janelaValidade(p,'','',function(v){var gg={gtin:'',lote:'',validade:v,tipoData:'validade',cands:[]};var b=salvaValidade(p,gg);aviso('✅ Validade '+brDate(v)+' salva em '+String(b.nome||''),4000);try{if(typeof window.__homeShowProduct==='function')window.__homeShowProduct(b)}catch(e){}},true)},450);
+      if(!(g&&g.validade)&&semValidade(p))setTimeout(function(){if(document.getElementById('bcValOffer')||document.getElementById('bcValDig'))return;
+        if(!window.__valLotes){janelaValidade(p,'','',function(v){var gg={gtin:'',lote:'',validade:v,tipoData:'validade',cands:[]};var b=salvaValidade(p,gg);aviso('✅ Validade '+brDate(v)+' salva em '+String(b.nome||''),4000);try{if(typeof window.__homeShowProduct==='function')window.__homeShowProduct(b)}catch(e){}},true);return}
+        janelaLotes(p,function(L){var t=Date.now(),n=window.__valLotes.grava(p.nome,L.map(function(o){return{d:o.d,l:o.l,q:o.q,por:'dono',em:t}}));if(!n){p.validade=L[0].d;p.lote=L[0].l;window.__valLotes.grava(p.nome,L)}
+          aviso('✅ '+(L.length===1?'Validade '+brDate(L[0].d):L.length+' datas')+' salva'+(L.length===1?'':'s')+' em '+String(p.nome||''),4000);try{window.dispatchEvent(new Event('sx-validade'))}catch(e){}try{if(typeof window.__homeShowProduct==='function')window.__homeShowProduct(p)}catch(e){}})},450); /* v248 */
       if(g&&g.validade){if(!fillValidity(g,''))setTimeout(function(){offerValidity(p,g)},400)}else if(foto)setTimeout(function(){validadeDaFoto(foto,p,false)},500)}
     else{if(navigator.vibrate)try{navigator.vibrate([40,40,40])}catch(e){}associate(c,foto)}
   }
@@ -36603,7 +36641,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "247", DATA = "17/12/2026";
+  var VER = "248", DATA = "17/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
