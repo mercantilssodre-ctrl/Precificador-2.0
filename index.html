@@ -24302,7 +24302,9 @@ window.__boleto = __boleto;
   var KL = "sodre_pedido_lista", KH = "sodre_pedido_hist";
   function $(id) { return document.getElementById(id); }
   function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  /* v249: guarda o nome já normalizado (a conferência da lista compara com todos os produtos e ficava lenta com o catálogo grande) */
+  var NORMC = new Map();
+  function norm(s) { var k = String(s || ""), v = NORMC.get(k); if (v !== undefined) return v; try { v = k.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { v = k.toUpperCase(); } if (NORMC.size > 60000) NORMC.clear(); NORMC.set(k, v); return v; }
   function DB() { return Array.isArray(window.db) ? window.db : []; }
   function br(v) { return Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function nf(v) { return Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
@@ -24423,10 +24425,10 @@ window.__boleto = __boleto;
     D.forEach(function (r) { if (r && r.nome && norm(r.nome) === it.k && (!ref || (Number(r.raw) || 0) > (Number(ref.raw) || 0))) ref = r; });
     var pid = ref && ref.produtoGlobalId, cods = {};
     D.forEach(function (r) { if (r && (r === ref || (pid && r.produtoGlobalId === pid))) codigos(r).forEach(function (c) { c = limpaCod(c); if (c.length >= 8) cods[c] = 1; }); });
-    var vieram = [];
+    var vieram = [], temCod = false; for (var kc in cods) { temCod = true; break; }
     D.forEach(function (r) {
       if (!r || !r.nome || !(Number(r.total) > 0)) return;
-      var ok = norm(r.nome) === it.k || (pid && r.produtoGlobalId === pid) || codigos(r).some(function (c) { return cods[limpaCod(c)]; });
+      var ok = norm(r.nome) === it.k || (pid && r.produtoGlobalId === pid) || (temCod && codigos(r).some(function (c) { return cods[limpaCod(c)]; }));
       if (!ok) return;
       if (it.recAte && (Number(r.raw) || 0) <= it.recAte) return;
       var d = dia(r) || diaTs(r.raw);
@@ -24654,7 +24656,9 @@ window.__boleto = __boleto;
   if (window.__listaChegada) return; window.__listaChegada = true;
   function P() { return window.__pedido; }
   function DB() { return Array.isArray(window.db) ? window.db : []; }
-  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  /* v249: guarda o nome já normalizado (a conferência da lista compara com todos os produtos e ficava lenta com o catálogo grande) */
+  var NORMC = new Map();
+  function norm(s) { var k = String(s || ""), v = NORMC.get(k); if (v !== undefined) return v; try { v = k.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { v = k.toUpperCase(); } if (NORMC.size > 60000) NORMC.clear(); NORMC.set(k, v); return v; }
   function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function nf(v) { return Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
   function toast(t) { try { (window.toast || window.showToast || function () {})(t); } catch (e) {} }
@@ -24670,7 +24674,12 @@ window.__boleto = __boleto;
     return out;
   }
   function sal(n) { var t = " " + n + " "; if (/ S SAL | SEM SAL /.test(t)) return "s"; if (/ C SAL | COM SAL /.test(t)) return "c"; return ""; }
+  var FICHC = new Map();
   function fichas(nome) {
+    var fk = String(nome || ""), fc = FICHC.get(fk); if (fc) return fc;
+    if (FICHC.size > 60000) FICHC.clear(); fc = fichas0(nome); FICHC.set(fk, fc); return fc;
+  }
+  function fichas0(nome) {
     var n = norm(nome), t = [];
     n.split(" ").forEach(function (w) {
       if (!w || STOP[w] || /^\d/.test(w) || w.length < 2) return;
@@ -36641,7 +36650,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "248", DATA = "17/12/2026";
+  var VER = "249", DATA = "17/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
