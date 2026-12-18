@@ -33714,40 +33714,6 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (feitas.length) h += '<details class="cxfeitas"><summary>✅ Já resolvidas (' + feitas.length + ')</summary>' + feitas.map(linha).join("") + "</details>";
     return h;
   }
-  /* v264: 🔔 avisos no celular (app ntfy) — o Supabase avisa quando entra arquivo na caixa, mesmo com o app fechado */
-  var AVK = "sx_aviso_ntfy_v1";
-  function avisoCfg() { var c = lerLS(AVK, null); return c && c.topico ? c : null; }
-  function avisoBloco() {
-    var c = avisoCfg(), bt = "padding:10px 12px;border-radius:11px;border:1px solid #475569;background:#111;color:#fff;font-weight:900;font-size:14px;font-family:inherit";
-    if (c && c.ligado) return '<div style="margin:8px 0;padding:12px;border-radius:12px;border:1.5px solid #16a34a;background:#052e16"><b style="font-size:16px">🔔 Avisos no celular · ✅ LIGADO</b><div style="font-size:12.5px;color:#bbf7d0;margin:4px 0 8px">Chega notificação quando entrar nota nova, mesmo com o app fechado (app ntfy).</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" data-cx="avTestar" style="padding:10px 12px;font-size:14px;color:#4ade80">🔔 TESTAR</button><button type="button" data-cx="avNtfy" style="' + bt + '">📲 ABRIR NO NTFY</button><button type="button" data-cx="avDesligar" style="' + bt + '">DESLIGAR</button></div></div>';
-    return '<div style="margin:8px 0;padding:12px;border-radius:12px;border:1.5px solid #334155;background:#0b1220"><b style="font-size:16px">📲 Avisos no celular (igual ao WhatsApp)</b><div style="font-size:13.5px;color:#cbd5e1;margin:6px 0;line-height:1.5">1️⃣ Instale o app grátis <b>ntfy</b> (Play Store)<br>2️⃣ Toque em <b>🔔 LIGAR AVISOS</b><br>3️⃣ No ntfy, toque em <b>Inscrever</b><br>4️⃣ Volte aqui e toque em <b>🔔 TESTAR</b>: tem que apitar</div><button type="button" data-cx="avLigar" class="az" style="width:100%;font-size:15px">🔔 LIGAR AVISOS</button></div>';
-  }
-  function novoTopico() { var a = new Uint8Array(12), t = ""; try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < 12; i++) a[i] = Math.floor(Math.random() * 256); } for (var j = 0; j < a.length; j++) t += ("0" + a[j].toString(16)).slice(-2); return "sodre-caixa-" + t; }
-  function faltaSql(e) { var m = String((e && e.message) || e); return /caixa_aviso|PGRST202|42883|404/.test(m); }
-  async function avisoErro(e) {
-    if (faltaSql(e)) await folha('<h3>⚠️ Falta um passo no Supabase</h3><div class="sb" style="font-size:14px;margin-top:6px">Cole o código dos avisos (o Claude mandou) em <b>Supabase → SQL Editor → New query</b> e toque em <b>Run</b>. Depois volte aqui e toque em 🔔 LIGAR AVISOS de novo.</div>', [["x", "OK", "one"]]);
-    else await folha('<h3>⚠️ Não consegui</h3><div class="sb">' + esc((e && e.message) || e) + "</div>", [["x", "FECHAR", "one"]]);
-  }
-  function abreNtfy(t) { try { location.href = "ntfy://ntfy.sh/" + t; } catch (e) {} }
-  async function avisoAcao(r) {
-    var c = avisoCfg();
-    try {
-      if (r === "avLigar") {
-        var t = (c && c.topico) || novoTopico();
-        await api("POST", "rpc/caixa_aviso_set", { p_topico: t, p_ligado: true });
-        gravarLS(AVK, { topico: t, ligado: true, em: Date.now() });
-        var q = await folha('<h3>✅ Avisos ligados</h3><div class="sb" style="font-size:14px;margin-top:6px">Agora toque em <b>📲 ABRIR NO NTFY</b> e depois em <b>Inscrever</b>.<br><br>Se o ntfy não abrir sozinho: no ntfy toque no <b>+</b> e digite este nome:<br><b style="font-size:15px;color:#fff;word-break:break-all">' + esc(t) + '</b></div>', [["ntfy", "📲 ABRIR NO NTFY", "ok"], ["x", "DEPOIS"]]);
-        if (q === "ntfy") abreNtfy(t);
-        return;
-      }
-      if (!c) return;
-      if (r === "avNtfy") { abreNtfy(c.topico); return; }
-      if (r === "avTestar") { await api("POST", "rpc/caixa_aviso_testar", {}); toast("🔔 Aviso enviado", "Em alguns segundos o celular tem que apitar."); return; }
-      if (r === "avDesligar") { await api("POST", "rpc/caixa_aviso_set", { p_topico: c.topico, p_ligado: false }); gravarLS(AVK, { topico: c.topico, ligado: false, em: Date.now() }); toast("Avisos desligados", "Não chega mais notificação de nota nova."); return; }
-    } catch (e) { await avisoErro(e); }
-  }
-  /* tocou na notificação: abre direto na Caixa */
-  (function () { if (!/^#caixa\b/.test(location.hash || "")) return; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} var n = 0; (function t() { if (Array.isArray(window.db) && window.db.length || ++n > 40) { setTimeout(function () { abrir(); }, 400); return; } setTimeout(t, 500); })(); })();
   async function abrir() {
     if (!sessao()) {
       var r0 = await folha('<h3>📥 Caixa de entrada do Claude</h3><div class="sb" style="margin-top:6px;font-size:14px">Para receber as notas sozinho, entre na <b>☁️ Nuvem</b> com seu e-mail (Menu → Nuvem).</div>', [["nuvem", "☁️ ABRIR NUVEM", "ok"], ["x", "FECHAR"]]);
@@ -33765,7 +33731,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       '<span style="flex:none;width:52px;height:30px;border-radius:15px;background:' + (lg ? "#22c55e" : "#475569") + ';position:relative"><span style="position:absolute;top:3px;' + (lg ? "right:3px" : "left:3px") + ';width:24px;height:24px;border-radius:12px;background:#fff"></span></span></button>';
     var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' + chave +
       (erro ? '<div class="it w"><div>⚠️ Não consegui falar com a nuvem.<div class="rs">' + esc(/caixa_entrada|42P01|PGRST/.test(erro) ? "A caixa de entrada ainda não foi criada no Supabase." : erro) + "</div></div></div>" : "") +
-      avisoBloco() + (window.__funcDono ? window.__funcDono.bloco() : "") + (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + listaSeparada(lst, erro);
+      (window.__funcDono ? window.__funcDono.bloco() : "") + (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + listaSeparada(lst, erro);
     var r = await folha(html, [["buscar", "🔄 BUSCAR AGORA", "az"], ["x", "FECHAR"]]);
     if (r === "buscar") { var b = await buscar(true); if (!b.ok && b.txt !== "sem_login") await folha('<h3>⚠️ Não consegui buscar</h3><div class="sb">' + esc(b.txt) + "</div>", [["x", "FECHAR", "one"]]); else if (b.ok && !b.n && !b.esperando) toast("Caixa em dia", "Nenhuma novidade agora."); abrir(); return; }
     if (r === "chave") {
@@ -33774,7 +33740,6 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       abrir(); return;
     }
     if (r === "func" && window.__funcDono) { window.__funcDono.abrir(); return; } /* v208 */
-    if (r && r.indexOf("av") === 0) { await avisoAcao(r); abrir(); return; } /* v264 */
     if (r && r.indexOf("lan:") === 0) await lancarManual(r.slice(4));
     if (r && r.indexOf("tir:") === 0) await tirar(r.slice(4), lst);
   }
@@ -37665,7 +37630,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "264", DATA = "18/12/2026";
+  var VER = "265", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
