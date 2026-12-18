@@ -30775,7 +30775,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     "#ncSh .w{background:#1f1503;border:1.5px solid #f59e0b;color:#fde68a;border-radius:10px;padding:9px 10px;font-size:13.5px;margin:8px 0}" +
     "#ncSh .tot{display:flex;justify-content:space-between;font-weight:900;font-size:15px;margin-top:8px;padding:0 4px}" +
     "#ncSh .bt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}#ncSh button{padding:14px 8px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:900;font-size:16px;font-family:inherit}" +
-    "#ncSh button.ok{background:#22c55e;border-color:#22c55e;color:#04150b}#ncSh button.one{grid-column:1/3}" +
+    "#ncSh button.ok{background:#22c55e!important;border-color:#22c55e!important;color:#04150b!important}#ncSh button.one{grid-column:1/3}" +
     "#ncSh .fim{border-radius:14px;padding:14px;font-size:15px;line-height:1.6}#ncSh .fim.ok{background:#052e16;border:1.5px solid #22c55e}#ncSh .fim.inf{background:#0b1a2e;border:1.5px solid #3b82f6}#ncSh .fim.er{background:#2a0b0b;border:1.5px solid #ef4444;color:#fecaca}";
   document.head.appendChild(css);
 
@@ -30894,9 +30894,56 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     for (var j = 0; j < 30 && f; j++) { await espera(250); if (novos.every(function (r) { return r.notaId; })) break; }
     if (CO) { novos.forEach(function (r) { r.notaId = CO.notaId; r.notaNum = CO.notaNum; r.complementoDe = CO.notaNum; }); try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
     var nc = 0; try { nc = gravarEans(L); } catch (e) {}
-    try { if (window.__memFornec) { (L.itens || []).forEach(function (it) { if (it && (it.nomeNota || it.codigo || it.cProd)) window.__memFornec.aprender(L.grupo, it.nomeNota, it.codigo || it.cProd, it.nome); }); window.__memFornec.gravarJa(); } } catch (eM) {}
+    try { if (window.__memFornec) { (L.itens || []).forEach(function (it) { if (it && !it.__naoAprender && (it.nomeNota || it.codigo || it.cProd)) window.__memFornec.aprender(L.grupo, it.nomeNota, it.codigo || it.cProd, it.nome); }); window.__memFornec.gravarJa(); } } catch (eM) {}
     var nb = 0; if (ag.length && window.__agendaImportar) { var ri = await window.__agendaImportar(ag); nb = ri.novos + ri.atualizados + ri.juntados; try { if (window.__agendaDados && window.__agendaDados.limparCache) window.__agendaDados.limparCache(); } catch (e) {} try { if (window.__bxTela) window.__bxTela.badge(); } catch (e) {} }
     return { produtos: novos.length, nota: novos.some(function (r) { return r.notaId; }), boletos: nb, codigos: nc };
+  }
+  /* v254: 🧠 a memória confere a nota que chegou (Muse/Claude) antes de salvar */
+  async function conferirMemoria(L) {
+    var MF = window.__memFornec; if (!MF || !Array.isArray(L.itens)) return "ok";
+    function recDe(nome) { var k = norm(nome), b = null; DB().forEach(function (r) { if (r && r.grupo === L.grupo && norm(r.nome) === k && (!b || (Number(r.raw) || 0) > (Number(b.raw) || 0))) b = r; }); return b; }
+    function foto(r) { try { if (r && r.imagem) return r.imagem; return r ? (window.__v58FindPhoto && window.__v58FindPhoto({ nome: r.nome, grupo: r.grupo })) || "" : ""; } catch (e) { return ""; } }
+    function custo(r) { var q = Number(r && r.qtd) || 0; return q > 0 ? (Number(r.total) || 0) / q : 0; }
+    function R2(n) { return "R$ " + Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    var difs = [], confere = 0, novo = 0;
+    L.itens.forEach(function (it) {
+      if (!it || !(it.nomeNota || it.codigo || it.cProd)) return;
+      var nm = MF.buscar(L.grupo, it.nomeNota, it.codigo || it.cProd);
+      if (!nm) { novo++; return; }
+      if (norm(nm) === norm(it.nome)) { confere++; return; }
+      var rm = recDe(nm); if (!rm) { novo++; return; } /* memória aponta para produto que não existe mais */
+      var MD = MF.dados(), G = MD.g[norm(L.grupo)], ent = null;
+      try { ent = (G && (G.itens["c:" + String(it.codigo || it.cProd || "").trim().toUpperCase().replace(/\s+/g, "")] || G.itens["d:" + norm(it.nomeNota)])) || null; } catch (e) {}
+      difs.push({ it: it, mem: nm, rm: rm, ra: recDe(it.nome), vezes: ent && ent.k || 1 });
+    });
+    if (!difs.length) return "ok";
+    var quem = /muse/i.test(String(L.origem || L.enviadoPor || "")) ? "o Muse" : "a IA";
+    var r0 = await folha('<h3 style="color:#fbbf24">⚠ A memória achou ' + difs.length + (difs.length === 1 ? " diferença" : " diferenças") + '</h3><div class="sb">' + esc(L.grupo) + " · NF " + esc(L.notaNum) + " · " + L.itens.length + " itens</div>" +
+      '<div class="w">' + (difs.length === 1 ? "Um produto veio" : "Alguns produtos vieram") + " com nome diferente do que este fornecedor sempre mandou. Confira antes de salvar, para não duplicar produto.</div>" +
+      (confere ? '<div class="g">🧠 ' + confere + (confere === 1 ? " produto confere" : " produtos conferem") + " com a memória</div>" : "") +
+      (novo ? '<div class="it"><span>🆕 ' + novo + (novo === 1 ? " produto que a memória ainda não conhece" : " produtos que a memória ainda não conhece") + " (vai aprender ao salvar)</span></div>" : ""),
+      [["x", "✖ CANCELAR"], ["ver", "👀 VER " + (difs.length === 1 ? "A DIFERENÇA" : "AS " + difs.length), "ok"]]);
+    if (r0 !== "ver") return "cancelar";
+    var res = [];
+    for (var i = 0; i < difs.length; i++) {
+      var d = difs[i], it = d.it, fm = foto(d.rm), fa = foto(d.ra), un = Number(it.qtd) > 0 ? it.total / it.qtd : 0;
+      var h = '<h3>⚠ Diferença ' + (i + 1) + " de " + difs.length + '</h3><div class="sb">Na nota: <b style="color:#fff">' + esc(it.nomeNota || "") + "</b>" + (it.codigo || it.cProd ? " · cód. " + esc(it.codigo || it.cProd) : "") + " · " + String(it.qtd).replace(".", ",") + " · " + R2(it.total) + "</div>" +
+        '<div class="sec">' + (quem === "o Muse" ? "O MUSE MANDOU" : "A IA MANDOU") + "</div>" +
+        '<div class="it" style="justify-content:flex-start">' + (fa ? '<img src="' + fa + '" style="width:46px;height:46px;border-radius:8px;object-fit:cover">' : "") + "<span><b>" + esc(it.nome) + "</b><br>" + (d.ra ? '<span class="eq">existe no grupo · custo ' + R2(custo(d.ra)) + "</span>" : '<span class="up">não existe no grupo — vai criar produto NOVO (pode duplicar)</span>') + "</span></div>" +
+        '<div class="sec" style="color:#4ade80">🧠 A MEMÓRIA CONHECE · ' + d.vezes + (d.vezes === 1 ? " nota" : " notas") + "</div>" +
+        '<div class="it" style="justify-content:flex-start;border-color:#22c55e">' + (fm ? '<img src="' + fm + '" style="width:46px;height:46px;border-radius:8px;object-fit:cover">' : "") + "<span><b>" + esc(d.mem) + '</b><br><span class="eq">custo atual ' + R2(custo(d.rm)) + " → " + R2(un) + "</span></span></div>" +
+        '<div class="sb" style="margin-top:8px">Qual é o certo?</div>';
+      var esc1 = await folha(h, [["mem", "✔ USAR O DA MEMÓRIA (recomendado)", "ok one"], ["ia", "USAR O QUE " + (quem === "o Muse" ? "O MUSE" : "A IA") + " MANDOU", "one"], ["x", "✖ CANCELAR TUDO", "one"]]);
+      if (esc1 === "x") return "cancelar";
+      if (esc1 === "mem") { res.push("Diferença " + (i + 1) + ": usou o da memória (" + esc(d.mem) + ")"); it.nomeIa = it.nome; it.nome = d.mem; }
+      else {
+        var tr = await folha('<h3>🧠 Trocar a memória?</h3><div class="sb">Daqui para frente, "' + esc(it.nomeNota || it.codigo || "") + '" deste fornecedor vai ser <b style="color:#fff">' + esc(it.nome) + "</b>?</div>", [["nao", "NÃO, SÓ DESTA VEZ"], ["sim", "SIM, TROCAR", "ok"]]);
+        if (tr !== "sim") it.__naoAprender = true;
+        res.push("Diferença " + (i + 1) + ": usou o " + (quem === "o Muse" ? "do Muse" : "da IA") + (tr === "sim" ? " e a memória foi atualizada" : " (só desta vez)"));
+      }
+    }
+    var fim = await folha('<h3 style="color:#4ade80">✅ Tudo conferido</h3><div class="sb">Agora segue para a conferência normal da nota.</div>' + res.map(function (t) { return '<div class="it"><span>' + t + "</span></div>"; }).join(""), [["x", "✖ CANCELAR"], ["ok", "▶ CONTINUAR", "ok"]]);
+    return fim === "ok" ? "ok" : "cancelar";
   }
   async function processar(j) {
     var L = j.lancamento || {}, ag = Array.isArray(j.agenda) ? j.agenda : [];
@@ -30912,6 +30959,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     }
     var PC = null;
     if (window.__pedidoChegar) { try { PC = await window.__pedidoChegar.conferir(L); } catch (e) { PC = null; } if (PC && PC.acao === "cancelar") { await folha('<div class="fim inf"><h3 style="color:#93c5fd">Cancelado</h3>Nada foi salvo.</div>', [["x", "FECHAR", "one"]]); return; } }
+    try { if ((await conferirMemoria(L)) === "cancelar") { await folha('<div class="fim inf"><h3 style="color:#93c5fd">Cancelado</h3>Nada foi salvo.</div>', [["x", "FECHAR", "one"]]); return; } } catch (eM) {}
     var A = analisar(L);
     if ((await conferencia(L, A, ag)) !== "sim") { await folha('<div class="fim inf"><h3 style="color:#93c5fd">Cancelado</h3>Nada foi salvo.</div>', [["x", "FECHAR", "one"]]); return; }
     var r;
@@ -37299,7 +37347,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "253", DATA = "18/12/2026";
+  var VER = "254", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
