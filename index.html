@@ -18796,7 +18796,7 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
     render();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
   }
-  window.__notasArquivo = { open: openUI, view: async function (id) { metaList = await allMeta(); view(id); }, patchMeta: async function (id, p) { var ms = await allMeta(), m = ms.filter(function (x) { return x.id === id; })[0]; if (!m) return; Object.keys(p).forEach(function (k) { m[k] = p[k]; }); await putRec(m, null); } };
+  window.__notasArquivo = { lista: function () { return allMeta(); }, blobDe: async function (id) { var d = await getBlob(id); if (!d) return null; if (d instanceof Blob) return d; return await (await fetch(d)).blob(); }, open: openUI, view: async function (id) { metaList = await allMeta(); view(id); }, patchMeta: async function (id, p) { var ms = await allMeta(), m = ms.filter(function (x) { return x.id === id; })[0]; if (!m) return; Object.keys(p).forEach(function (k) { m[k] = p[k]; }); await putRec(m, null); } };
 
   /* botão no painel do grupo */
   function install() {
@@ -19971,6 +19971,66 @@ function __casarCriar(expandir) {
     };
     document.body.appendChild(d);
   }
+  /* v253: leitor genérico de linhas de produto (qualquer layout com texto: PDFs digitais do Claude/Muse,
+     pedidos, orçamentos): acha "quantidade × preço = total" na linha. Só para o 📚 Aprender. */
+  function linhasGenericas(lines) {
+    var NUM = /^\d{1,3}(?:\.\d{3})*(?:,\d+)?$|^\d+(?:,\d+)?$/, out = [];
+    function v(t) { return parseFloat(t.replace(/\./g, "").replace(",", ".")); }
+    var UN = /^(UN|UND|UNID|CX|CXA|FD|FDO|PCT|PC|PT|KG|LT|L|SC|DZ|BD|KT|CR|GF|FR|PAC|BJ|EMB|CJ|DP)$/i;
+    for (var i = 0; i < lines.length; i++) {
+      var L = String(lines[i] || "").trim(); if (!L || /[=+]/.test(L) || /^(TOTAL|SOMA|SUB-?TOTAL|VALOR|BASE|FRETE|QTDE)/i.test(L)) continue;
+      var tk = L.split(/\s+/), nums = [];
+      tk.forEach(function (t, k) { if (NUM.test(t)) nums.push({ k: k, v: v(t) }); });
+      if (nums.length < 3) continue;
+      var achou = null;
+      for (var a = 0; a < nums.length; a++) for (var b = a + 1; b < nums.length; b++) for (var c = b + 1; c < nums.length; c++) {
+        var q = nums[a].v, u = nums[b].v, t = nums[c].v;
+        if (q > 0 && u > 0 && t > 0.009 && q < 100000 && Math.abs(q * u - t) <= Math.max(0.02, t * 0.002)) {
+          var cand = { a: nums[a].k, b: nums[b].k, c: nums[c].k, q: q, t: t };
+          /* preço e total costumam ser os últimos números da linha */
+          if (!achou || cand.b > achou.b || (cand.b === achou.b && (cand.c > achou.c || (cand.c === achou.c && cand.a > achou.a)))) achou = cand;
+        }
+      }
+      if (!achou) continue;
+      var desc;
+      if (achou.a <= 1) { desc = tk.slice(achou.a + 1, achou.b); } else { desc = tk.slice(0, achou.a); }
+      while (desc.length && (UN.test(desc[0]) || /^\d+$/.test(desc[0]))) desc.shift();
+      var cod = "";
+      if (desc.length && /\d/.test(desc[0]) && /^[A-Z0-9.\-]{3,}$/i.test(desc[0])) cod = desc.shift();
+      if (achou.a <= 1 && !cod && /^\d{1,6}$/.test(tk[achou.a + 2] || "")) cod = tk[achou.a + 2];
+      var j = desc.length; while (j > 0 && (UN.test(desc[j - 1]) || NUM.test(desc[j - 1]) || /^(QTD\.?|\d{3}\/\d{4})$/i.test(desc[j - 1]))) j--;
+      var k2 = desc.join(" ").search(/\s(UN|CX|FD|PCT)\s+QTD\./i); var nome = (k2 > 0 ? desc.join(" ").slice(0, k2) : desc.slice(0, j).join(" ")).trim();
+      var prox = String(lines[i + 1] || ""), cp = /CODPROD=(\S+)/.exec(prox); if (cp && !cod) cod = cp[1];
+      nome = nome.replace(/^[-–:.\s]+/, "");
+      if (nome.length < 3 || !/[A-Z]{3}/i.test(nome)) continue;
+      out.push({ nome: nome, qtd: achou.q, total: Math.round(achou.t * 100) / 100, codInterno: cod, codes: [], ok: true });
+    }
+    return out;
+  }
+  /* v253: ler os itens de uma nota guardada sem abrir a conferência (📚 Aprender da 🧠 Memória) */
+  window.__lerItensNota = async function (blob, comOcr) {
+    var isImg = /^image\//.test(blob && blob.type || ""), velho = ONLY, res = null;
+    try { var cab = new Uint8Array(await blob.slice(0, 2048).arrayBuffer()), kt = window.__arquivoTipo ? window.__arquivoTipo.tipo(cab) : null; if (kt && kt.tipo === "pdf") isImg = false; else if (kt && kt.tipo === "img") isImg = true; else if (kt && kt.tipo !== "xml" && kt.tipo !== "desconhecido") return { itens: [], fonte: "erro" }; } catch (e) {}
+    try { if (window.__arquivoTipo && (/xml/.test(blob.type || "") || /^\s*</.test(await blob.slice(0, 64).text()))) { var x = window.__arquivoTipo.nfeXml(await blob.text()); if (x) return { itens: x.itens, fonte: "xml" }; } } catch (e) {}
+    ONLY = null;
+    try {
+      if (!isImg) {
+        var pages = null; try { pages = await readPages(blob); } catch (e) { pages = null; }
+        if (pages) {
+          var okN = function (r) { return r && r.itens ? r.itens.filter(function (z) { return z.ok; }).length : 0; };
+          res = ntParse(pages);
+          try { var oc = orcParse(pages); if (oc.itens.length && okN(oc) > okN(res)) res = oc; } catch (e) {}
+          try { if (!res.itens.length || res.orcamento) { var gd = danfeParse(pagesToLines(pages)); if (okN(gd) > okN(res)) res = gd; } } catch (e) {}
+          if (okN(res)) return { itens: res.itens, fonte: "pdf" };
+          try { var gn = linhasGenericas(pagesToLines(pages)); if (gn.length) return { itens: gn, fonte: "pdf" }; } catch (e) {}
+        }
+      }
+      if (!comOcr) return { itens: [], fonte: "escaneada" };
+      var lines = await ocrLines(blob, isImg); hideProg();
+      return { itens: danfeParse(lines).itens, fonte: "ocr" };
+    } catch (e) { try { hideProg(); } catch (e2) {} return { itens: [], fonte: "erro" }; }
+    finally { ONLY = velho; }
+  };
   window.__notasEtiquetas = showEtiquetas;
   /* texto de cada página de um PDF/foto: usa o texto do PDF quando existe, senão lê a imagem */
   window.__textoDaNota = async function (blob, aviso, minTxt) {
@@ -37082,6 +37142,116 @@ html.cx190-on body{overflow:hidden!important}
   function contar() { var M = ler(), n = 0; Object.keys(M.g).forEach(function (k) { n += Object.keys(M.g[k].itens).length; }); return n; }
   window.__memFornec = { aprender: aprender, buscar: buscar, apagar: apagar, contar: contar, dados: ler, gravarJa: gravarJa };
 
+  /* ---------- v253: 📚 aprender com as notas já lançadas ----------
+     Lê cada nota guardada no 📎 e liga cada linha ao produto DAQUELA nota
+     que tem o mesmo valor (e quantidade). Não mexe em preço nem em produto. */
+  var PKEY = "sx_mem_aprender_v1";
+  function prog0() { try { return JSON.parse(localStorage.getItem(PKEY) || "null") || { feitos: {}, esc: {} }; } catch (e) { return { feitos: {}, esc: {} }; } }
+  function progGrava(p) { try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (e) {} }
+  function casarLinhas(itens, prods) {
+    function tenta(f) {
+      var usados = {}, out = [];
+      itens.forEach(function (it) {
+        var tot = Number(it.total) || 0; if (!(tot > 0)) return;
+        var alvo = tot * f, tol = Math.max(0.05, alvo * 0.003);
+        var cand = prods.filter(function (r) { return !usados[r.id] && Math.abs((Number(r.total) || 0) - alvo) <= tol; });
+        if (cand.length > 1) {
+          var c2 = cand.filter(function (r) { var q = Number(r.qtd) || 0, e = Number(r.qtdEmbalagens) || 0; return Math.abs(q - it.qtd) < 0.001 || Math.abs(e - it.qtd) < 0.001; });
+          if (c2.length) cand = c2;
+        }
+        var porNome = {}; cand.forEach(function (r) { var k = norm(r.nome); if (!porNome[k]) porNome[k] = r; });
+        var ks = Object.keys(porNome);
+        if (ks.length > 1) {
+          /* mesmo valor: desempata pelas palavras do nome (ex.: FRAMBOESA × MORANGO) */
+          var pal = norm(it.nome).split(" ").filter(function (w) { return w.length >= 3; });
+          var nota = ks.map(function (k) { var ws = k.split(" "); return [k, pal.filter(function (w) { return ws.some(function (x) { return x === w || (w.length >= 4 && x.indexOf(w) === 0) || (x.length >= 4 && w.indexOf(x) === 0); }); }).length]; }).sort(function (x, y) { return y[1] - x[1]; });
+          if (nota[0][1] > 0 && nota[0][1] > nota[1][1]) ks = [nota[0][0]];
+        }
+        if (ks.length !== 1) return;
+        usados[porNome[ks[0]].id] = 1; out.push({ it: it, r: porNome[ks[0]] });
+      });
+      return out;
+    }
+    var a = tenta(1);
+    if (a.length < itens.length * 0.6) {
+      var si = itens.reduce(function (s, x) { return s + (Number(x.total) || 0); }, 0), sp = prods.reduce(function (s, x) { return s + (Number(x.total) || 0); }, 0), f = si > 0 ? sp / si : 1;
+      if (f > 0.7 && f < 1.15 && Math.abs(f - 1) > 0.001) { var b = tenta(f); if (b.length > a.length) a = b; }
+    }
+    return a;
+  }
+  function abrirAprender(ov, voltar) {
+    var parar = false, rodando = false;
+    var porNota = {}; (Array.isArray(window.db) ? window.db : []).forEach(function (r) { if (r && r.notaId) (porNota[r.notaId] = porNota[r.notaId] || []).push(r); });
+    var metas = [], fornec = {};
+    function caixa(h) { ov.innerHTML = '<div style="flex:1;overflow-y:auto;display:flex;flex-direction:column">' + h + "</div>"; }
+    function btn(a, t, cor) { return '<button type="button" data-ap="' + a + '" style="display:block;width:100%;margin-top:10px;padding:14px;border-radius:12px;font-weight:800;font-size:15px;color:#eaf0f8;' + (cor === "g" ? "background:#14532d;border:1px solid #22c55e" : "background:#0d1730;border:1px solid #1d2b48") + '">' + t + "</button>"; }
+    function inicio() {
+      var p = prog0(), feitas = metas.filter(function (m) { return p.feitos[m.id]; }).length;
+      caixa('<b style="font-size:18px">📚 Aprender com as notas já lançadas</b>' +
+        '<div style="color:#9fb4d8;font-size:13px;margin:6px 0 10px"><b style="color:#eaf0f8">' + metas.length + " notas guardadas</b> com produtos ligados · " + Object.keys(fornec).length + " fornecedores" + (feitas ? " · já lidas: " + feitas : "") + "</div>" +
+        '<div style="background:#0b1422;border:1px solid #1d2c3f;border-radius:12px;padding:12px;font-size:14px;line-height:1.6">O que ele vai fazer:<br>1. Abrir cada nota guardada no 📎<br>2. Ler os itens como estão escritos na nota<br>3. Ligar cada linha ao produto <b>daquela nota</b> com o mesmo valor e quantidade<br>4. Não mexe em preço nem em produto — <b>só aprende</b></div>' +
+        '<b style="display:block;margin-top:14px">Quais notas ler?</b>' +
+        '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" checked disabled style="width:20px;height:20px"> 📄 XML e PDF digital (rápido)</label>' +
+        '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="apEsc" style="width:20px;height:20px"> 📷 Escaneadas e fotos (lento, precisa de internet)</label>' +
+        '<div style="flex:1"></div>' + btn("go", feitas ? "▶ CONTINUAR DE ONDE PAROU" : "▶ COMEÇAR", "g") + (feitas ? btn("zero", "🔁 LER TODAS DE NOVO") : "") + btn("back", "↩ VOLTAR"));
+    }
+    function fimTela(st) {
+      var M = ler(), gs = Object.keys(M.g).map(function (k) { return [M.g[k].nome, Object.keys(M.g[k].itens).length]; }).sort(function (a, b) { return b[1] - a[1]; });
+      caixa('<b style="font-size:18px">' + (st.pausado ? "⏸ Pausado" : "✅ Pronto!") + '</b><div style="color:#9fb4d8;font-size:13px;margin:6px 0 10px">' + (st.pausado ? "Toque em 📚 APRENDER de novo para continuar de onde parou." : "Na próxima nota desses fornecedores, o app já reconhece os produtos sozinho.") + "</div>" +
+        '<div style="background:#0b2a1a;border:1px solid #1f6f43;border-radius:12px;padding:14px;text-align:center"><div style="font-size:26px;font-weight:900">' + st.novos + '</div><div style="font-size:13px">ligações novas aprendidas agora · memória com ' + contar() + " no total</div></div>" +
+        gs.slice(0, 6).map(function (g) { return '<div style="display:flex;background:#0b1422;border:1px solid #1d2c3f;border-radius:12px;padding:12px;margin-top:8px;font-weight:800"><span style="flex:1">🏢 ' + esc(g[0]) + '</span><span style="color:#8ff0bd">' + g[1] + "</span></div>"; }).join("") +
+        (gs.length > 6 ? '<div style="color:#9fb4d8;font-size:13px;margin-top:6px">… mais ' + (gs.length - 6) + " fornecedores</div>" : "") +
+        '<div style="background:#1a0f05;border:1px solid #7a4b1f;color:#ffd9a0;border-radius:12px;padding:10px;font-size:13px;line-height:1.5;margin-top:10px">Notas lidas: ' + st.lidas + (st.esc ? " · " + st.esc + " escaneadas ficaram para depois (marque 📷 para ler)" : "") + (st.sem ? " · " + st.sem + " linhas ficaram de fora porque o valor não bateu (melhor não aprender do que aprender errado)" : "") + (st.erro ? " · " + st.erro + " notas não abriram" : "") + "</div>" +
+        '<div style="flex:1"></div>' + btn("ver", "✔ VER A MEMÓRIA", "g"));
+    }
+    async function rodar(comOcr) {
+      if (rodando) return; rodando = true; parar = false;
+      var p = prog0(), lista = metas.filter(function (m) { return !p.feitos[m.id] && (comOcr || !p.esc[m.id]); });
+      var st = { novos: 0, lidas: 0, esc: 0, sem: 0, erro: 0, pausado: false }, ult = [];
+      for (var i = 0; i < lista.length; i++) {
+        if (parar || !document.body.contains(ov)) { st.pausado = true; break; }
+        var m = lista[i];
+        caixa('<b style="font-size:18px">📚 Aprendendo…</b><div style="color:#9fb4d8;font-size:13px;margin:6px 0 10px">Deixe esta tela aberta. Se parar, ele continua de onde parou.</div>' +
+          '<div style="font-size:14px">Nota ' + (i + 1) + " de " + lista.length + " · <b>" + esc(m.grupo) + " NF " + esc(m.numero || "?") + '</b></div><div style="height:12px;background:#0d1730;border-radius:8px;overflow:hidden;margin:8px 0"><i style="display:block;height:100%;background:#22c55e;width:' + Math.round(i / lista.length * 100) + '%"></i></div>' +
+          '<div style="background:#0b2a1a;border:1px solid #1f6f43;border-radius:12px;padding:14px;text-align:center"><div style="font-size:26px;font-weight:900">✅ ' + st.novos + '</div><div style="font-size:13px">produtos aprendidos até agora</div></div>' +
+          '<b style="display:block;margin-top:12px">Últimos aprendidos</b>' + ult.map(function (u) { return '<div style="font-size:13px;padding:6px 0;border-bottom:1px solid #16202e">' + esc(u[0]) + '<br>➜ <b style="color:#8ff0bd">' + esc(u[1]) + "</b></div>"; }).join("") +
+          '<div style="flex:1"></div>' + btn("pausa", "⏸ PAUSAR"));
+        var r = null;
+        try {
+          var blob = await window.__notasArquivo.blobDe(m.id);
+          r = blob ? await window.__lerItensNota(blob, comOcr) : { itens: [], fonte: "erro" };
+        } catch (e) { r = { itens: [], fonte: "erro" }; }
+        if (r.fonte === "escaneada") { p.esc[m.id] = 1; st.esc++; progGrava(p); continue; }
+        if (r.fonte === "erro") { st.erro++; p.feitos[m.id] = 1; progGrava(p); continue; }
+        var pares = casarLinhas(r.itens || [], porNota[m.id] || []);
+        st.sem += Math.max(0, (r.itens || []).length - pares.length);
+        pares.forEach(function (pr) {
+          if (aprender(m.grupo, pr.it.nome, pr.it.codInterno, pr.r.nome)) { st.novos++; ult.unshift([pr.it.nome, pr.r.nome]); if (ult.length > 4) ult.pop(); }
+        });
+        st.lidas++; p.feitos[m.id] = 1; delete p.esc[m.id]; progGrava(p); gravarJa();
+        await new Promise(function (ok) { setTimeout(ok, 30); });
+      }
+      gravarJa(); rodando = false;
+      if (document.body.contains(ov)) fimTela(st);
+    }
+    ov.onclick = function (e) {
+      var b = e.target.closest ? e.target.closest("[data-ap]") : null; if (!b) return;
+      var a = b.getAttribute("data-ap");
+      if (a === "back" || a === "ver") { ov.onclick = null; voltar(); }
+      else if (a === "pausa") { parar = true; b.textContent = "⏳ Pausando…"; }
+      else if (a === "zero") { if (confirm("Ler todas as notas de novo? (o que já foi aprendido continua)")) { progGrava({ feitos: {}, esc: {} }); inicio(); } }
+      else if (a === "go") { var ck = ov.querySelector("#apEsc"); rodar(!!(ck && ck.checked)); }
+    };
+    caixa('<div style="padding:30px;text-align:center;color:#9fb4d8">Procurando as notas guardadas…</div>');
+    (async function () {
+      try {
+        var ms = window.__notasArquivo && window.__notasArquivo.lista ? await window.__notasArquivo.lista() : [];
+        metas = ms.filter(function (m) { return m && m.id && porNota[m.id] && !(m.pequena && m.pequena.d); });
+        metas.forEach(function (m) { fornec[m.grupo] = 1; });
+      } catch (e) { metas = []; }
+      inicio();
+    })();
+  }
   /* ---------- tela 🧠 Memória (só leitura + apagar um item errado) ---------- */
   function abrir() {
     var old = $("memFornV252"); if (old) old.remove();
@@ -37091,6 +37261,7 @@ html.cx190-on body{overflow:hidden!important}
     function pintar() {
       var M = ler(), gs = Object.keys(M.g).sort(function (a, b) { return Object.keys(M.g[b].itens).length - Object.keys(M.g[a].itens).length; });
       var h = '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:18px;flex:1">🧠 Memória dos fornecedores</b><button type="button" data-m="x" style="background:#0d1730;border:1px solid #1d2b48;color:#eaf0f8;border-radius:10px;padding:9px 12px;font-weight:800">✖ FECHAR</button></div>' +
+        '<button type="button" data-m="apr" style="display:block;width:100%;margin:10px 0 4px;padding:13px;border-radius:12px;border:2px solid #3b82f6;background:#0c2340;color:#fff;font-weight:900;font-size:15px">📚 APRENDER COM AS NOTAS JÁ LANÇADAS</button>' +
         '<div style="color:#9fb4d8;font-size:13px;line-height:1.5;margin:6px 0 10px">Cada nota salva ensina ao app como o produto vem escrito na nota de cada fornecedor. Na próxima nota, ele já reconhece sozinho. <b style="color:#eaf0f8">' + contar() + ' produtos aprendidos</b>.</div><div style="flex:1;overflow-y:auto">';
       if (!gs.length) h += '<div style="text-align:center;color:#9fb4d8;padding:30px 10px;line-height:1.6">Ainda vazia.<br>Ela começa a encher quando você salvar uma nota pelo 📎 (leitor da nota) ou pelo arquivo de nota que o Claude manda.</div>';
       gs.forEach(function (gk) {
@@ -37105,7 +37276,7 @@ html.cx190-on body{overflow:hidden!important}
     }
     ov.addEventListener("click", function (e) {
       var t = e.target.closest ? e.target.closest("[data-m],[data-g],[data-del]") : null; if (!t) return;
-      if (t.hasAttribute("data-m")) return ov.remove();
+      if (t.hasAttribute("data-m")) { if (t.getAttribute("data-m") === "apr") { ov.style.flexDirection = "column"; return abrirAprender(ov, function () { ov.onclick = null; pintar(); }); } return ov.remove(); }
       if (t.hasAttribute("data-g")) { var g = t.getAttribute("data-g"); aberto = aberto === g ? "" : g; return pintar(); }
       if (t.hasAttribute("data-del")) { if (confirm("Esquecer esta ligação? Na próxima nota o app vai perguntar de novo.")) { var M = ler(), gk = t.getAttribute("data-dg"); apagar(M.g[gk] ? M.g[gk].nome : gk, t.getAttribute("data-del")); pintar(); } }
     });
@@ -37128,7 +37299,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "252", DATA = "18/12/2026";
+  var VER = "253", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
