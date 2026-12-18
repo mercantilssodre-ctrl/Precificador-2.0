@@ -27680,6 +27680,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var c = $("ti2C2"); if (!c || !D) return;
     var u = uso(), bs = botoesMenu().map(function (b, i) { return { b: b, k: chaveDe(b), i: i }; });
     if (!bs.length) { c.innerHTML = '<div class="ti2-vz">Carregando o Menu…</div>'; setTimeout(pintaTela, 1500); return; }
+    /* v259: na tela de Início só os 10 principais (pedido do dono); os outros ficam no Menu */
+    var FIX = ["calcMenuBtn", "cxMenuBtn", "bxMenuBtn", "pcMenuBtn", "t:Backup", "caixaMenuBtn", "dbMenuBtn", "nuvemMenuBtn", "pdMenuBtn", "scanMenuBtn"]; bs = bs.filter(function (x) { return FIX.indexOf(x.k) >= 0; });
     bs.sort(function (a, b) { return (b.k === "calcMenuBtn") - (a.k === "calcMenuBtn") || (u[b.k] || 0) - (u[a.k] || 0) || a.i - b.i; }); /* v189: 🧮 Calculadora sempre em 1º */
     var fx = c.querySelector(".ti2-fx"), x = fx ? fx.scrollLeft : 0, pags = [];
     for (var i = 0; i < bs.length; i += 5) pags.push(bs.slice(i, i + 5));
@@ -32042,9 +32044,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   if (window.__v170) return; window.__v170 = true;
   function $(i) { return document.getElementById(i); }
   var TABS = [
-    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["envCxMenuBtn", "📤", "Enviar p/ Caixa"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["memMenuBtn", "🧠", "Memória"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"], ["aumMenuBtn", "🔺", "Aumentos"]]],
-    ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
-    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["faMenuBtn", "👷", "Acesso funcionário"], ["visMenuBtn", "👀", "Acesso boletos"], ["temaMenuBtn", "🎨", "Tema"]]]
+    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["memMenuBtn", "🧠", "Memória"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"]]],
+    ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"]]],
+    ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["faMenuBtn", "👷", "Acesso funcionário"], ["visMenuBtn", "👀", "Acesso boletos"]]],
+    /* v259: 🧰 POUCO USADOS (pedido do dono) — nada foi apagado, só mudou de aba */
+    ["🧰 POUCO USADOS", "Pouco usados", [["envCxMenuBtn", "📤", "Enviar p/ Caixa"], ["aumMenuBtn", "🔺", "Aumentos"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"], ["protMenuBtn", "🛡️", "Cópias"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
   var cur = 0, ov = null;
   function acha(k) {
@@ -32104,7 +32108,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     ov.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
     ov.addEventListener("touchend", function (e) {
       if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
-      if (Math.abs(dx) > 45) { cur = (cur + (dx < 0 ? 1 : 2)) % 3; desenha(); }
+      if (Math.abs(dx) > 45) { cur = (cur + (dx < 0 ? 1 : TABS.length - 1)) % TABS.length; desenha(); }
     }, { passive: true });
   }
   function sync() {
@@ -37579,7 +37583,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "258", DATA = "18/12/2026";
+  var VER = "259", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
