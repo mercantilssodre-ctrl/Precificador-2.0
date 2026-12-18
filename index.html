@@ -34912,7 +34912,7 @@ html.cx190-on body{overflow:hidden!important}
       var ovo = window.__precoRedondo(0.78), h = '<h3>🔢 Preço redondo</h3><div class="sm">Deixa o preço de venda “redondinho” para o cliente.</div>' +
         '<div class="op2"><button type="button" data-o="on" class="' + (c.on ? "on" : "") + '">✅ Ligado</button><button type="button" data-o="off" class="' + (!c.on ? "on" : "") + '">❌ Desligado</button></div>';
       if (c.on) h +=
-        '<div class="rq"><b>1️⃣ O preço termina em quê?</b>' + ops("passo", [[0.1, ",10 ,20 ,30…"], [0.5, ",00 ou ,50"], [1, "só ,00"]]) + vira(5.23) + "</div>" +
+        '<div class="rq"><b>1️⃣ O preço termina em quê?</b>' + ops("passo", [[0.05, ",05 ,10 ,15…"], [0.1, ",10 ,20 ,30…"], [0.5, ",00 ou ,50"], [1, "só ,00"]]) + vira(5.23) + "</div>" +
         '<div class="rq"><b>2️⃣ Passou só um pouquinho, volta para baixo?</b>' + ops("desce", [[0, "Não"], [0.05, "até 5¢"], [0.1, "até 10¢"], [0.15, "até 15¢"], [0.2, "até 20¢"]]) + vira(5.08) + "</div>" +
         '<div class="rq"><b>3️⃣ Produto barato (como o ovo) sobe só 10 centavos?</b>' + ops("abaixo", [[0, "Não"], [1, "até R$ 1"], [2, "até R$ 2"], [3, "até R$ 3"]]) +
         '<div class="rex">Ovo ' + br(0.78) + ' vira <b>' + br(ovo) + "</b>" + (ovo < 1 ? " (e não R$ 1,00)" : "") + "</div></div>";
@@ -34927,7 +34927,7 @@ html.cx190-on body{overflow:hidden!important}
       if (b.dataset.a === "x") { fecha(); try { if (typeof window.render === "function") window.render(); } catch (e) {} return; }
       if (b.dataset.a === "pad") c = Object.assign({}, PAD);
       if (b.dataset.o) c.on = b.dataset.o === "on";
-      if (b.dataset.k) c[b.dataset.k] = Number(b.dataset.v);
+      if (b.dataset.k) c[b.dataset.k] = Number(b.dataset.v); if (c.passo === 0.05 && c.desce >= 0.05) c.desce = 0;
       window.__precoRedondoCfg(c); o.querySelector(".bx").innerHTML = html();
     });
   }
@@ -37630,7 +37630,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "265", DATA = "18/12/2026";
+  var VER = "266", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
