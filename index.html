@@ -18284,7 +18284,7 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
   /* ---------- scanner de nota (várias páginas -> PDF) ---------- */
   function loadCanvas(file) {
     function toCanvas(src, w, h) {
-      var r = Math.min(1, 2800 / Math.max(w, h)), c = document.createElement("canvas");
+      var r = Math.min(1, (window.__scnRecorteV196 ? 4000 : 2800) / Math.max(w, h)), c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(w * r)); c.height = Math.max(1, Math.round(h * r));
       c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c;
     }
@@ -18459,7 +18459,10 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
     inp.onchange = async function () {
       var f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
       try {
-        var cv = await loadCanvas(f), out = await cropEditor(cv, pages.length + 1);
+        var cv = await loadCanvas(f), out = null;
+        /* v252: usa o scanner novo (corte melhor + filtros); se ele não existir, o editor antigo */
+        if (window.__scnRecorteV196) { out = await window.__scnRecorteV196(cv); var rr = out ? 2800 / Math.max(out.width, out.height) : 1; if (out && rr < 1) { var c2 = document.createElement("canvas"); c2.width = Math.round(out.width * rr); c2.height = Math.round(out.height * rr); c2.getContext("2d").drawImage(out, 0, 0, c2.width, c2.height); out = c2; } }
+        else out = await cropEditor(cv, pages.length + 1);
         if (out) { var th = document.createElement("canvas"), r = 150 / Math.max(out.width, out.height); th.width = Math.round(out.width * r); th.height = Math.round(out.height * r); th.getContext("2d").drawImage(out, 0, 0, th.width, th.height); pages.push({ cv: out, th: th.toDataURL("image/jpeg", 0.7) }); paint(); }
       } catch (e) { toast("Erro ao abrir a foto: " + (e && e.message || e)); }
     };
@@ -19511,7 +19514,17 @@ function danfeParse(lines) {
     } finally { try { await worker.terminate(); } catch (e) {} }
     return lines;
   }
-  function match(it, grupo) { var m = match0(it, grupo); if (m.rec && !m.by) { var c = it.codes.some(function (k) { return hasCode(m.rec, k); }); m.by = c ? "código de barras" : m.kind === "parecido" ? "nome parecido" : "nome igual"; } return m; }
+  /* v252: 🧠 memória do fornecedor vem antes de tudo (o que a nota já ensinou) */
+  function memMatch(it, grupo) {
+    try {
+      var MF = window.__memFornec; if (!MF) return null;
+      var nm = MF.buscar(grupo, it.nomeNota || it.nome, it.codInterno); if (!nm) return null;
+      var k = norm(nm), best = null;
+      dbRows().forEach(function (r) { if (r && r.grupo === grupo && norm(r.nome) === k && (!best || (Number(r.raw) || 0) > (Number(best.raw) || 0))) best = r; });
+      return best ? { kind: "grupo", rec: best, by: "🧠 memória do fornecedor" } : null;
+    } catch (e) { return null; }
+  }
+  function match(it, grupo) { var mm = memMatch(it, grupo); if (mm) return mm; var m = match0(it, grupo); if (m.rec && !m.by) { var c = it.codes.some(function (k) { return hasCode(m.rec, k); }); m.by = c ? "código de barras" : m.kind === "parecido" ? "nome parecido" : "nome igual"; } return m; }
 /* Associa itens da nota a produtos já cadastrados, tolerando abreviações,
    palavras fora de ordem, erros de leitura da imagem e código de barras com 1 dígito errado. */
 function __casarCriar(expandir) {
@@ -19882,10 +19895,12 @@ function __casarCriar(expandir) {
         }
         var pkS = pkOf(x);
         if (pkS > 1) { r.embalagem = (src && r.embalagem) || PACKU[umNota(x.it)] || "caixa"; r.qtdEmbalagens = x.it.qtd; r.itensPorEmbalagem = pkS; r.qtd = Math.round(x.it.qtd * pkS * 1000) / 1000; }
+        try { if (window.__memFornec) window.__memFornec.aprender(g, x.it.nomeNota || x.it.nome, x.it.codInterno, r.nome); } catch (eM) {}
         window.db.unshift(r); if (src && m.kind !== "outro") upd++; else added++; done++;
         try { var mg = typeof productMargin === "function" ? Number(productMargin(r)) || 50 : (Number(r.margemSelecionada) || 50); etq.push({ nome: r.nome, grupo: g, tipo: src ? (m.kind === "outro" ? "copia" : "atualiza") : "novo", origem: m.kind === "outro" ? antesGrupo : "", antes: m.kind === "outro" ? 0 : antesCusto, outroCusto: m.kind === "outro" ? antesCusto : 0, agora: costOf(r), qtd: effQty(r), total: Number(r.total) || 0, margem: mg, un: (typeof productUnitShort === "function" ? productUnitShort(r) : "UN") }); } catch (e) {}
       });
       if (!done) return toast("Nada para aplicar.");
+      try { if (window.__memFornec) window.__memFornec.gravarJa(); } catch (eM) {}
       try { if (window.save) window.save(); } catch (e) {}
       try { var p = {}; if (!rec.numero && res.pedido) p.numero = res.pedido; if (!rec.valor && res.valor) p.valor = res.valor; if (Object.keys(p).length && window.__notasArquivo && window.__notasArquivo.patchMeta) await window.__notasArquivo.patchMeta(rec.id, p); } catch (e) {}
       v.remove(); toast("✅ " + upd + " atualizados · " + added + " cadastrados, todos ligados à nota.");
@@ -30819,6 +30834,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     for (var j = 0; j < 30 && f; j++) { await espera(250); if (novos.every(function (r) { return r.notaId; })) break; }
     if (CO) { novos.forEach(function (r) { r.notaId = CO.notaId; r.notaNum = CO.notaNum; r.complementoDe = CO.notaNum; }); try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
     var nc = 0; try { nc = gravarEans(L); } catch (e) {}
+    try { if (window.__memFornec) { (L.itens || []).forEach(function (it) { if (it && (it.nomeNota || it.codigo || it.cProd)) window.__memFornec.aprender(L.grupo, it.nomeNota, it.codigo || it.cProd, it.nome); }); window.__memFornec.gravarJa(); } } catch (eM) {}
     var nb = 0; if (ag.length && window.__agendaImportar) { var ri = await window.__agendaImportar(ag); nb = ri.novos + ri.atualizados + ri.juntados; try { if (window.__agendaDados && window.__agendaDados.limparCache) window.__agendaDados.limparCache(); } catch (e) {} try { if (window.__bxTela) window.__bxTela.badge(); } catch (e) {} }
     return { produtos: novos.length, nota: novos.some(function (r) { return r.notaId; }), boletos: nb, codigos: nc };
   }
@@ -31918,7 +31934,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   if (window.__v170) return; window.__v170 = true;
   function $(i) { return document.getElementById(i); }
   var TABS = [
-    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["envCxMenuBtn", "📤", "Enviar p/ Caixa"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"], ["aumMenuBtn", "🔺", "Aumentos"]]],
+    ["COMPRAS E NOTAS", "Compras", [["calcMenuBtn", "🧮", "Calculadora"], ["bxMenuBtn", "🧾", "Boletos"], ["cxMenuBtn", "📨", "Caixa do Claude"], ["envCxMenuBtn", "📤", "Enviar p/ Caixa"], ["pcMenuBtn", "📥", "Pedidos a chegar"], ["scanMenuBtn", "📷", "Escanear Nota"], ["memMenuBtn", "🧠", "Memória"], ["pdMenuBtn", "🛒", "Lista de pedido"], ["dbMenuBtn", "📅", "Dias p/ boleto"], ["aumMenuBtn", "🔺", "Aumentos"]]],
     ["PRODUTOS", "Produtos", [["Novo Grupo", "🏢", "Novo Grupo"], ["confMenuBtn", "🩺", "Conferir cadastro"], ["repMenuBtn", "🔔", "Reposição"], ["valMenuBtn", "📅", "Validades"], ["orgMenuBtn", "🗂️", "Organizar"], ["catMenuBtn", "🏷️", "Categorias"], ["dupMenuBtn", "🧹", "Duplicados"], ["Ficha Única", "📄", "Ficha Única"], ["ccxMenuBtn", "📦", "Caixas"]]],
     ["SEGURANÇA", "Segurança", [["Backup", "💾", "Backup"], ["nuvemMenuBtn", "☁️", "Nuvem"], ["protMenuBtn", "🛡️", "Cópias"], ["funcMenuBtn", "🔒", "Modo funcionário"], ["faMenuBtn", "👷", "Acesso funcionário"], ["visMenuBtn", "👀", "Acesso boletos"], ["temaMenuBtn", "🎨", "Tema"]]]
   ];
@@ -34875,7 +34891,7 @@ html.cx190-on body{overflow:hidden!important}
   var TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
   var TESS_WORKER = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js";
   var TESS_LANG = "https://cdn.jsdelivr.net/npm/@tesseract.js-data/por/4.0.0";
-  var MAXDIM = 2200;
+  var MAXDIM = 4000; /* v252: foto na resolução cheia; depois do recorte fica no máximo 3000 */
 
   /* ---------- botão no Menu (mesmo padrão dos vizinhos) ---------- */
   function instalar() {
@@ -34918,6 +34934,11 @@ html.cx190-on body{overflow:hidden!important}
       img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("não consegui abrir a foto")); };
       img.src = url;
     });
+  }
+  function limitar(cv, max) {
+    var r = max / Math.max(cv.width, cv.height); if (!(r < 1)) return cv;
+    var c = document.createElement("canvas"); c.width = Math.round(cv.width * r); c.height = Math.round(cv.height * r);
+    c.getContext("2d").drawImage(cv, 0, 0, c.width, c.height); return c;
   }
   function thumb(cv) {
     var th = document.createElement("canvas"), r = 150 / Math.max(cv.width, cv.height);
@@ -34985,7 +35006,7 @@ html.cx190-on body{overflow:hidden!important}
       var pw = paisagem ? 842 : 595, ph = paisagem ? 595 : 842, M = 24;
       var s = Math.min((pw - 2 * M) / cv.width, (ph - 2 * M) / cv.height);
       var dw = cv.width * s, dh = cv.height * s, x0 = (pw - dw) / 2, y0 = (ph - dh) / 2, id = 3 + i * 3;
-      var jpg = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, "image/jpeg", 0.88); });
+      var jpg = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, "image/jpeg", 0.8); });
       var bytes = new Uint8Array(await jpg.arrayBuffer());
       obj(id, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pw + " " + ph + "] /Resources << /XObject << /Im0 " + (id + 2) + " 0 R >> /Font << /F1 " + FONT + " 0 R >> >> /Contents " + (id + 1) + " 0 R >>");
       var cs = "q " + r2(dw) + " 0 0 " + r2(dh) + " " + r2(x0) + " " + r2(y0) + " cm /Im0 Do Q\n";
@@ -35008,8 +35029,37 @@ html.cx190-on body{overflow:hidden!important}
     return new Blob(parts, { type: "application/pdf" });
   }
 
+  /* v252: chave da NF-e (44 números) — pelo código de barras (quando o celular lê) ou pelo texto lido */
+  function dvChave(c) { var p = 2, s = 0; for (var i = 42; i >= 0; i--) { s += (+c[i]) * p; p = p === 9 ? 2 : p + 1; } var r = s % 11; return (r < 2 ? 0 : 11 - r) === +c[43]; }
+  async function acharChave(prontas) {
+    var achada = "";
+    if ("BarcodeDetector" in window) {
+      try {
+        var det = new window.BarcodeDetector({ formats: ["code_128"] });
+        for (var i = 0; i < prontas.length && !achada; i++) {
+          var cs = await det.detect(prontas[i].cv);
+          cs.forEach(function (c) { var v = String(c.rawValue || "").replace(/\D/g, ""); if (!achada && v.length === 44 && dvChave(v)) achada = v; });
+        }
+      } catch (e) {}
+    }
+    if (!achada) {
+      prontas.forEach(function (pg) {
+        if (achada || !pg.words) return;
+        var t = pg.words.map(function (w) { return w.t; }).join(" ").replace(/[Oo]/g, "0").replace(/[lI|]/g, "1");
+        var re = /(?:\d{4}[ .]?){11}/g, m;
+        while ((m = re.exec(t))) { var v = m[0].replace(/\D/g, ""); if (v.length === 44 && dvChave(v)) { achada = v; break; } }
+      });
+    }
+    if (!achada) return null;
+    var nNF = String(parseInt(achada.substr(25, 9), 10)), cnpj = achada.substr(6, 14), ja = [];
+    try { (window.db || []).forEach(function (r) { if (r && r.notaNum && String(r.notaNum).replace(/\D/g, "").replace(/^0+/, "") === nNF && ja.indexOf(r.grupo) < 0) ja.push(r.grupo); }); } catch (e) {}
+    var html = "🔑 Chave da NF-e lida ✔ · <b>nota nº " + nNF + "</b>" +
+      (ja.length ? '<br><b style="color:#fbbf24">⚠ Uma nota com esse número já foi lançada em: ' + ja.map(function (g) { return String(g).replace(/[<>&]/g, ""); }).join(", ") + "</b>" : "<br>✅ Nota ainda não lançada no app");
+    return { chave: achada, numero: nNF, cnpj: cnpj, jaLancada: ja, html: html };
+  }
+  window.__scnChaveDe = function (texto) { return acharChave([{ words: [{ t: String(texto || "") }] }]); };
   /* ---------- tela do scanner ---------- */
-  var pages = [], pdfBlob = null, pdfNome = "";
+  var pages = [], pdfBlob = null, pdfNome = "", chaveInfo = null;
   function abrir() {
     if ($("scnV194")) return;
     pages = []; pdfBlob = null; pdfNome = "";
@@ -35033,7 +35083,7 @@ html.cx190-on body{overflow:hidden!important}
     var inCam = ov.querySelector("#scnInCam"), inGal = ov.querySelector("#scnInGal");
     async function addFiles(files) {
       for (var i = 0; i < files.length; i++) {
-        try { var cv = await fileToCanvas(files[i]); if (window.__scnRecorteV196) { try { cv = (await window.__scnRecorteV196(cv)) || cv; } catch (eR) {} } pages.push({ cv: cv, th: thumb(cv) }); }
+        try { var cv = await fileToCanvas(files[i]); if (window.__scnRecorteV196) { try { cv = (await window.__scnRecorteV196(cv)) || cv; } catch (eR) {} } cv = limitar(cv, 3000); pages.push({ cv: cv, th: thumb(cv) }); }
         catch (e) { toast("Erro ao abrir a foto: " + (e && e.message || e)); }
       }
       paint();
@@ -35093,6 +35143,7 @@ html.cx190-on body{overflow:hidden!important}
       }
       setProg(ov, "Montando o PDF…", 0.97);
       pdfBlob = await buildPdf(prontas);
+      chaveInfo = null; try { chaveInfo = await acharChave(prontas); } catch (eC) { chaveInfo = null; }
       pdfNome = nomeArquivo();
       setProg(ov, "Pronto!", 1);
       mostrarResultado(ov, n, textoOk);
@@ -35112,6 +35163,7 @@ html.cx190-on body{overflow:hidden!important}
       (textoOk
         ? '<div class="scn-msg">✔ Texto reconhecido — dá pra <b>selecionar e copiar</b> as letras do PDF.</div>'
         : '<div class="scn-msg scn-warn">⚠ Esta cópia ficou <b>sem o texto selecionável</b> (o leitor de texto não funcionou — confira a internet e tente de novo). O PDF com as imagens foi gerado normalmente.</div>') +
+      (chaveInfo ? '<div class="scn-msg">' + chaveInfo.html + '</div>' : '') +
       '<button type="button" class="scn-btn scn-main" data-a="share">📤 COMPARTILHAR</button>' +
       '<button type="button" class="scn-btn" data-a="save">💾 SALVAR</button>' +
       '<button type="button" class="scn-btn" data-a="back">✔ VOLTAR AO MENU</button>';
@@ -35159,7 +35211,7 @@ html.cx190-on body{overflow:hidden!important}
         bilinear e limpeza por divisão pelo fundo (shading).
      ============================================================ -->
 <style id="scanner-corte-v196-css">
-#scnCutV196{position:fixed;inset:0;z-index:2147482950;background:#000;color:#eaf0f8;display:flex;flex-direction:column}
+#scnCutV196{position:fixed;inset:0;z-index:2147483300;background:#000;color:#eaf0f8;display:flex;flex-direction:column}
 #scnCutV196 .ct-box{flex:1;display:flex;flex-direction:column;min-height:0;padding:10px;gap:8px;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 #scnCutV196 .ct-top b{font-size:16px;display:block}
 #scnCutV196 .ct-top small{color:#9fb4d8;font-size:12px}
@@ -35187,7 +35239,7 @@ html.cx190-on body{overflow:hidden!important}
 (function () {
   "use strict";
   if (window.__scannerCorteV196) return; window.__scannerCorteV196 = true;
-  var MAXDIM = 2200;   /* teto do lado maior da página recortada (igual ao scanner) */
+  var MAXDIM = 3000;   /* teto do lado maior da página recortada (igual ao scanner) */
   var DETMAX = 640;    /* lado maior da cópia usada só para detectar as bordas */
 
   /* ---------------- geometria ---------------- */
@@ -35348,33 +35400,87 @@ html.cx190-on body{overflow:hidden!important}
     return true;
   }
 
-  /* ---------------- detecção das bordas ----------------
-     Retorna { cantos: [TL,TR,BR,BL] (coords da foto original), areaFrac } ou null. */
+  /* v252: detecção mais forte — junta 3 jeitos de achar a folha (fundo
+     contínuo a partir das bordas da foto + Otsu claro/escuro) e escolhe o
+     quadrilátero cujos 4 lados ficam em cima de bordas de verdade. */
+  function gradiente(g, w, h) {
+    var gm = new Float32Array(w * h), x, y;
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+      var i = y * w + x;
+      var gx = g[i - w + 1] + 2 * g[i + 1] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - 1] - g[i + w - 1];
+      var gy = g[i + w - 1] + 2 * g[i + w] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - w] - g[i - w + 1];
+      gm[i] = Math.sqrt(gx * gx + gy * gy) / 4;
+    }
+    return gm;
+  }
+  function fundoPorBordas(gm, w, h, T) {
+    /* inunda a partir da moldura da foto por pixels "lisos": o que sobra é a folha */
+    var vis = new Uint8Array(w * h), fila = new Int32Array(w * h), ini = 0, fim = 0, x, y, i;
+    function semear(i) { if (!vis[i] && gm[i] < T) { vis[i] = 1; fila[fim++] = i; } }
+    for (x = 0; x < w; x++) { semear(x); semear((h - 1) * w + x); }
+    for (y = 0; y < h; y++) { semear(y * w); semear(y * w + w - 1); }
+    while (ini < fim) {
+      i = fila[ini++]; x = i % w; y = (i - x) / w;
+      if (x > 0) semear(i - 1); if (x < w - 1) semear(i + 1);
+      if (y > 0) semear(i - w); if (y < h - 1) semear(i + w);
+    }
+    var bin = new Uint8Array(w * h);
+    for (i = 0; i < w * h; i++) bin[i] = vis[i] ? 0 : 1;
+    return bin;
+  }
+  function notaBorda(q, gm, w, h) {
+    /* fração dos pontos dos 4 lados que caem numa borda forte */
+    var fortes = 0, total = 0;
+    for (var k = 0; k < 4; k++) {
+      var a = q[k], b = q[(k + 1) % 4], n = 40;
+      for (var s = 1; s < n; s++) {
+        var px = a.x + (b.x - a.x) * s / n, py = a.y + (b.y - a.y) * s / n, best = 0;
+        for (var oy = -2; oy <= 2; oy++) for (var ox = -2; ox <= 2; ox++) {
+          var xx = Math.round(px + ox), yy = Math.round(py + oy);
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          var v = gm[yy * w + xx]; if (v > best) best = v;
+        }
+        total++; if (best > 6) fortes++;
+      }
+    }
+    return total ? fortes / total : 0;
+  }
+  function areaQuad(q) { var s = 0; for (var i = 0; i < 4; i++) { var a = q[i], b = q[(i + 1) % 4]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; }
   function detectar(srcCanvas) {
     try {
       var im = cinzaDe(srcCanvas, DETMAX), w = im.w, h = im.h;
-      var g = boxBlur(im.g, w, h, 2);
-      var lim = otsu(g);
+      var g = boxBlur(im.g, w, h, 2), gm = gradiente(g, w, h);
+      var lim = otsu(g), bins = [];
+      var ord = Array.prototype.slice.call(gm).sort(function (a, b) { return a - b; });
+      var T = Math.max(3, Math.min(12, ord[Math.floor(ord.length * 0.6)] * 2.5));
+      [T, 6, 4].forEach(function (t, k) { if (k === 0 || t < T - 0.5) bins.push(fundoPorBordas(gm, w, h, t)); });
       for (var pol = 0; pol < 2; pol++) {
-        var bin = new Uint8Array(w * h), i;
-        for (i = 0; i < w * h; i++) bin[i] = pol === 0 ? (g[i] > lim ? 1 : 0) : (g[i] > lim ? 0 : 1);
+        var bo = new Uint8Array(w * h);
+        for (var i = 0; i < w * h; i++) bo[i] = pol === 0 ? (g[i] > lim ? 1 : 0) : (g[i] > lim ? 0 : 1);
+        bins.push(bo);
+      }
+      var melhor = null;
+      bins.forEach(function (bin) {
         var comp = maiorComponente(bin, w, h);
-        if (!comp) continue;
+        if (!comp) return;
         var frac = comp.area / (w * h);
-        if (frac < 0.10 || frac > 0.985) continue;
-        if (comp.borda.length < 40) continue;
+        if (frac < 0.10 || frac > 0.985 || comp.borda.length < 40) return;
         var envol = hull(comp.borda), peri = perimetro(envol);
         var fracoes = [0.008, 0.012, 0.018, 0.025, 0.035, 0.05, 0.07, 0.10];
         for (var f = 0; f < fracoes.length; f++) {
           var simp = simplificaFechado(envol, fracoes[f] * peri);
           if (simp.length < 4) break;
           if (simp.length === 4 && quadValido(simp, w, h)) {
-            var cantos = simp.map(function (p) { return { x: p.x / im.esc, y: p.y / im.esc }; });
-            return { cantos: ordenar(cantos), areaFrac: frac };
+            var q = ordenar(simp), af = areaQuad(q) / (w * h), nb = notaBorda(q, gm, w, h);
+            var nota = nb * (0.75 + 0.25 * Math.sqrt(af));
+            if (!melhor || nota > melhor.nota) melhor = { q: q, nota: nota, af: af };
+            break;
           }
         }
-      }
-      return null;
+      });
+      if (!melhor || melhor.nota < 0.35) return null;
+      var cantos = melhor.q.map(function (p) { return { x: p.x / im.esc, y: p.y / im.esc }; });
+      return { cantos: ordenar(cantos), areaFrac: melhor.af, nota: melhor.nota };
     } catch (e) { return null; }
   }
 
@@ -35404,59 +35510,84 @@ html.cx190-on body{overflow:hidden!important}
     for (i = 0; i < 8; i++) hv.push(b[i] / A[i][i]);
     return hv; /* [a,b,c,d,e,f,g,h] */
   }
-  function recortarLimpar(srcCanvas, cantos) {
-    try {
-      var tl = cantos[0], tr = cantos[1], br = cantos[2], bl = cantos[3];
-      var w = Math.round(Math.max(dist(tl, tr), dist(bl, br)));
-      var h = Math.round(Math.max(dist(tl, bl), dist(tr, br)));
-      if (w < 50 || h < 50) return null;
-      var r = Math.min(1, MAXDIM / Math.max(w, h));
-      var W = Math.max(1, Math.round(w * r)), H = Math.max(1, Math.round(h * r));
-      var sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
-      var sdata = sctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
-      var sd = sdata.data, SW = srcCanvas.width, SH = srcCanvas.height;
-      var Hv = homografiaDstSrc([{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }], cantos);
-      if (!Hv) return null;
-      var a = Hv[0], b = Hv[1], c = Hv[2], d = Hv[3], e = Hv[4], f = Hv[5], gg = Hv[6], hh = Hv[7];
-      var cinza = new Uint8ClampedArray(W * H);
-      var x, y;
-      for (y = 0; y < H; y++) {
-        var baseDst = y * W;
-        for (x = 0; x < W; x++) {
-          var den = gg * x + hh * y + 1;
-          var sx = (a * x + b * y + c) / den, sy = (d * x + e * y + f) / den;
-          var x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
-          var soma = 0, peso = 0;
-          for (var oy = 0; oy <= 1; oy++) {
-            var yy = y0 + oy; if (yy < 0 || yy >= SH) continue;
-            for (var ox = 0; ox <= 1; ox++) {
-              var xx = x0 + ox; if (xx < 0 || xx >= SW) continue;
-              var pw = (ox ? fx : 1 - fx) * (oy ? fy : 1 - fy);
-              var idx = (yy * SW + xx) * 4;
-              soma += pw * (sd[idx] * 299 + sd[idx + 1] * 587 + sd[idx + 2] * 114) / 1000;
-              peso += pw;
-            }
-          }
-          cinza[baseDst + x] = peso > 0 ? soma / peso : 255;
+  /* v252: desentorta guardando a cor (para os filtros) e com mais resolução */
+  function desentortar(srcCanvas, cantos) {
+    var tl = cantos[0], tr = cantos[1], br = cantos[2], bl = cantos[3];
+    var w = Math.round(Math.max(dist(tl, tr), dist(bl, br)));
+    var h = Math.round(Math.max(dist(tl, bl), dist(tr, br)));
+    if (w < 50 || h < 50) return null;
+    var r = Math.min(1, MAXDIM / Math.max(w, h));
+    var W = Math.max(1, Math.round(w * r)), H = Math.max(1, Math.round(h * r));
+    var sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+    var sd = sctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height).data, SW = srcCanvas.width, SH = srcCanvas.height;
+    var Hv = homografiaDstSrc([{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }], cantos);
+    if (!Hv) return null;
+    var a = Hv[0], b = Hv[1], c = Hv[2], d = Hv[3], e = Hv[4], f = Hv[5], gg = Hv[6], hh = Hv[7];
+    var R = new Uint8ClampedArray(W * H), G = new Uint8ClampedArray(W * H), B = new Uint8ClampedArray(W * H);
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W; x++) {
+        var den = gg * x + hh * y + 1, sx = (a * x + b * y + c) / den, sy = (d * x + e * y + f) / den;
+        var x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, o = y * W + x;
+        if (x0 < 0 || y0 < 0 || x0 >= SW - 1 || y0 >= SH - 1) {
+          var cx = Math.max(0, Math.min(SW - 1, Math.round(sx))), cy = Math.max(0, Math.min(SH - 1, Math.round(sy))), k = (cy * SW + cx) * 4;
+          R[o] = sd[k]; G[o] = sd[k + 1]; B[o] = sd[k + 2]; continue;
         }
+        var i00 = (y0 * SW + x0) * 4, i10 = i00 + 4, i01 = i00 + SW * 4, i11 = i01 + 4;
+        var w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+        R[o] = sd[i00] * w00 + sd[i10] * w10 + sd[i01] * w01 + sd[i11] * w11;
+        G[o] = sd[i00 + 1] * w00 + sd[i10 + 1] * w10 + sd[i01 + 1] * w01 + sd[i11 + 1] * w11;
+        B[o] = sd[i00 + 2] * w00 + sd[i10 + 2] * w10 + sd[i01 + 2] * w01 + sd[i11 + 2] * w11;
       }
-      /* Limpeza estilo scanner: divide pelo fundo borrado (some sombra e
-         vinheta; o papel vira branco) e mantém texto/código de barras. */
-      var rFundo = Math.max(12, Math.min(80, Math.round(Math.min(W, H) / 14)));
-      var fundo = boxBlur(cinza, W, H, rFundo);
-      fundo = boxBlur(fundo, W, H, rFundo);
-      var out = document.createElement("canvas"); out.width = W; out.height = H;
-      var octx = out.getContext("2d");
-      var oimg = octx.createImageData(W, H), od = oimg.data;
-      for (var i = 0, j = 0; i < W * H; i++, j += 4) {
-        var bgv = fundo[i] < 60 ? 60 : fundo[i];
-        var v = cinza[i] * 255 / bgv;
-        od[j] = od[j + 1] = od[j + 2] = v > 255 ? 255 : v;
-        od[j + 3] = 255;
+    }
+    return { W: W, H: H, R: R, G: G, B: B };
+  }
+  /* fundo do papel (para tirar sombra): blur grande feito numa cópia reduzida */
+  function fundoDe(ch, W, H) {
+    var f = 4, w = Math.max(1, Math.ceil(W / f)), h = Math.max(1, Math.ceil(H / f)), p = new Uint8ClampedArray(w * h);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      /* o mais claro do bloco = papel (ignora letra) */
+      var m = 0;
+      for (var oy = 0; oy < f; oy++) { var yy = y * f + oy; if (yy >= H) break; for (var ox = 0; ox < f; ox++) { var xx = x * f + ox; if (xx >= W) break; var v = ch[yy * W + xx]; if (v > m) m = v; } }
+      p[y * w + x] = m;
+    }
+    var r = Math.max(4, Math.min(30, Math.round(Math.min(w, h) / 22)));
+    p = boxBlur(p, w, h, r); p = boxBlur(p, w, h, r);
+    var out = new Uint8ClampedArray(W * H);
+    for (var Y = 0; Y < H; Y++) { var sy = Math.min(h - 1, (Y / f) | 0); for (var X = 0; X < W; X++) out[Y * W + X] = p[sy * w + Math.min(w - 1, (X / f) | 0)]; }
+    return boxBlur(out, W, H, 2);
+  }
+  /* modos: "doc" (fundo branco, letra bem preta), "cinza" (sem sombra, tons), "cor" (sem sombra, colorido) */
+  function aplicarFiltro(wp, modo) {
+    var W = wp.W, H = wp.H, n = W * H, i, j;
+    var out = document.createElement("canvas"); out.width = W; out.height = H;
+    var octx = out.getContext("2d"), oimg = octx.createImageData(W, H), od = oimg.data;
+    if (modo === "cor") {
+      var fr = fundoDe(wp.R, W, H), fg = fundoDe(wp.G, W, H), fb = fundoDe(wp.B, W, H);
+      for (i = 0, j = 0; i < n; i++, j += 4) {
+        od[j] = wp.R[i] * 250 / Math.max(50, fr[i]); od[j + 1] = wp.G[i] * 250 / Math.max(50, fg[i]); od[j + 2] = wp.B[i] * 250 / Math.max(50, fb[i]); od[j + 3] = 255;
       }
-      octx.putImageData(oimg, 0, 0);
-      return out;
-    } catch (e) { return null; }
+    } else {
+      var cz = new Uint8ClampedArray(n);
+      for (i = 0; i < n; i++) cz[i] = (wp.R[i] * 299 + wp.G[i] * 587 + wp.B[i] * 114) / 1000;
+      var fu = fundoDe(cz, W, H), v = new Uint8ClampedArray(n);
+      for (i = 0; i < n; i++) v[i] = cz[i] * 255 / Math.max(50, fu[i]);
+      if (modo === "doc") {
+        /* nitidez leve (unsharp) e níveis: papel vira branco puro, letra vira preta */
+        var bl = boxBlur(v, W, H, 1), hist = new Uint32Array(256);
+        for (i = 0; i < n; i++) { var s = v[i] + 0.8 * (v[i] - bl[i]); v[i] = s; hist[v[i]]++; }
+        var acc = 0, lo = 0; for (lo = 0; lo < 256; lo++) { acc += hist[lo]; if (acc > n * 0.004) break; }
+        lo = Math.min(lo, 120); var hi = 228, LUT = new Uint8ClampedArray(256);
+        for (var k = 0; k < 256; k++) { var t = (k - lo) / (hi - lo); t = t < 0 ? 0 : t > 1 ? 1 : t; LUT[k] = 255 * Math.pow(t, 1.6); }
+        for (i = 0, j = 0; i < n; i++, j += 4) { od[j] = od[j + 1] = od[j + 2] = LUT[v[i]]; od[j + 3] = 255; }
+      } else {
+        for (i = 0, j = 0; i < n; i++, j += 4) { od[j] = od[j + 1] = od[j + 2] = v[i]; od[j + 3] = 255; }
+      }
+    }
+    octx.putImageData(oimg, 0, 0);
+    return out;
+  }
+  function recortarLimpar(srcCanvas, cantos, modo) {
+    try { var wp = desentortar(srcCanvas, cantos); return wp ? aplicarFiltro(wp, modo || "doc") : null; } catch (e) { return null; }
   }
 
   function girarCanvas(src) {
@@ -35576,14 +35707,52 @@ html.cx190-on body{overflow:hidden!important}
         else if (a === "rot") { atual = girarCanvas(atual); mostrarFoto(); procurar(); }
         else if (a === "ok") {
           if (!pronto || !cantos) return;
-          okBtn.disabled = true; sub.textContent = "✂️ Recortando e limpando a página…";
+          okBtn.disabled = true; sub.textContent = "✂️ Recortando e endireitando a página…";
           setTimeout(function () {
-            var out = null;
-            try { out = recortarLimpar(atual, cantos); } catch (er) { out = null; }
-            fechar(out || atual);
+            var wp = null;
+            try { wp = desentortar(atual, cantos); } catch (er) { wp = null; }
+            if (!wp) { fechar(atual); return; }
+            previa(wp);
           }, 30);
         }
       });
+      /* v252: página pronta + filtros (📄 Documento · 🎨 Cor · ⚫ Cinza) */
+      function previa(wp) {
+        var modo = "doc"; try { modo = localStorage.getItem("sx_scn_filtro") || "doc"; } catch (e) {}
+        if (!/^(doc|cor|cinza)$/.test(modo)) modo = "doc";
+        var res = null, pv = document.createElement("div");
+        pv.className = "ct-box"; pv.id = "ctPrevia";
+        pv.innerHTML = '<div class="ct-top"><b>📄 Página pronta</b><small id="ctPvSub">Endireitada, cortada e sem sombra</small></div>' +
+          '<div class="ct-stage" style="overflow:auto"><img id="ctPvImg" alt="" style="max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:4px"></div>' +
+          '<div class="ct-row" id="ctFiltros">' +
+            '<button type="button" class="ct-btn" data-f="doc">📄 Documento</button>' +
+            '<button type="button" class="ct-btn" data-f="cor">🎨 Cor</button>' +
+            '<button type="button" class="ct-btn" data-f="cinza">⚫ Cinza</button></div>' +
+          '<div class="ct-row"><button type="button" class="ct-btn" data-p="voltar">↩️ AJUSTAR CANTOS</button></div>' +
+          '<button type="button" class="ct-btn ct-main" data-p="ok" id="ctPvOk" disabled>✅ CONFIRMAR PÁGINA</button>';
+        var box = ov.querySelector(".ct-box"); box.style.display = "none"; ov.appendChild(pv);
+        var pimg = pv.querySelector("#ctPvImg"), pok = pv.querySelector("#ctPvOk"), psub = pv.querySelector("#ctPvSub"), purl = null;
+        function marcar() { pv.querySelectorAll("[data-f]").forEach(function (b) { var on = b.getAttribute("data-f") === modo; if (on) { b.style.setProperty("background", "#1d4ed8", "important"); b.style.setProperty("border-color", "#60a5fa", "important"); } else { b.style.removeProperty("background"); b.style.removeProperty("border-color"); } }); }
+        function gerar() {
+          pok.disabled = true; psub.textContent = "⏳ Aplicando o filtro…"; marcar();
+          setTimeout(function () {
+            try { res = aplicarFiltro(wp, modo); } catch (e) { res = null; }
+            if (!res) { psub.textContent = "Não consegui aplicar o filtro — use outro."; return; }
+            res.toBlob(function (b) {
+              if (purl) URL.revokeObjectURL(purl); purl = b ? URL.createObjectURL(b) : ""; pimg.src = purl;
+              psub.textContent = "Endireitada, cortada e sem sombra · " + res.width + " × " + res.height + " px"; pok.disabled = false;
+            }, "image/jpeg", 0.8);
+          }, 30);
+        }
+        pv.addEventListener("click", function (e) {
+          var f = e.target.closest ? e.target.closest("[data-f]") : null;
+          if (f) { modo = f.getAttribute("data-f"); try { localStorage.setItem("sx_scn_filtro", modo); } catch (er) {} gerar(); return; }
+          var b = e.target.closest ? e.target.closest("[data-p]") : null; if (!b || b.disabled) return;
+          if (b.getAttribute("data-p") === "voltar") { if (purl) URL.revokeObjectURL(purl); pv.remove(); box.style.display = ""; okBtn.disabled = false; sub.textContent = "Arraste os cantos para ajustar."; return; }
+          if (purl) URL.revokeObjectURL(purl); fechar(res || atual);
+        });
+        gerar();
+      }
       mostrarFoto();
       procurar();
     });
@@ -35598,7 +35767,7 @@ html.cx190-on body{overflow:hidden!important}
   };
 
   /* API de teste/diagnóstico (não interfere no uso) */
-  window.__scannerCorteV196api = { detectar: detectar, recortarLimpar: recortarLimpar, ordenar: ordenar };
+  window.__scannerCorteV196api = { detectar: detectar, recortarLimpar: recortarLimpar, desentortar: desentortar, aplicarFiltro: aplicarFiltro, ordenar: ordenar };
 })();
 </script>
 
@@ -36865,10 +37034,101 @@ html.cx190-on body{overflow:hidden!important}
   window.__mercados = { lista: lista, atual: atual, abrir: abrir, trocar: trocar, criar: criar, catalogo: { montar: montarCatalogo, atualizar: atualizarCatalogo, ler: function () { return catLer("atual"); }, importar: importarCatalogo } };
 })();
 </script>
+<script id="memoria-fornecedor-v252">
+/* v252: 🧠 Memória dos fornecedores — guarda "como o produto vem escrito na nota
+   (e o código do fornecedor)" → "nome do produto no app", por grupo/fornecedor.
+   Aprende quando uma nota é salva (leitor da nota no 📎 e arquivo nota-completa)
+   e é usada pelo leitor da nota para reconhecer o produto sozinho.
+   Fica em localStorage "sodre_memoria_fornecedor_v1" (vai junto no backup e na Nuvem).
+   Botão só no Menu (COMPRAS E NOTAS → 🧠 Memória). */
+(function () {
+  "use strict";
+  if (window.__memFornec) return;
+  var KEY = "sodre_memoria_fornecedor_v1";
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase().trim(); } }
+  function cod(c) { return String(c == null ? "" : c).trim().toUpperCase().replace(/\s+/g, ""); }
+  var cache = null;
+  function ler() { if (cache) return cache; try { cache = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { cache = null; } if (!cache || typeof cache !== "object" || !cache.g) cache = { v: 1, g: {} }; return cache; }
+  var tGrava = null;
+  function gravar() { clearTimeout(tGrava); tGrava = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify(ler())); } catch (e) {} }, 300); }
+  function gravarJa() { clearTimeout(tGrava); try { localStorage.setItem(KEY, JSON.stringify(ler())); } catch (e) {} }
+  window.addEventListener("storage", function (e) { if (e.key === KEY) cache = null; });
+  /* aprender: grupo do fornecedor, texto da nota, código do fornecedor, nome final no app */
+  function aprender(grupo, nomeNota, codigo, nomeApp) {
+    var gk = norm(grupo), app = String(nomeApp || "").trim(), d = norm(nomeNota), c = cod(codigo);
+    if (!gk || !app || (!d && !c)) return false;
+    if (d && d === norm(app) && !c) return false; /* nota já escreve igual ao app: nada a aprender */
+    var M = ler(), G = M.g[gk] || (M.g[gk] = { nome: String(grupo), itens: {} }), agora = Date.now(), mudou = false;
+    [c ? "c:" + c : "", d ? "d:" + d : ""].forEach(function (k) {
+      if (!k) return; var e = G.itens[k];
+      if (e && e.n === app) { e.k = (e.k || 1) + 1; e.t = agora; }
+      else { G.itens[k] = { n: app, txt: String(nomeNota || "").trim(), c: c, k: 1, t: agora }; }
+      mudou = true;
+    });
+    if (mudou) gravar();
+    return mudou;
+  }
+  /* buscar: devolve o nome do app ou "" (o código do fornecedor vale mais que o texto) */
+  function buscar(grupo, nomeNota, codigo) {
+    var G = ler().g[norm(grupo)]; if (!G) return "";
+    var c = cod(codigo), d = norm(nomeNota);
+    if (c && G.itens["c:" + c]) return G.itens["c:" + c].n;
+    if (d && G.itens["d:" + d]) return G.itens["d:" + d].n;
+    return "";
+  }
+  function apagar(grupo, k) { var G = ler().g[norm(grupo)]; if (G && G.itens[k]) { delete G.itens[k]; if (!Object.keys(G.itens).length) delete ler().g[norm(grupo)]; gravarJa(); } }
+  function contar() { var M = ler(), n = 0; Object.keys(M.g).forEach(function (k) { n += Object.keys(M.g[k].itens).length; }); return n; }
+  window.__memFornec = { aprender: aprender, buscar: buscar, apagar: apagar, contar: contar, dados: ler, gravarJa: gravarJa };
+
+  /* ---------- tela 🧠 Memória (só leitura + apagar um item errado) ---------- */
+  function abrir() {
+    var old = $("memFornV252"); if (old) old.remove();
+    var ov = document.createElement("div"); ov.id = "memFornV252";
+    ov.style.cssText = "position:fixed;inset:0;z-index:2147482900;background:#03060b;color:#eaf0f8;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);font-family:inherit";
+    var aberto = "";
+    function pintar() {
+      var M = ler(), gs = Object.keys(M.g).sort(function (a, b) { return Object.keys(M.g[b].itens).length - Object.keys(M.g[a].itens).length; });
+      var h = '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:18px;flex:1">🧠 Memória dos fornecedores</b><button type="button" data-m="x" style="background:#0d1730;border:1px solid #1d2b48;color:#eaf0f8;border-radius:10px;padding:9px 12px;font-weight:800">✖ FECHAR</button></div>' +
+        '<div style="color:#9fb4d8;font-size:13px;line-height:1.5;margin:6px 0 10px">Cada nota salva ensina ao app como o produto vem escrito na nota de cada fornecedor. Na próxima nota, ele já reconhece sozinho. <b style="color:#eaf0f8">' + contar() + ' produtos aprendidos</b>.</div><div style="flex:1;overflow-y:auto">';
+      if (!gs.length) h += '<div style="text-align:center;color:#9fb4d8;padding:30px 10px;line-height:1.6">Ainda vazia.<br>Ela começa a encher quando você salvar uma nota pelo 📎 (leitor da nota) ou pelo arquivo de nota que o Claude manda.</div>';
+      gs.forEach(function (gk) {
+        var G = M.g[gk], ks = Object.keys(G.itens), on = aberto === gk;
+        h += '<button type="button" data-g="' + esc(gk) + '" style="display:flex;width:100%;text-align:left;align-items:center;gap:8px;background:#0b1422;border:1px solid #1d2c3f;color:#eaf0f8;border-radius:12px;padding:12px;margin-bottom:8px;font-weight:800;font-size:15px"><span style="flex:1">🏢 ' + esc(G.nome) + '</span><span style="color:#8ff0bd">' + ks.length + '</span><span>' + (on ? "▲" : "▼") + '</span></button>';
+        if (on) ks.sort(function (a, b) { return (G.itens[b].t || 0) - (G.itens[a].t || 0); }).forEach(function (k) {
+          var e = G.itens[k];
+          h += '<div style="background:#070d15;border:1px solid #16202e;border-radius:10px;padding:9px 10px;margin:0 0 6px 10px;font-size:13px;line-height:1.45"><div style="color:#9fb4d8">Na nota: <b style="color:#eaf0f8">' + esc(k.indexOf("c:") === 0 ? "cód. " + k.slice(2) + (e.txt ? " · " + e.txt : "") : e.txt || k.slice(2)) + '</b></div><div>➜ No app: <b style="color:#8ff0bd">' + esc(e.n) + '</b>' + (e.k > 1 ? ' <span style="color:#9fb4d8">(' + e.k + ' notas)</span>' : "") + '</div><button type="button" data-del="' + esc(k) + '" data-dg="' + esc(gk) + '" style="margin-top:6px;background:#2a0f12;border:1px solid #7f1d1d;color:#fecaca;border-radius:8px;padding:6px 10px;font-weight:800;font-size:12px">🗑️ ESQUECER (está errado)</button></div>';
+        });
+      });
+      ov.innerHTML = h + "</div>";
+    }
+    ov.addEventListener("click", function (e) {
+      var t = e.target.closest ? e.target.closest("[data-m],[data-g],[data-del]") : null; if (!t) return;
+      if (t.hasAttribute("data-m")) return ov.remove();
+      if (t.hasAttribute("data-g")) { var g = t.getAttribute("data-g"); aberto = aberto === g ? "" : g; return pintar(); }
+      if (t.hasAttribute("data-del")) { if (confirm("Esquecer esta ligação? Na próxima nota o app vai perguntar de novo.")) { var M = ler(), gk = t.getAttribute("data-dg"); apagar(M.g[gk] ? M.g[gk].nome : gk, t.getAttribute("data-del")); pintar(); } }
+    });
+    document.body.appendChild(ov); pintar();
+  }
+  window.__memFornec.abrir = abrir;
+  function instalar() {
+    var m = $("navMore"); if (!m) return false; if ($("memMenuBtn")) return true;
+    var b = document.createElement("button"); b.type = "button"; b.id = "memMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<span aria-hidden="true" style="font-size:20px;line-height:1">🧠</span><span>Memória</span>';
+    b.addEventListener("click", function () {
+      try { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else m.classList.remove("open"); } catch (e) {}
+      abrir();
+    });
+    m.appendChild(b); return true;
+  }
+  instalar(); var n = 0, iv = setInterval(function () { if ((instalar() && ++n > 3) || n > 40) clearInterval(iv); n++; }, 1500);
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "251", DATA = "17/12/2026";
+  var VER = "252", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
