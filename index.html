@@ -19105,7 +19105,9 @@ t)).default()}catch(e){warn(`JpxImage#getJsModule: ${e}`)}e(n)}static async#E(e,
   window.__orcParse = orcParse;
   async function readPages(blob) {
     var lib = await loadLib(), doc = await lib.getDocument({ data: (window.__arquivoTipo ? await window.__arquivoTipo.pdfBytes(blob) : new Uint8Array(await blob.arrayBuffer())), useSystemFonts: true, disableFontFace: true }).promise, pages = [];
-    for (var n = 1; n <= doc.numPages; n++) { if (ONLY && ONLY.indexOf(n) < 0) continue; var pg = await doc.getPage(n), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); pages.push(tc.items.map(function (i) { var t = lib.Util.transform(vp.transform, i.transform); return { s: i.str, x: t[4], y: t[5] }; })); }
+    try {
+      for (var n = 1; n <= doc.numPages; n++) { if (ONLY && ONLY.indexOf(n) < 0) continue; var pg = await doc.getPage(n), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); pages.push(tc.items.map(function (i) { var t = lib.Util.transform(vp.transform, i.transform); return { s: i.str, x: t[4], y: t[5] }; })); }
+    } finally { try { doc.destroy(); } catch (e) {} }
     return pages;
   }
 
@@ -19487,11 +19489,11 @@ function danfeParse(lines) {
       wopts.workerPath = cw.url; wopts.corePath = cw.url; wopts.workerBlobURL = false; langs = [{ code: "por", data: cw.lang }];
     }
     var worker = await T.createWorker(langs, 1, wopts);
-    var lines = [], found = false;
+    var lines = [], found = false, doc = null;
     try {
       if (isImg) { pageNo = 1; var cv = await imgToCanvas(blob), r0 = await worker.recognize(cv); lines = String(r0.data.text || "").split("\n"); }
       else {
-        var lib = await loadLib(), doc = await lib.getDocument({ data: (window.__arquivoTipo ? await window.__arquivoTipo.pdfBytes(blob) : new Uint8Array(await blob.arrayBuffer())) }).promise;
+        var lib = await loadLib(); doc = await lib.getDocument({ data: (window.__arquivoTipo ? await window.__arquivoTipo.pdfBytes(blob) : new Uint8Array(await blob.arrayBuffer())) }).promise;
         var lista = []; for (var q0 = 1; q0 <= doc.numPages; q0++) if (!ONLY || ONLY.indexOf(q0) >= 0) lista.push(q0);
         pageCount = lista.length;
         for (var li = 0; li < lista.length; li++) {
@@ -19511,7 +19513,7 @@ function danfeParse(lines) {
           if (!ONLY && isDanfe && fl && fl[1] === fl[2]) break;
         }
       }
-    } finally { try { await worker.terminate(); } catch (e) {} }
+    } finally { try { await worker.terminate(); } catch (e) {} try { if (doc) doc.destroy(); } catch (e) {} }
     return lines;
   }
   /* v252: 🧠 memória do fornecedor vem antes de tudo (o que a nota já ensinou) */
@@ -20037,7 +20039,7 @@ function __casarCriar(expandir) {
     aviso = aviso || function () {};
     var isImg = /^image\//.test(blob && blob.type || "");
     try { var cab = new Uint8Array(await blob.slice(0, 5).arrayBuffer()); if (cab[0] === 37 && cab[1] === 80 && cab[2] === 68 && cab[3] === 70) isImg = false; else if (cab[0] === 0xFF || cab[0] === 0x89) isImg = true; } catch (e) {}
-    var worker = null, T = null, saida = [];
+    var worker = null, T = null, saida = [], doc = null;
     async function ocr(canvas, n, tot) {
       if (!worker) {
         T = await loadTess();
@@ -20050,7 +20052,7 @@ function __casarCriar(expandir) {
     try {
       if (isImg) { aviso("Lendo a imagem…", 5); saida.push(await ocr(await imgToCanvas(blob), 1, 1)); }
       else {
-        var lib = await loadLib(), doc = await lib.getDocument({ data: (window.__arquivoTipo ? await window.__arquivoTipo.pdfBytes(blob) : new Uint8Array(await blob.arrayBuffer())) }).promise;
+        var lib = await loadLib(); doc = await lib.getDocument({ data: (window.__arquivoTipo ? await window.__arquivoTipo.pdfBytes(blob) : new Uint8Array(await blob.arrayBuffer())) }).promise;
         for (var n = 1; n <= doc.numPages; n++) {
           var pg = await doc.getPage(n), vp1 = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
           var txt = pagesToLines([tc.items.map(function (i) { var t = lib.Util.transform(vp1.transform, i.transform); return { s: i.str, x: t[4], y: t[5] }; })]).join("\n");
@@ -20062,7 +20064,7 @@ function __casarCriar(expandir) {
           saida.push(txt);
         }
       }
-    } finally { if (worker) try { await worker.terminate(); } catch (e) {} hideProg(); }
+    } finally { if (worker) try { await worker.terminate(); } catch (e) {} try { if (doc) doc.destroy(); } catch (e) {} hideProg(); }
     return saida;
   };
   window.__notasProg = prog; window.__notasProgFim = hideProg;
@@ -37249,12 +37251,16 @@ html.cx190-on body{overflow:hidden!important}
         '<div style="background:#0b2a1a;border:1px solid #1f6f43;border-radius:12px;padding:14px;text-align:center"><div style="font-size:26px;font-weight:900">' + st.novos + '</div><div style="font-size:13px">ligações novas aprendidas agora · memória com ' + contar() + " no total</div></div>" +
         gs.slice(0, 6).map(function (g) { return '<div style="display:flex;background:#0b1422;border:1px solid #1d2c3f;border-radius:12px;padding:12px;margin-top:8px;font-weight:800"><span style="flex:1">🏢 ' + esc(g[0]) + '</span><span style="color:#8ff0bd">' + g[1] + "</span></div>"; }).join("") +
         (gs.length > 6 ? '<div style="color:#9fb4d8;font-size:13px;margin-top:6px">… mais ' + (gs.length - 6) + " fornecedores</div>" : "") +
-        '<div style="background:#1a0f05;border:1px solid #7a4b1f;color:#ffd9a0;border-radius:12px;padding:10px;font-size:13px;line-height:1.5;margin-top:10px">Notas lidas: ' + st.lidas + (st.esc ? " · " + st.esc + " escaneadas ficaram para depois (marque 📷 para ler)" : "") + (st.sem ? " · " + st.sem + " linhas ficaram de fora porque o valor não bateu (melhor não aprender do que aprender errado)" : "") + (st.erro ? " · " + st.erro + " notas não abriram" : "") + "</div>" +
+        '<div style="background:#1a0f05;border:1px solid #7a4b1f;color:#ffd9a0;border-radius:12px;padding:10px;font-size:13px;line-height:1.5;margin-top:10px">Notas lidas: ' + st.lidas + (st.esc ? " · " + st.esc + " escaneadas ficaram para depois (marque 📷 para ler)" : "") + (st.sem ? " · " + st.sem + " linhas ficaram de fora porque o valor não bateu (melhor não aprender do que aprender errado)" : "") + (st.erro ? " · " + st.erro + " notas não abriram" : "") + ((prog0().pulou || 0) ? " · " + prog0().pulou + " nota(s) pulada(s) porque o app fechou nela" : "") + "</div>" +
         '<div style="flex:1"></div>' + btn("ver", "✔ VER A MEMÓRIA", "g"));
     }
     async function rodar(comOcr) {
       if (rodando) return; rodando = true; parar = false;
-      var p = prog0(), lista = metas.filter(function (m) { return !p.feitos[m.id] && (comOcr || !p.esc[m.id]); });
+      var p = prog0();
+      /* v255: se o app fechou lendo uma nota, essa nota é pulada para não travar de novo */
+      if (p.lendo && !p.feitos[p.lendo]) { p.feitos[p.lendo] = 1; p.pulou = (p.pulou || 0) + 1; }
+      delete p.lendo; progGrava(p);
+      var lista = metas.filter(function (m) { return !p.feitos[m.id] && (comOcr || !p.esc[m.id]); });
       var st = { novos: 0, lidas: 0, esc: 0, sem: 0, erro: 0, pausado: false }, ult = [];
       for (var i = 0; i < lista.length; i++) {
         if (parar || !document.body.contains(ov)) { st.pausado = true; break; }
@@ -37264,11 +37270,12 @@ html.cx190-on body{overflow:hidden!important}
           '<div style="background:#0b2a1a;border:1px solid #1f6f43;border-radius:12px;padding:14px;text-align:center"><div style="font-size:26px;font-weight:900">✅ ' + st.novos + '</div><div style="font-size:13px">produtos aprendidos até agora</div></div>' +
           '<b style="display:block;margin-top:12px">Últimos aprendidos</b>' + ult.map(function (u) { return '<div style="font-size:13px;padding:6px 0;border-bottom:1px solid #16202e">' + esc(u[0]) + '<br>➜ <b style="color:#8ff0bd">' + esc(u[1]) + "</b></div>"; }).join("") +
           '<div style="flex:1"></div>' + btn("pausa", "⏸ PAUSAR"));
-        var r = null;
+        var r = null; p.lendo = m.id; progGrava(p);
         try {
           var blob = await window.__notasArquivo.blobDe(m.id);
           r = blob ? await window.__lerItensNota(blob, comOcr) : { itens: [], fonte: "erro" };
         } catch (e) { r = { itens: [], fonte: "erro" }; }
+        blob = null; delete p.lendo;
         if (r.fonte === "escaneada") { p.esc[m.id] = 1; st.esc++; progGrava(p); continue; }
         if (r.fonte === "erro") { st.erro++; p.feitos[m.id] = 1; progGrava(p); continue; }
         var pares = casarLinhas(r.itens || [], porNota[m.id] || []);
@@ -37277,9 +37284,9 @@ html.cx190-on body{overflow:hidden!important}
           if (aprender(m.grupo, pr.it.nome, pr.it.codInterno, pr.r.nome)) { st.novos++; ult.unshift([pr.it.nome, pr.r.nome]); if (ult.length > 4) ult.pop(); }
         });
         st.lidas++; p.feitos[m.id] = 1; delete p.esc[m.id]; progGrava(p); gravarJa();
-        await new Promise(function (ok) { setTimeout(ok, 30); });
+        await new Promise(function (ok) { setTimeout(ok, (i + 1) % 20 ? 30 : 600); });
       }
-      gravarJa(); rodando = false;
+      delete p.lendo; progGrava(p); gravarJa(); rodando = false;
       if (document.body.contains(ov)) fimTela(st);
     }
     ov.onclick = function (e) {
@@ -37347,7 +37354,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "254", DATA = "18/12/2026";
+  var VER = "255", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
