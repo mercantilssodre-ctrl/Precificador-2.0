@@ -21329,7 +21329,8 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
     if(lab&&lab.parentNode){if(!document.getElementById('sodrePadEdit')){var bt=mk('sodrePadEdit','edit','btn outline');bt.style.marginTop='6px';var sm=lab.parentNode.querySelector('small');lab.parentNode.insertBefore(bt,sm||null)}watch('editImagePreview','edit');b=true}
     return a&&b;
   }
-  var t=0;(function go(){if(inject()||++t>20)return;setTimeout(go,250)})();
+  /* v256: botão ✨ PADRONIZAR FOTO tirado (pedido do dono: não funcionava) */
+  void inject;
 })();
 </script>
 
@@ -23709,6 +23710,7 @@ window.__boleto = __boleto;
     return b;
   }
   function garantir() {
+    return; /* v256: botões 🌐 de foto pela internet tirados (pedido do dono). Fica só a busca do nome ao escanear código novo. */
     try {
       /* tela inicial: sem botão (pedido do usuário) */
       document.querySelectorAll("[data-product-id] .v50-add-photo").forEach(function (ab) {
@@ -23734,11 +23736,7 @@ window.__boleto = __boleto;
     } catch (e) {}
   }
   var pend = false;
-  new MutationObserver(function () { if (pend) return; pend = true; setTimeout(function () { pend = false; garantir(); }, 120); }).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener("click", function () { setTimeout(garantir, 350); }, true);
-  instalarCartao();
-  var n = 0, iv = setInterval(function () { instalarCartao(); instalarMenu(); if (++n > 60) clearInterval(iv); }, 500);
-  new MutationObserver(function () { if (!$("fnMenuBtn")) instalarMenu(); }).observe(document.body, { childList: true });
+  void pend; void instalarCartao; void instalarMenu; /* v256: sem botão 🌐 no cartão, na tela Editar e sem "Fotos web" no Menu */
   window.__fotoNet = { abrir: abrir, lote: abrirLote, eans: eans, porCodigo: porCodigo, semFoto: semFoto, info: infoPorCodigo, preparar: preparar };
 })();
 
@@ -37354,7 +37352,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "255", DATA = "18/12/2026";
+  var VER = "256", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
