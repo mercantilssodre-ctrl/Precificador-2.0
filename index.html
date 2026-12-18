@@ -37349,10 +37349,237 @@ html.cx190-on body{overflow:hidden!important}
   instalar(); var n = 0, iv = setInterval(function () { if ((instalar() && ++n > 3) || n > 40) clearInterval(iv); n++; }, 1500);
 })();
 </script>
+<script id="divisao-v257">
+/* v257 · 📦 Como chegou e como vende: a divisão do produto num quadro só (Editar produto).
+   Monta de fora para dentro: 3 caixas → 6 pacotes em cada → 3 kg em cada pacote; e escolhe em qual nível vende.
+   Só preenche os campos de sempre (eq, epackType, epackQty, eitemsPerPack, eu, conteúdo) — e SÓ quando o dono mexe
+   no quadro. Abrir e salvar sem mexer = nada muda (preço igual). Mudou o custo → aviso antes de salvar. */
+(function () {
+  "use strict";
+  if (window.__divisao) return;
+  function $(i) { return document.getElementById(i); }
+  function num(v) { v = String(v == null ? "" : v).trim(); if (!v) return 0; if (/,/.test(v)) v = v.replace(/\./g, "").replace(",", "."); var n = Number(v); return isFinite(n) ? n : 0; }
+  function nf(n) { return Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
+  function rs(v) { return "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function r6(x) { return Math.round(x * 1e6) / 1e6; }
+  /* tipo: [singular, plural, emoji, unidade do app (eu), medida?, artigo] */
+  var T = {
+    caixa: ["caixa", "caixas", "📦", "cxs", 0, "a"], fardo: ["fardo", "fardos", "🧱", "fd", 0, "o"], pacote: ["pacote", "pacotes", "🛍️", "pct", 0, "o"],
+    display: ["display", "displays", "🗂️", "dsp", 0, "o"], bandeja: ["bandeja", "bandejas", "🥚", "bdj", 0, "a"], saco: ["saco", "sacos", "🧺", "sc", 0, "o"],
+    duzia: ["dúzia", "dúzias", "🔟", "dz", 0, "a"], garrafa: ["garrafa", "garrafas", "🍾", "gar", 0, "a"], lata: ["lata", "latas", "🥫", "lat", 0, "a"],
+    pote: ["pote", "potes", "🫙", "pt", 0, "o"], sache: ["sachê", "sachês", "🧂", "sch", 0, "o"], unidade: ["unidade", "unidades", "1️⃣", "un", 0, "a"],
+    kg: ["kg", "kg", "⚖️", "kg", 1, "o"], g: ["g", "g", "⚖️", "g", 1, "o"], L: ["litro", "litros", "🧪", "l", 1, "o"], ml: ["ml", "ml", "🧪", "ml", 1, "o"]
+  };
+  var ORDEM = ["caixa", "fardo", "pacote", "display", "bandeja", "saco", "duzia", "garrafa", "lata", "pote", "sache", "unidade", "kg", "g", "L", "ml"];
+  var DO_EU = { cxs: "caixa", cx: "caixa", fd: "fardo", pct: "pacote", pk: "pacote", dsp: "display", bdj: "bandeja", sc: "saco", dz: "duzia", gar: "garrafa", lat: "lata", pt: "pote", sch: "sache", un: "unidade", unidades: "unidade", kg: "kg", g: "g", l: "L", ml: "ml" };
+  var DO_CONT = { un: "unidade", kg: "kg", g: "g", l: "L", ml: "ml" }, PARA_CONT = { unidade: "un", kg: "kg", g: "g", L: "l", ml: "ml" };
+  var DO_PACK = { caixa: "caixa", fardo: "fardo", pacote: "pacote", bandeja: "bandeja", "dúzia": "duzia" };
+  var PARA_PACK = { caixa: "caixa", fardo: "fardo", pacote: "pacote", bandeja: "bandeja", duzia: "dúzia" };
+  var DO_DENTRO = { pacotes: "pacote", pacotinhos: "pacote", saches: "sache", latas: "lata", garrafas: "garrafa", potes: "pote" };
+  var PARA_FORA = { caixa: "caixa", fardo: "fardo", pacote: "pacote", display: "display", duzia: "duzia", saco: "saco", bandeja: "bandeja" };
+  var PARA_DENTRO = { pacote: "pacotes", sache: "saches", lata: "latas", garrafa: "garrafas", pote: "potes", unidade: "unidades" };
+  function DB() { return Array.isArray(window.db) ? window.db : []; }
+  function rec() { var id = null; try { id = editId; } catch (e) {} if (id == null) return null; var d = DB(); for (var i = 0; i < d.length; i++) if (d[i] && String(d[i].id) === String(id)) return d[i]; return null; }
+  function nm(t, n) { var x = T[t] || T.unidade; return n === 1 ? x[0] : x[1]; }
+
+  var S = null; /* {L:[{q,t}], s, mexeu, orig:{...campos}, rec} */
+  function prod(a, b) { var p = 1; for (var i = a; i <= b; i++) p *= (S.L[i] && S.L[i].q) || 0; return r6(p); }
+
+  /* monta o quadro a partir do que o produto já tem (sem mudar nada) */
+  function montar() {
+    var r = rec(), eu = $("eu"), eq = $("eq"), pt = $("epackType"), pq = $("epackQty"), pi = $("eitemsPerPack"), cq = $("eContentQty"), cu = $("eContentUn");
+    if (!r || !eu || !eq) return null;
+    var u = String(eu.value || "un"), nome = String(($("en") && $("en").value) || r.nome || "");
+    if (u === "ct" || /SACOLA/i.test(nome) || !DO_EU[u.toLowerCase()]) return null; /* sacolas/milheiro e unidades raras: tela antiga */
+    var tu = DO_EU[u.toLowerCase()], Q = num(eq.value), A = num(pq && pq.value), I = num(pi && pi.value), tp = pt ? pt.value : "";
+    var o = { L: [], s: 0, mexeu: false, rec: r, orig: { eq: eq.value, eu: eu.value, pt: tp, pq: pq ? pq.value : "", pi: pi ? pi.value : "", cq: cq ? cq.value : "", cu: cu ? cu.value : "", cauto: cq ? cq.dataset.auto : "", cmult: cq ? cq.dataset.mult : "" } };
+    var dv = r.divisao;
+    if (dv && Array.isArray(dv.n) && dv.n.length && dv.s >= 0 && dv.s < dv.n.length) {
+      var L = dv.n.map(function (x) { return { q: Number(x[0]) || 0, t: T[x[1]] ? x[1] : "unidade" }; }), p = 1;
+      for (var i = 0; i <= dv.s; i++) p *= L[i].q;
+      var efet = A > 0 && I > 0 ? A * I : Q;
+      if (Math.abs(r6(p) - efet) < 1e-6 && (T[L[dv.s].t][3] === u.toLowerCase() || (DO_EU[u.toLowerCase()] === L[dv.s].t))) { o.L = L; o.s = dv.s; return o; }
+    }
+    var emb = null; try { emb = window.__emb ? window.__emb.escolha(r) : null; } catch (e) {}
+    if (tp && A > 0 && I > 0) {
+      var fora = DO_PACK[tp] || (emb && T[emb.fora] ? emb.fora : "caixa");
+      var dentro = T[tu][4] ? tu : (tu !== "unidade" ? tu : (emb && DO_DENTRO[emb.dentro]) || "unidade");
+      o.L = [{ q: A, t: fora }, { q: I, t: dentro }]; o.s = 1;
+    } else {
+      o.L = [{ q: Q, t: tu }]; o.s = 0;
+    }
+    var vq = num(cq && cq.value), vu = cu && cu.value;
+    if (!T[o.L[o.s].t][4] && vq > 0 && DO_CONT[vu]) o.L.push({ q: vq, t: DO_CONT[vu] });
+    return o;
+  }
+
+  /* grava nos campos de sempre (só depois que o dono mexeu) */
+  function aplicar() {
+    if (!S || !S.mexeu) return;
+    var eq = $("eq"), eu = $("eu"), pt = $("epackType"), pq = $("epackQty"), pi = $("eitemsPerPack"), cq = $("eContentQty"), cu = $("eContentUn");
+    var L = S.L, s = S.s, q = prod(0, s);
+    if (s >= 1) { pt.value = PARA_PACK[L[0].t] || "outro"; pq.value = String(L[0].q); pi.value = String(prod(1, s)); }
+    else { pt.value = ""; pq.value = ""; pi.value = ""; }
+    eq.value = String(q);
+    var codigo = T[L[s].t][3]; if (eu.querySelector('option[value="' + codigo + '"]')) eu.value = codigo;
+    if (cq && cu) {
+      var resto = L.slice(s + 1);
+      if (resto.length && !T[L[s].t][4]) {
+        var ult = resto[resto.length - 1].t, pr = 1; resto.forEach(function (x) { pr *= x.q; });
+        cq.value = String(r6(pr)).replace(".", ","); cu.value = PARA_CONT[ult] || (T[ult][4] ? PARA_CONT[ult] : "un"); if (!T[ult][4]) cu.value = "un";
+      } else { cq.value = ""; cu.value = ""; }
+      cq.dataset.auto = "0"; cq.dataset.mult = ""; cq.dataset.manual = "1";
+    }
+    ["eq", "eitemsPerPack", "epackQty"].forEach(function (id) { var x = $(id); if (x) x.dispatchEvent(new Event("input", { bubbles: true })); });
+    eu.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function desfazer() {
+    if (!S) return; var o = S.orig, eq = $("eq"), eu = $("eu"), pt = $("epackType"), pq = $("epackQty"), pi = $("eitemsPerPack"), cq = $("eContentQty"), cu = $("eContentUn");
+    eq.value = o.eq; eu.value = o.eu; if (pt) pt.value = o.pt; if (pq) pq.value = o.pq; if (pi) pi.value = o.pi;
+    if (cq) { cq.value = o.cq; cq.dataset.auto = o.cauto || ""; cq.dataset.mult = o.cmult || ""; } if (cu) cu.value = o.cu;
+    ["eq", "eitemsPerPack"].forEach(function (id) { var x = $(id); if (x) x.dispatchEvent(new Event("input", { bubbles: true })); });
+    var r = S.rec; S = montar() || S; if (S) S.rec = r; pintar();
+  }
+
+  /* custo e venda de um jeito de vender (para mostrar e para o aviso) */
+  function contas(s) {
+    var r = S.rec || {}, tot = num($("et") && $("et").value), q = prod(0, s), custo = q > 0 ? tot / q : 0, venda = 0;
+    try { var tmp = Object.assign({}, r, { qtd: q, total: tot, qtdEmbalagens: s >= 1 ? S.L[0].q : 0, itensPorEmbalagem: s >= 1 ? prod(1, s) : 0, unidade: T[S.L[s].t][3] }); delete tmp.precoFixo; venda = window.__modoFunc && window.__modoFunc.precoVenda ? Number(window.__modoFunc.precoVenda(tmp)) || 0 : 0; } catch (e) {}
+    return { q: q, custo: custo, venda: venda, tot: tot };
+  }
+
+  var CSS = "#dvBox{margin-top:10px;border:2px solid #3b82f6;border-radius:16px;padding:12px;background:#07101d;color:#eaf0f8}" +
+    "#dvBox h4{margin:0 0 2px;font-size:16px}#dvBox .sub{color:#9fb4d8;font-size:12px;margin-bottom:6px}" +
+    "#dvBox .st{display:flex;gap:8px;align-items:center;font-weight:900;font-size:12.5px;color:#8fb7ff;margin:12px 0 6px}" +
+    "#dvBox .st i{font-style:normal;background:#3b82f6;color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex:none}" +
+    "#dvBox .rw{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;flex-wrap:wrap}" +
+    "#dvBox input.q{width:84px!important;min-width:0;box-sizing:border-box;border:1px solid #2b3d5c!important;background:#0d1730!important;border-radius:10px;padding:9px 8px!important;text-align:center;font-weight:900;font-size:18px!important;color:#fff!important;margin:0!important}" +
+    "#dvBox select.t{width:auto!important;min-width:0;border:1px solid #2b3d5c!important;background:#0d1730!important;border-radius:10px;padding:9px 8px!important;font-weight:800;font-size:15px!important;color:#fff!important;margin:0!important}" +
+    "#dvBox .x{border:1px solid #5b2330;background:#1a0b10;color:#fca5a5;border-radius:10px;padding:8px 10px;font-weight:900}" +
+    "#dvBox .add{display:block;width:100%;margin-top:8px;border:1px dashed #2f5f9a;background:#06172b;color:#cfe6ff;border-radius:10px;padding:9px;font-weight:800;font-size:13px}" +
+    "#dvBox .pic{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;background:#0b1422;border:1px dashed #2b3d5c;border-radius:14px;padding:10px;margin-top:10px;font-size:13px;color:#cbd5e1;text-align:center}" +
+    "#dvBox .pic .a{color:#60a5fa;font-size:20px}#dvBox .pic .e{font-size:26px;line-height:1.1}" +
+    "#dvBox .res{background:#0b2a1a;border:1px solid #1f6f43;border-radius:12px;padding:10px;margin-top:10px;font-size:14px;line-height:1.55}#dvBox .res b{color:#8ff0bd}" +
+    "#dvBox .vd{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}" +
+    "#dvBox .vd button{border:1px solid #23324a;border-radius:12px;padding:9px 4px;background:#0b1422;color:#eaf0f8;font-weight:800;font-size:14px;line-height:1.3}" +
+    "#dvBox .vd button small{display:block;font-weight:700;color:#9fb4d8;font-size:12px}" +
+    "#dvBox .vd button.on{background:#14532d;border-color:#22c55e;color:#dcfce7}#dvBox .vd button.on small{color:#bbf7d0}" +
+    "#dvBox .vn{background:#0c2340;border:1px solid #3b82f6;border-radius:12px;padding:10px;margin-top:8px;font-size:14px;line-height:1.5}#dvBox .vn b{color:#8ff0bd}" +
+    "#dvBox .dz{display:block;width:100%;margin-top:8px;border:1px solid #7a4b1f;background:#1a0f05;color:#ffd9a0;border-radius:10px;padding:8px;font-weight:800;font-size:12.5px}" +
+    "#dvBox #ppBox{margin:12px 0 0!important}" +
+    "#editModal.dvOn #ogKgBox,#editModal.dvOn .pack-box,#editModal.dvOn #embEdit,#editModal.dvOn #eu,#editModal.dvOn #eContentBox,#editModal.dvOn #eUnitNote,#editModal.dvOn #dkEq,#editModal.dvOn #dkPq,#editModal.dvOn #dkPi{display:none!important}" +
+    "#dvAv{position:fixed;inset:0;z-index:2147483400;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}" +
+    "#dvAv>div{width:100%;max-width:520px;background:#0b1220;border:1px solid #2b3d5c;border-radius:18px 18px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 16px);color:#eaf0f8;font-size:15px;line-height:1.5}" +
+    "#dvAv button{display:block;width:100%;margin-top:10px;padding:14px;border-radius:12px;font-weight:900;font-size:15px}";
+
+  function opts(sel) { return ORDEM.map(function (k) { return '<option value="' + k + '"' + (k === sel ? " selected" : "") + ">" + T[k][2] + " " + T[k][1] + "</option>"; }).join(""); }
+  function pintar() {
+    var box = $("dvBox"); if (!box) return;
+    if (!S) { box.style.display = "none"; $("editModal").classList.remove("dvOn"); return; }
+    box.style.display = ""; $("editModal").classList.add("dvOn");
+    var L = S.L, h = '<h4>📦 Como chegou e como vende</h4><div class="sub">Monte de fora para dentro. O app faz as contas.</div>';
+    L.forEach(function (x, i) {
+      if (i === 0) h += '<div class="st"><i>1</i> O QUE CHEGOU?</div><div class="rw">Comprei <input class="q" data-q="0" inputmode="decimal" value="' + esc(nf(x.q)) + '"><select class="t" data-t="0">' + opts(x.t) + "</select></div>";
+      else h += '<div class="st"><i>' + (i + 1) + "</i> O QUE TEM DENTRO DE CADA " + esc(T[L[i - 1].t][0].toUpperCase()) + '?</div><div class="rw"><input class="q" data-q="' + i + '" inputmode="decimal" value="' + esc(nf(x.q)) + '"><select class="t" data-t="' + i + '">' + opts(x.t) + '</select><button type="button" class="x" data-x="' + i + '">✖</button></div>';
+    });
+    var ul = L[L.length - 1];
+    if (!T[ul.t][4] && L.length < 4) h += '<button type="button" class="add" data-add="1">➕ Tem coisa dentro de cada ' + esc(T[ul.t][0]) + "? (peso, litros ou unidades)</button>";
+    /* desenho */
+    var pic = "";
+    L.forEach(function (x, i) { if (i) pic += '<span class="a">➜</span>'; var n = Math.min(6, Math.max(1, Math.round(x.q) || 1)); pic += '<span class="e">' + (i === 0 || T[x.t][4] ? T[x.t][2] : new Array(Math.min(n, 3) + 1).join(T[x.t][2]) + (n > 3 ? "<br>" + new Array(n - 2).join(T[x.t][2]) : "")) + "</span>"; });
+    var frase = []; for (var i = 1; i < L.length; i++) frase.push("1 " + T[L[i - 1].t][0] + " = " + nf(L[i].q) + " " + nm(L[i].t, L[i].q));
+    if (L.length > 2) { frase.push("<b>1 " + T[L[0].t][0] + " = " + nf(prod(1, L.length - 1)) + " " + nm(ul.t, 2) + "</b>"); }
+    if (L.length > 1) h += '<div class="pic">' + pic + '<div style="width:100%">' + frase.join(" · ") + "</div></div>";
+    var tot = num($("et") && $("et").value), cheg = [];
+    for (var j = 0; j < L.length; j++) { var pj = prod(0, j); cheg.push(nf(pj) + " " + nm(L[j].t, pj)); }
+    h += '<div class="res">✅ Chegou: <b>' + cheg.join(" = ") + "</b>" + (tot > 0 ? "<br>💵 Paguei <b>" + rs(tot) + "</b>" : '<br><span style="color:#fde68a">Preencha o VALOR TOTAL lá em cima.</span>') + "</div>";
+    h += '<div class="st"><i>' + (L.length + 1) + '</i> COMO VOCÊ VENDE? <span style="color:#7f93b5;font-weight:700">(toque para trocar)</span></div><div class="vd">';
+    L.forEach(function (x, i) { var c = contas(i); h += '<button type="button" data-s="' + i + '" class="' + (i === S.s ? "on" : "") + '">' + T[x.t][2] + " " + esc(T[x.t][0].replace(/^./, function (m) { return m.toUpperCase(); })) + (c.custo > 0 ? "<small>custo " + rs(c.custo) + "</small>" : "") + "</button>"; });
+    h += "</div>";
+    var cs = contas(S.s), un = T[L[S.s].t];
+    h += '<div class="vn">🏷️ Vende por <b>' + esc(un[0].toUpperCase()) + "</b>" + (cs.custo > 0 ? ": custo <b>" + rs(cs.custo) + "</b> " + (un[4] ? "o " + un[0] : "cada") + (cs.venda > 0 ? " · venda <b>" + rs(cs.venda) + "</b>" : "") : "") + '<br><small style="color:#9fb4d8">Estoque e quantidade: ' + nf(cs.q) + " " + esc(nm(L[S.s].t, cs.q)) + "</small></div>";
+    if (S.mexeu) h += '<button type="button" class="dz" data-dz="1">↩️ Desfazer: voltar como estava</button>';
+    var pp = $("ppBox"); box.innerHTML = h;
+    if (pp) { box.appendChild(pp); rotPP(); }
+  }
+  function rotPP() {
+    var pp = $("ppBox"); if (!pp || !S) return; var h4 = pp.querySelector("h4"), lb = $("ppLbl"), f = S.L[0], s = S.s;
+    if (s < 1) { if (h4) h4.textContent = "💰 PREÇO DO PACOTE (venda)"; return; }
+    var art = T[f.t][5], n = prod(1, s), u = T[S.L[s].t];
+    if (h4) h4.textContent = "💰 Também vende " + art + " " + T[f.t][0] + " fechad" + art + "? (opcional)";
+    if (lb) lb.textContent = T[f.t][0].replace(/^./, function (m) { return m.toUpperCase(); }) + " com " + nf(n) + " " + (u[4] ? u[0] : nm(S.L[s].t, n)) + " por R$";
+    var inf = $("ppInfo"), c = contas(s), v = num($("ePrecoPacote") && $("ePrecoPacote").value);
+    if (inf && c.venda > 0) inf.innerHTML = (u[4] ? "1 " + u[0] : "Cada " + u[0]) + ': <b style="color:#4ade80">' + rs(c.venda) + "</b> · " + nf(n) + " " + (u[4] ? u[0] : nm(S.L[s].t, n)) + " = " + rs(c.venda * n) +
+      (v > 0 ? "<br>Na " + T[f.t][0] + ' fechad' + art + ' sai <b style="color:#93c5fd">' + rs(v / n) + (u[4] ? " o " + u[0] : " cada") + "</b>" : "") +
+      '<br><small style="color:#94a3b8">Deixe vazio se não vende ' + art + " " + T[f.t][0] + " fechad" + art + ".</small>";
+  }
+  function mexeu() { S.mexeu = true; aplicar(); pintar(); }
+  function liga() {
+    var m = $("editModal"), alvo = m && m.querySelector(".pack-box"); if (!m || !alvo) return false;
+    if (!$("dvCss")) { var st = document.createElement("style"); st.id = "dvCss"; st.textContent = CSS; document.head.appendChild(st); }
+    var box = $("dvBox");
+    if (!box) {
+      box = document.createElement("div"); box.id = "dvBox"; var ref = $("ogKgBox") || alvo; ref.parentNode.insertBefore(box, ref);
+      box.addEventListener("change", function (e) { var t = e.target; if (!S) return; if (t.dataset.t != null) { S.L[+t.dataset.t].t = t.value; if (T[t.value][4]) { S.L = S.L.slice(0, +t.dataset.t + 1); if (S.s > S.L.length - 1) S.s = S.L.length - 1; } mexeu(); } else if (t.dataset.q != null) { var v = num(t.value); if (v > 0) { S.L[+t.dataset.q].q = v; mexeu(); } else pintar(); } });
+      box.addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b || !S || !box.contains(b) || b.closest("#ppBox")) return; e.preventDefault();
+        if (b.dataset.x != null) { var i = +b.dataset.x; S.L.splice(i); if (S.s > S.L.length - 1) S.s = S.L.length - 1; mexeu(); }
+        else if (b.dataset.add) { var ul = S.L[S.L.length - 1].t; S.L.push({ q: 1, t: (ul === "caixa" || ul === "fardo" || ul === "display") ? "unidade" : "kg" }); S.mexeu = true; pintar(); var ins = box.querySelectorAll("input.q"); var last = ins[ins.length - 1]; if (last) { last.value = ""; last.focus(); } }
+        else if (b.dataset.s != null) { S.s = +b.dataset.s; mexeu(); }
+        else if (b.dataset.dz) desfazer();
+      });
+      var et = $("et"); if (et) et.addEventListener("input", function () { if (S && !box.contains(document.activeElement)) pintar(); });
+      var pi = $("ePrecoPacote"); document.addEventListener("input", function (e) { if (e.target && e.target.id === "ePrecoPacote") setTimeout(rotPP, 0); }, true);
+      void pi;
+    }
+    return true;
+  }
+  function abriu() {
+    if (!liga()) return;
+    var r = rec(); S = null; pintar();
+    setTimeout(function () { S = montar(); pintar(); }, 120); /* espera os outros quadros preencherem (conteúdo, pacote) */
+  }
+  /* aviso antes de salvar quando o custo muda */
+  var passa = false;
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest('#editModal button[onclick^="update("]'); if (!b || passa || !S || !S.mexeu) return;
+    var r = S.rec, antes = 0, vAntes = 0; try { antes = displayCost(r); vAntes = window.__modoFunc.precoVenda(r); } catch (e) {}
+    var c = contas(S.s);
+    if (r) r.divisao = { n: S.L.map(function (x) { return [x.q, x.t]; }), s: S.s };
+    try { if (r) { var fo = PARA_FORA[S.L[0].t], de = S.s >= 1 ? PARA_DENTRO[S.L[S.s].t] : ""; if (S.s >= 1 && fo) { r.embFora = fo; r.embDentro = de || "unidades"; } } } catch (e) {}
+    if (!(antes > 0 && c.custo > 0) || Math.abs(antes - c.custo) < 0.005) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    var u = T[S.L[S.s].t], av = document.createElement("div"); av.id = "dvAv";
+    av.innerHTML = '<div><b style="font-size:17px">⚠️ A divisão mudou o preço</b><div style="margin-top:8px">Custo de cada ' + esc(u[0]) + ": <s>" + rs(antes) + "</s> ➜ <b>" + rs(c.custo) + "</b>" + (vAntes > 0 && c.venda > 0 ? "<br>Venda: <s>" + rs(vAntes) + "</s> ➜ <b style=\"color:#8ff0bd\">" + rs(c.venda) + "</b>" : "") + '</div><button type="button" data-a="ok" style="background:#14532d;border:1px solid #22c55e;color:#dcfce7">✅ SALVAR ASSIM</button><button type="button" data-a="dz" style="background:#1a0f05;border:1px solid #7a4b1f;color:#ffd9a0">↩️ DESFAZER A DIVISÃO (fica o preço de hoje)</button><button type="button" data-a="x" style="background:#0d1730;border:1px solid #2b3d5c;color:#eaf0f8">VOLTAR PARA CONFERIR</button></div>';
+    document.body.appendChild(av);
+    av.addEventListener("click", function (e) {
+      var a = e.target.closest("[data-a]"); if (!a && e.target !== av) return; av.remove();
+      var k = a ? a.dataset.a : "x";
+      if (k === "ok") { passa = true; try { b.click(); } finally { passa = false; } }
+      else if (k === "dz") { if (r) delete r.divisao; desfazer(); }
+    });
+  }, true);
+  function vigia() {
+    var m = $("editModal"); if (!m) return false; var on0 = false;
+    new MutationObserver(function () { var on = m.style.display === "flex" || m.style.display === "block"; if (on && !on0) abriu(); if (!on && on0) { S = null; m.classList.remove("dvOn"); } on0 = on; }).observe(m, { attributes: true, attributeFilter: ["style"] });
+    return true;
+  }
+  if (!vigia()) document.addEventListener("DOMContentLoaded", vigia);
+  /* abriu outro produto com a tela já aberta: monta de novo */
+  var nOe = 0;
+  (function embrulha() {
+    var oe = window.openEdit;
+    if (typeof oe === "function" && !oe.__dv) { var w = function () { var r = oe.apply(this, arguments); try { var m = $("editModal"); if (m && (m.style.display === "flex" || m.style.display === "block")) abriu(); } catch (e) {} return r; }; Object.keys(oe).forEach(function (k) { try { w[k] = oe[k]; } catch (e) {} }); w.__dv = 1; window.openEdit = w; try { openEdit = w; } catch (e) {} }
+    if (++nOe < 40) setTimeout(embrulha, 500);
+  })();
+  window.__divisao = { estado: function () { return S; }, montar: montar, aplicar: aplicar, pintar: pintar };
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "256", DATA = "18/12/2026";
+  var VER = "257", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
