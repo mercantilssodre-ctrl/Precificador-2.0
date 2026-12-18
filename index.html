@@ -30790,6 +30790,24 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       o.addEventListener("click", function (e) { var b = e.target.closest("[data-nc]"); if (!b) return; o.remove(); ok(b.getAttribute("data-nc")); });
     });
   }
+  /* v263: acha o grupo do aparelho mesmo escrito diferente (maiúscula/minúscula, acento, espaço, ponto) */
+  window.__acharGrupo = window.__acharGrupo || function (g) {
+    function k(x) { return String(x == null ? "" : x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, ""); }
+    var alvo = k(g); if (!alvo) return null;
+    var nomes = [];
+    try { var gs = JSON.parse(localStorage.getItem("sodre_catalogo_v21_groups") || "[]"); if (Array.isArray(gs)) gs.forEach(function (x) { nomes.push(x && (x.nome || x.name || x)); }); } catch (e) {}
+    try { if (typeof groups !== "undefined" && Array.isArray(groups)) nomes = nomes.concat(groups); } catch (e) {}
+    try { (Array.isArray(window.db) ? window.db : []).forEach(function (r) { if (r && r.grupo) nomes.push(r.grupo); }); } catch (e) {}
+    for (var i = 0; i < nomes.length; i++) if (typeof nomes[i] === "string" && nomes[i] === g) return g;
+    for (var j = 0; j < nomes.length; j++) if (typeof nomes[j] === "string" && k(nomes[j]) === alvo) return nomes[j];
+    return null;
+  };
+  window.__ajustaGrupo = function (L, ag) {
+    var gr = L && L.grupo ? window.__acharGrupo(L.grupo) : null;
+    if (!gr) return;
+    L.grupo = gr;
+    (Array.isArray(ag) ? ag : []).forEach(function (a) { var b = a && (a.boleto || a); if (b && b.grupo && b.grupo !== gr && window.__acharGrupo(b.grupo) === gr) b.grupo = gr; });
+  };
   function grupoExiste(g) {
     if (DB().some(function (r) { return r && r.grupo === g; })) return true;
     try { var gs = JSON.parse(localStorage.getItem("sodre_catalogo_v21_groups") || "[]"); if (Array.isArray(gs) && gs.some(function (x) { return (x && (x.nome || x.name || x)) === g; })) return true; } catch (e) {}
@@ -30949,6 +30967,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   async function processar(j) {
     var L = j.lancamento || {}, ag = Array.isArray(j.agenda) ? j.agenda : [];
+    try { window.__ajustaGrupo(L, ag); } catch (eG) {}
     if (!L.grupo || !Array.isArray(L.itens)) { await folha('<div class="fim er"><h3>⛔ Arquivo incompleto</h3>Este arquivo não tem o grupo ou os produtos. Nada foi salvo.</div>', [["x", "FECHAR", "one"]]); return; }
     if (!grupoExiste(L.grupo)) { await folha('<div class="fim er"><h3>⛔ Grupo não encontrado</h3>O grupo <b>"' + esc(L.grupo) + '"</b> não existe neste aparelho.<br>Nada foi salvo. Me avise que eu corrijo o arquivo.</div>', [["x", "FECHAR", "one"]]); return; }
     var ja = jaLancada(L);
@@ -33517,6 +33536,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   function motivos(L) {
     var out = [], d = DB();
+    try { window.__ajustaGrupo(L, null); } catch (eG) {}
     if (!grupoExiste(L.grupo)) return ["o grupo \"" + L.grupo + "\" não existe neste aparelho"];
     if (jaLancada(L)) return [];
     if (L.complementoDe) out.push("complemento da NF " + (L.complementoDe.notaNum || "") + " (nota já lançada): confira e salve");
@@ -37610,7 +37630,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "262", DATA = "18/12/2026";
+  var VER = "263", DATA = "18/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
