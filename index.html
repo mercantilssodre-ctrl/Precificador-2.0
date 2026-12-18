@@ -1,6 +1,45 @@
 <!doctype html>
 <html lang="pt-BR">
   <head>
+<script id="mercado-gavetas">/* v251 · Manual Multi-Mercado etapa 1: cada mercado tem a sua "gaveta" no celular. O Mercado 1 (Mercantil Sodré) usa os nomes de sempre: nada dele muda de lugar. TEM QUE SER O PRIMEIRO SCRIPT. */
+(function () {
+  var LS = window.localStorage, M = "m1";
+  try { M = LS.getItem("sx_mercado_atual") || "m1"; } catch (e) {}
+  if (!/^m\d+$/.test(M)) M = "m1";
+  var F = window.IDBFactory && IDBFactory.prototype, OPEN = F && F.open;
+  window.__mercado = M; window.__lsReal = LS;
+  window.__idbReal = function (n, v) { return v === undefined ? OPEN.call(indexedDB, n) : OPEN.call(indexedDB, n, v); };
+  if (M === "m1") return;
+  var GLOBAL = { sx_mercado_atual: 1, sx_mercados_v1: 1 }, SUF = "__" + M, PRE = "m_" + M + "__";
+  /* IndexedDB: cada banco vira "<nome>__m2" */
+  var DEL = F.deleteDatabase, DBS = F.databases;
+  F.open = function (n, v) { return v === undefined ? OPEN.call(this, n + SUF) : OPEN.call(this, n + SUF, v); };
+  F.deleteDatabase = function (n) { return DEL.call(this, n + SUF); };
+  if (DBS) F.databases = function () { return DBS.call(this).then(function (a) { return a.filter(function (d) { return d.name.slice(-SUF.length) === SUF; }).map(function (d) { return { name: d.name.slice(0, -SUF.length), version: d.version }; }); }); };
+  /* localStorage: cada chave vira "m_m2__<chave>" e a lista só mostra as deste mercado */
+  function nm(k) { k = String(k); return GLOBAL[k] ? k : PRE + k; }
+  function minhas() { var o = []; for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k.indexOf(PRE) === 0) o.push(k.slice(PRE.length)); } return o; }
+  var api = {
+    getItem: function (k) { return LS.getItem(nm(k)); },
+    setItem: function (k, v) { LS.setItem(nm(k), v); },
+    removeItem: function (k) { LS.removeItem(nm(k)); },
+    key: function (i) { var a = minhas(); return a[i] == null ? null : a[i]; },
+    clear: function () { minhas().forEach(function (k) { LS.removeItem(PRE + k); }); }
+  };
+  var px = new Proxy(api, {
+    get: function (t, p) { if (p === "length") return minhas().length; if (Object.prototype.hasOwnProperty.call(t, p)) return t[p]; return typeof p === "string" ? LS.getItem(nm(p)) : undefined; },
+    set: function (t, p, v) { LS.setItem(nm(p), String(v)); return true; },
+    has: function (t, p) { return Object.prototype.hasOwnProperty.call(t, p) || (typeof p === "string" && LS.getItem(nm(p)) != null); },
+    deleteProperty: function (t, p) { LS.removeItem(nm(p)); return true; },
+    ownKeys: function () { return minhas(); },
+    getOwnPropertyDescriptor: function (t, p) { var v = typeof p === "string" ? LS.getItem(nm(p)) : null; return v == null ? undefined : { value: v, enumerable: true, configurable: true, writable: true }; }
+  });
+  try { Object.defineProperty(window, "localStorage", { value: px, configurable: true }); } catch (e) {}
+  /* Proteção: enquanto a Nuvem de cada mercado não está pronta, outro mercado NÃO conversa com a Nuvem/Caixa/funcionários do Mercado 1 */
+  var FET = window.fetch;
+  window.fetch = function (u) { var s = String(u && u.url || u || ""); if (/supabase\.co/i.test(s)) return Promise.reject(new Error("Nuvem ainda não liberada para este mercado")); return FET.apply(this, arguments); };
+})();
+</script>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -36666,10 +36705,170 @@ html.cx190-on body{overflow:hidden!important}
   window.__nf241 = { desenha: desenha };
 })();
 </script>
+<script id="mercados-v251">
+/* v251 · Manual Multi-Mercado: 🏪 Mercados no Menu (conta principal = quem está logado na Nuvem no Mercantil Sodré),
+   ➕ criar mercado, 🔁 trocar, 📦 catálogo central (nome, foto, código de barras, categoria, conteúdo; SEM preço, fornecedor, nota, boleto). */
+(function () {
+  "use strict";
+  if (window.__mercados) return;
+  var LR = window.__lsReal || window.localStorage, M = window.__mercado || "m1", KR = "sx_mercados_v1", CATG = "📦 CATÁLOGO";
+  function $(i) { return document.getElementById(i); }
+  function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  function lista() { var a = []; try { a = JSON.parse(LR.getItem(KR) || "[]"); } catch (e) {} if (!Array.isArray(a)) a = []; if (!a.some(function (m) { return m.id === "m1"; })) a.unshift({ id: "m1", nome: "Mercantil Sodré", criado: 0 }); return a; }
+  function grava(a) { try { LR.setItem(KR, JSON.stringify(a)); } catch (e) {} }
+  function atual() { return lista().filter(function (m) { return m.id === M; })[0] || { id: M, nome: "Mercado " + M.slice(1) }; }
+  function admin() { try { var s = JSON.parse(LR.getItem("sx_nuvem_sessao_v1") || "null"); return !!(s && s.access_token); } catch (e) { return false; } }
+  function func() { try { return !!(window.__modoFunc && window.__modoFunc.on()); } catch (e) { return false; } }
+  function DB() { var d = window.db; return Array.isArray(d) ? d : []; }
+  function toast(t) { var e = document.createElement("div"); e.textContent = t; e.style.cssText = "position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:88%;background:#000;color:#fff;border:1px solid #35d07f;padding:10px 14px;border-radius:12px;font-size:13px;z-index:2147483600"; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 3500); }
+
+  /* ---------- catálogo central (banco do celular que é de todos os mercados) ---------- */
+  function cdb() { return new Promise(function (ok, no) { var r = window.__idbReal("sx_catalogo_central", 1); r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains("c")) r.result.createObjectStore("c"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  async function catLer(k) { var d = await cdb(); return await new Promise(function (ok) { var q = d.transaction("c", "readonly").objectStore("c").get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }
+  async function catGravar(k, v) { var d = await cdb(); return await new Promise(function (ok, no) { var t = d.transaction("c", "readwrite"); t.objectStore("c").put(v, k); t.oncomplete = function () { ok(); }; t.onerror = t.onabort = function () { no(t.error); }; }); }
+  function cods(r) { var o = []; [r.codigo].concat(Array.isArray(r.codigos) ? r.codigos : []).forEach(function (c) { c = String(c || "").replace(/\D/g, ""); if (c.length >= 8 && o.indexOf(c) < 0) o.push(c); }); return o; }
+  function montarCatalogo() {
+    var g = {};
+    DB().forEach(function (r) {
+      if (!r || !r.nome) return;
+      var k = norm(r.nome); if (!k) return; var x = g[k] || (g[k] = { ult: null, foto: null, cods: [] });
+      var raw = Number(r.raw) || 0;
+      if (!x.ult || raw > (Number(x.ult.raw) || 0)) x.ult = r;
+      if (typeof r.imagem === "string" && r.imagem.indexOf("data:image") === 0 && (!x.foto || raw > (Number(x.foto.raw) || 0))) x.foto = r;
+      cods(r).forEach(function (c) { if (x.cods.indexOf(c) < 0) x.cods.push(c); });
+    });
+    var fotos = {}, fid = new Map(), n = 0, prods = [];
+    Object.keys(g).forEach(function (k) {
+      var x = g[k], u = x.ult, f = "";
+      if (x.foto) { f = fid.get(x.foto.imagem); if (!f) { f = "f" + (++n); fid.set(x.foto.imagem, f); fotos[f] = x.foto.imagem; } }
+      prods.push({ nome: String(u.nome), cat: u.cat || "", unidade: u.unidade || "", conteudo: u.conteudo, conteudoUn: u.conteudoUn, conteudoAuto: u.conteudoAuto, embalagem: u.embalagem || "", itensPorEmbalagem: Number(u.itensPorEmbalagem) || 0, produtoGlobalId: u.produtoGlobalId || "", codigos: x.cods, foto: f });
+    });
+    return { tipo: "precificador_catalogo_base", versao: 1, criadoEm: Date.now(), origem: M, produtos: prods, fotos: fotos, nFotos: n };
+  }
+  async function atualizarCatalogo() {
+    var c = montarCatalogo(); await catGravar("atual", c);
+    return c;
+  }
+  function agoraTxt() { var d = new Date(), z = function (n) { return ("0" + n).slice(-2); }; return z(d.getDate()) + "/" + z(d.getMonth() + 1) + "/" + d.getFullYear() + ", " + z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()); }
+  async function importarCatalogo() {
+    var c = await catLer("atual"); if (!c || !Array.isArray(c.produtos)) return 0;
+    var d = DB(), ja = {}; d.forEach(function (r) { if (r && r.nome) ja[norm(r.nome)] = r; });
+    var base = Date.now(), dt = agoraTxt(), n = 0;
+    c.produtos.forEach(function (p, i) {
+      var k = norm(p.nome); if (!k) return;
+      var foto = p.foto ? c.fotos[p.foto] : "", ex = ja[k];
+      if (ex) { if (!ex.imagem && foto) ex.imagem = foto; if (!cods(ex).length && p.codigos && p.codigos.length) { ex.codigo = p.codigos[0]; if (p.codigos.length > 1) ex.codigos = p.codigos.slice(1); } return; }
+      var r = { id: base + i + Math.random() / 10, nome: p.nome, qtd: 1, total: 0, cat: p.cat || "📦", catManual: false, catAuto: false, unidade: p.unidade || "un",
+        conteudo: p.conteudo, conteudoUn: p.conteudoUn, conteudoAuto: p.conteudoAuto, embalagem: "", qtdEmbalagens: 0, itensPorEmbalagem: p.itensPorEmbalagem || 0,
+        validade: "", grupo: CATG, data: dt, raw: base + i, produtoGlobalId: p.produtoGlobalId || "", catalogo: true };
+      if (p.codigos && p.codigos.length) { r.codigo = p.codigos[0]; if (p.codigos.length > 1) r.codigos = p.codigos.slice(1); }
+      if (foto) r.imagem = foto;
+      d.push(r); n++;
+    });
+    try { var gs = window.__sodreGet && window.__sodreGet("groups"); if (Array.isArray(gs) && gs.indexOf(CATG) < 0) gs.push(CATG); } catch (e) {}
+    try { if (typeof window.save === "function") window.save(); } catch (e) {}
+    return n;
+  }
+
+  /* ---------- trocar / criar ---------- */
+  function trocar(id) {
+    try { if (typeof window.save === "function") window.save(); } catch (e) {}
+    var w = $("mcPainel"); if (w) w.querySelector(".mc-in").innerHTML = '<div style="padding:40px 10px;text-align:center;font-weight:900">🔁 Salvando e abrindo o mercado…</div>';
+    setTimeout(function () { try { LR.setItem("sx_mercado_atual", id); } catch (e) {} location.reload(); }, 1500);
+  }
+  function criar(nome) {
+    var a = lista(), mx = 1; a.forEach(function (m) { var n = Number(String(m.id).slice(1)) || 0; if (n > mx) mx = n; });
+    var id = "m" + (mx + 1); a.push({ id: id, nome: nome, criado: Date.now() }); grava(a);
+    try { LR.setItem("sx_mercado_cat_" + id, "1"); } catch (e) {}
+    return id;
+  }
+
+  /* ---------- painel ---------- */
+  var CSS = "#mcPainel{position:fixed;inset:0;z-index:2147483300;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center}" +
+    "#mcPainel .mc-in{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#0b1117;border-top:2px solid #35d07f;border-radius:20px 20px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;color:#e8eef3;font-family:inherit}" +
+    "#mcPainel h3{margin:0 0 2px;font-size:18px}#mcPainel .mc-d{color:#9fb0bd;font-size:12.5px;margin-bottom:10px}" +
+    "#mcPainel .mc-m{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid #22303b;border-radius:14px;padding:11px;margin:8px 0;background:#05090d;color:#e8eef3;font-family:inherit}" +
+    "#mcPainel .mc-m.at{border:2px solid #35d07f}#mcPainel .mc-m b{font-size:14px}#mcPainel .mc-m small{display:block;color:#9fb0bd;font-size:11.5px;margin-top:2px}" +
+    "#mcPainel .mc-ch{display:inline-block;font-size:10.5px;font-weight:900;padding:2px 7px;border-radius:8px;background:#35d07f;color:#04210f;margin-left:6px}" +
+    "#mcPainel .mc-b{display:block;width:100%;border-radius:12px;padding:12px;margin:8px 0;font-weight:900;font-size:13.5px;border:1px solid #2a3a46;background:#0a0f12;color:#cfd8e0;font-family:inherit}" +
+    "#mcPainel .mc-b.ok{border-color:#35d07f;background:#0f3d27;color:#fff}#mcPainel .mc-b.ds{border-style:dashed}" +
+    "#mcPainel .mc-box{border:1px solid #22303b;border-radius:12px;padding:10px;margin:8px 0;background:#05090d;font-size:12.5px;line-height:1.5}" +
+    "#mcPainel .mc-av{border-color:#a16207;background:#1c1405;color:#fde68a}" +
+    "#mcTopo{position:fixed;top:calc(4px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:2147482000;border:1px solid #38bdf8;background:rgba(5,9,13,.92);color:#bae6fd;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:900;font-family:inherit;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}";
+  function css() { if (!$("mcCss")) { var s = document.createElement("style"); s.id = "mcCss"; s.textContent = CSS; document.head.appendChild(s); } }
+  async function abrir() {
+    css(); var w = $("mcPainel"); if (w) w.remove();
+    w = document.createElement("div"); w.id = "mcPainel"; w.innerHTML = '<div class="mc-in"></div>'; document.body.appendChild(w);
+    w.addEventListener("click", function (e) { if (e.target === w) w.remove(); });
+    var inn = w.querySelector(".mc-in");
+    if (!admin()) { inn.innerHTML = '<h3>🏪 Mercados</h3><div class="mc-box mc-av">Só a <b>conta principal</b> administra os mercados.<br>Entre na <b>☁️ Nuvem</b> do Mercantil Sodré com o seu e-mail e senha e volte aqui.</div><button type="button" class="mc-b" data-a="x">FECHAR</button>'; liga(); return; }
+    var a = lista(), cat = null; try { cat = await catLer("atual"); } catch (e) {}
+    var h = '<h3>🏪 Seus mercados</h3><div class="mc-d">Toque no mercado que quer abrir. Cada um tem os próprios preços, notas, boletos e estoque.</div>';
+    a.forEach(function (m) {
+      var at = m.id === M;
+      h += '<button type="button" class="mc-m' + (at ? " at" : "") + '" data-m="' + esc(m.id) + '"><span style="font-size:24px">🏪</span><span><b>' + esc(m.nome) + (at ? '<span class="mc-ch">ABERTO</span>' : "") + "</b><small>Mercado " + esc(m.id.slice(1)) + (at ? " · " + DB().length + " registros" : "") + "</small></span></button>";
+    });
+    h += '<button type="button" class="mc-b ds" data-a="criar">➕ CRIAR MERCADO</button>';
+    h += '<div class="mc-box">📦 <b>Catálogo central</b> (nome, foto, código de barras, categoria e conteúdo; <b>sem</b> preço, fornecedor, nota ou boleto)<br>' +
+      (cat ? cat.produtos.length.toLocaleString("pt-BR") + " produtos · " + Number(cat.nFotos || 0).toLocaleString("pt-BR") + " fotos · atualizado " + new Date(cat.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Ainda não foi montado.") + "</div>";
+    if (M === "m1") h += '<button type="button" class="mc-b ok" data-a="cat">📦 ATUALIZAR CATÁLOGO CENTRAL</button>';
+    if (M !== "m1") h += '<button type="button" class="mc-b" data-a="imp">📥 PUXAR PRODUTOS NOVOS DO CATÁLOGO</button><div class="mc-box mc-av">☁️ Nuvem, 📥 Caixa do Claude e 👷 funcionários deste mercado ainda não estão ligados (próxima etapa). Os dados dele ficam só neste celular: faça backup em <b>Menu → Backup</b>. Nada deste mercado vai para o Mercantil Sodré.</div>';
+    h += '<button type="button" class="mc-b" data-a="x">FECHAR</button>';
+    inn.innerHTML = h; liga();
+    function liga() {
+      inn.onclick = async function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.m) { if (b.dataset.m === M) { w.remove(); return; } trocar(b.dataset.m); return; }
+        var ac = b.dataset.a;
+        if (ac === "x") { w.remove(); return; }
+        if (ac === "criar") {
+          var nome = (prompt("Nome do mercado novo:") || "").trim(); if (!nome) return;
+          if (!(await catLer("atual").catch(function () { return null; })) && M === "m1") { b.textContent = "📦 Montando o catálogo central…"; await atualizarCatalogo(); }
+          if (!confirm("Criar o mercado \"" + nome + "\" e abrir ele agora?\n\nEle começa com os produtos do catálogo central (fotos e códigos), sem nenhum preço, nota ou boleto do Mercantil Sodré.")) { abrir(); return; }
+          trocar(criar(nome)); return;
+        }
+        if (ac === "cat") { b.disabled = true; b.textContent = "📦 Montando…"; try { var c = await atualizarCatalogo(); toast("📦 Catálogo central: " + c.produtos.length + " produtos, " + c.nFotos + " fotos"); } catch (er) { alert("Não consegui montar o catálogo: " + (er && er.message || er)); } abrir(); return; }
+        if (ac === "imp") { b.disabled = true; b.textContent = "📥 Puxando…"; var n = await importarCatalogo(); toast(n ? "📥 " + n + " produtos novos do catálogo" : "Nada novo no catálogo"); setTimeout(function () { location.reload(); }, 1800); return; }
+      };
+    }
+  }
+
+  /* ---------- Menu e topo ---------- */
+  function fechaMenu() { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = $("navMore"); if (m) m.classList.remove("open"); } }
+  function instalar() {
+    var m = $("navMore"), b = $("mcMenuBtn");
+    if (func()) { if (b) b.remove(); return; }
+    if (!m || b) return;
+    b = document.createElement("button"); b.type = "button"; b.id = "mcMenuBtn"; b.setAttribute("role", "menuitem");
+    b.innerHTML = '<span style="font-size:20px;width:24px;display:inline-block;text-align:center;line-height:1">🏪</span><span>Mercados</span>';
+    b.addEventListener("click", function (e) { e.stopPropagation(); fechaMenu(); abrir(); });
+    var v = $("appVersao"); if (v && v.parentNode === m) m.insertBefore(b, v); else m.appendChild(b);
+  }
+  function topo() {
+    if (func() || lista().length < 2) { var o = $("mcTopo"); if (o) o.remove(); return; }
+    css(); var t = $("mcTopo"); if (!t) { t = document.createElement("button"); t.type = "button"; t.id = "mcTopo"; t.addEventListener("click", abrir); document.body.appendChild(t); }
+    var tx = "🏪 " + atual().nome + " · 🔁"; if (t.textContent !== tx) t.textContent = tx;
+  }
+  var n0 = 0; (function t() { instalar(); topo(); if (++n0 < 60) setTimeout(t, 1000); })();
+
+  /* mercado novo: na primeira abertura puxa o catálogo central */
+  if (M !== "m1" && LR.getItem("sx_mercado_cat_" + M)) {
+    var n1 = 0; (function esp() {
+      if (Array.isArray(window.db) && typeof window.save === "function" && document.readyState === "complete" && n1 > 4) {
+        importarCatalogo().then(function (n) { try { LR.removeItem("sx_mercado_cat_" + M); } catch (e) {} toast("📦 " + n + " produtos do catálogo central prontos"); setTimeout(function () { location.reload(); }, 2500); });
+        return;
+      }
+      if (++n1 < 120) setTimeout(esp, 500);
+    })();
+  }
+  window.__mercados = { lista: lista, atual: atual, abrir: abrir, trocar: trocar, criar: criar, catalogo: { montar: montarCatalogo, atualizar: atualizarCatalogo, ler: function () { return catLer("atual"); }, importar: importarCatalogo } };
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "250", DATA = "17/12/2026";
+  var VER = "251", DATA = "17/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
