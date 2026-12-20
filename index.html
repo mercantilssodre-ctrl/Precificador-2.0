@@ -40,8 +40,8 @@
   window.fetch = function (u) { var s = String(u && u.url || u || ""); if (/supabase\.co/i.test(s)) return Promise.reject(new Error("Nuvem ainda não liberada para este mercado")); return FET.apply(this, arguments); };
 })();
 </script>
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=natal">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=natal">
 <link rel="manifest" href="manifest.webmanifest">
 <script id="func-manifesto">/* v209: acesso do funcionário por código: aberto direto (fora do /precos/) vai para /precos/; dentro, o ícone é o app "Preços Sodré" */(function(){try{var mf=/[#&]func=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mf&&window.top===window.self){location.replace("/precos/#c="+mf[1]);return;}if(mf){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/precos/manifest.webmanifest");document.title="Preços Sodré";}}catch(e){}})();</script>
 <script id="vis-manifesto">/* v199c: no acesso da funcionária, o ícone da tela inicial é o app "Boletos Sodré" */(function(){try{var mv=/[#&]ver=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mv&&window.top===window.self){location.replace("/boletos/#c="+mv[1]);return;}if(mv){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/boletos/manifest.webmanifest");var m=document.createElement("meta");m.name="apple-mobile-web-app-title";m.content="Boletos Sodré";document.head.appendChild(m);document.title="Boletos Sodré";}}catch(e){}})();</script>
@@ -37974,7 +37974,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "271", DATA = "20/12/2026";
+  var VER = "272", DATA = "20/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
