@@ -3527,6 +3527,14 @@ html body #homeDashboard#homeDashboard #homeCatalogSummary .home-summary-stats.h
 #ti2 .ti2-nr{padding:7px 2px!important}
 #ti2 .ti2-lr img,#ti2 .ti2-ph{width:92px!important;height:92px!important;border-radius:13px!important}
 </style>
+<style id="v269-inicio-mais-produtos">
+/* v269: foto do grupo um pouco mais baixa (continua com foto) e "Chegaram nas notas" maior, com mais produtos na tela */
+#ti2 .ti2-g1 .ti2-gimg,#ti2 .ti2-g1 .ti2-sem{height:84px!important}
+#ti2 .ti2-c2{flex:0 0 auto!important}
+#ti2 .ti2-c3{flex:1 1 auto!important}
+#ti2 .ti2-lr{padding:3px 0!important}
+#ti2 .ti2-lr img,#ti2 .ti2-lr .ti2-ph{width:62px!important;height:62px!important;min-width:62px!important;flex:0 0 62px!important}
+</style>
 <style id="perf-cv">#list .card.item{content-visibility:auto;contain-intrinsic-size:auto 1100px}</style><style id="v187-pesquisa-larga">
 /* v187: Pesquisa global usa a largura toda (menos bordas e espaços) */
 #globalModal{padding-left:0!important;padding-right:0!important}
@@ -20433,7 +20441,7 @@ body.tab-busca #homeCatalogSummary{display:none!important}
     if(!p||!g||!g.validade)return;
     var jd=document.getElementById('bcValDig');
     if(jd&&jd.__p&&String(jd.__p.nome)===String(p.nome)){var ji=jd.querySelector('[data-v]');if(ji&&!ji.value){ji.value=brDate(g.validade);var tt=jd.querySelector('b');if(tt)tt.textContent='📅 Validade lida — confira'}return}
-    var old=document.getElementById('bcValOffer');if(old)old.remove();
+    var old=document.getElementById('bcValOffer');if(old)old.remove();var fx=document.getElementById('bcValLote');if(fx)fx.remove();
     var d=document.createElement('div');d.id='bcValOffer';
     d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:2147483400;background:#06130c;color:#eaf0f8;border:2px solid #35d07f;border-radius:14px;padding:12px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 10px 30px #000c';
     var atual=p.validade?brDate(p.validade):'não informada';
@@ -20709,37 +20717,59 @@ body.tab-busca #homeCatalogSummary{display:none!important}
   }
   /* v248: produto sem nenhuma validade/lote → janela com validade + lote + quantidade, várias datas de uma vez (mesma lista do funcionário e do Editar produto) */
   function semValidade(p){if(!p)return false;var k=norm(p.nome);return !rows().some(function(r){return r&&(r===p||norm(r.nome)===k)&&(r.validade||r.lote||(Array.isArray(r.validades)&&r.validades.length))})}
-  function janelaLotes(p,cb){
+  function janelaLotes(p,cb,ja){
     var old=document.getElementById('bcValDig');if(old)old.remove();
     var d=document.createElement('div');d.id='bcValDig';d.__p=p;var L=[],H=function(t){return String(t==null?'':t).replace(/[<>&"]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]})};
     var hj=new Date();hj.setHours(0,0,0,0);function dias(iso){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m?Math.round((new Date(+m[1],+m[2]-1,+m[3])-hj)/86400000):null}
     var inS='box-sizing:border-box;width:100%;padding:11px 8px;border-radius:10px;border:1px solid #2a3a46;background:#000;color:#fff;font-size:17px';
     d.style.cssText='position:fixed;inset:0;z-index:2147483450;background:#000b;display:flex;align-items:flex-end;justify-content:center;font:15px/1.35 system-ui,sans-serif;color:#eaf0f8';
     d.innerHTML='<div style="width:100%;max-width:560px;max-height:92vh;overflow:auto;box-sizing:border-box;background:#06130c;border:2px solid #f5b942;border-radius:16px 16px 0 0;padding:14px;display:flex;flex-direction:column;gap:9px">'+
-      '<b style="font-size:16px">📅 Validade e lote deste produto</b><small style="opacity:.85">'+H(p.nome)+'</small>'+
+      '<b style="font-size:16px">📅 '+(ja&&ja.length?'Nova data':'Validade e lote deste produto')+'</b><small style="opacity:.85">'+H(p.nome)+(ja&&ja.length?'<br>Já tem: '+ja.map(function(x){return brDate(x.d)+(x.l?' · '+H(x.l):'')}).join(' · '):'')+'</small>'+
+      (window.__vpick?window.__vpick.chips()+'<input type="hidden" data-v><div style="display:grid;grid-template-columns:.8fr 1.4fr .7fr;gap:6px"><div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Dia (teclado)</small>'+window.__vpick.dia(inS)+'</div>'+
+        '<div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Lote (se tiver)</small><input data-l type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" style="'+inS+'"></div>'+
+        '<div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Qtd</small><input data-q type="number" min="0" inputmode="numeric" style="'+inS+'"></div></div><div class="vpv" data-vpv></div>':
       '<div style="display:grid;grid-template-columns:1.4fr 1fr .7fr;gap:6px"><div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Validade</small><input data-v type="text" inputmode="numeric" autocomplete="off" placeholder="03/11/2027" style="'+inS+'"></div>'+
       '<div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Lote (se tiver)</small><input data-l type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" style="'+inS+'"></div>'+
-      '<div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Qtd</small><input data-q type="number" min="0" inputmode="numeric" style="'+inS+'"></div></div>'+
-      '<button type="button" data-a="add" style="padding:11px;border-radius:10px;border:2px solid #3b82f6;background:#0c2340;color:#fff;font-weight:900;font-size:15px">➕ ADICIONAR ESTA DATA</button>'+
-      '<small style="color:#ffd77a">Tem outra data na prateleira? Digite e toque em ➕ de novo. Pode pôr até 20.</small><small data-err style="color:#ff9a9a"></small><div data-lista></div>'+
+      '<div><small style="display:block;font-size:11.5px;color:#9fb2c8;margin-bottom:3px">Qtd</small><input data-q type="number" min="0" inputmode="numeric" style="'+inS+'"></div></div>')+
+      '<button type="button" data-a="add" style="padding:'+(window.__vpick?'8px':'11px')+';border-radius:10px;border:2px solid #3b82f6;background:#0c2340;color:#fff;font-weight:900;font-size:'+(window.__vpick?'13.5px':'15px')+'">➕ '+(window.__vpick?'OUTRO LOTE (guardar esta e pôr mais uma)':'ADICIONAR ESTA DATA')+'</button>'+
+      (window.__vpick?'':'<small style="color:#ffd77a">Tem outra data na prateleira? Digite e toque em ➕ de novo. Pode pôr até 20.</small>')+'<small data-err style="color:#ff9a9a"></small><div data-lista></div>'+
       '<div style="display:flex;gap:8px"><button type="button" data-a="n" style="flex:1;padding:12px;border-radius:10px;border:1px solid #2a3a46;background:#0a0f12;color:#fff;font-weight:800">CANCELAR</button><button type="button" data-a="s" style="flex:2;padding:12px;border-radius:10px;border:0;background:#35d07f;color:#000;font-weight:900">💾 SALVAR</button></div></div>';
     document.body.appendChild(d);
+    var vbox=d.firstElementChild;if(window.__vpick)window.__vpick.liga(vbox,d.querySelector('[data-v]'));
     var iv=d.querySelector('[data-v]'),il=d.querySelector('[data-l]'),iq=d.querySelector('[data-q]'),er=d.querySelector('[data-err]');
     iv.addEventListener('input',function(){var v=iv.value;if(!/^[\d\/]*$/.test(v))return;for(var i=0;i<v.length;i++)if(v[i]==='/'&&i!==2&&i!==5)return;var n=v.replace(/\//g,'').slice(0,8),o=n;if(n.length>2)o=n.slice(0,2)+'/'+n.slice(2);if(n.length>4)o=n.slice(0,2)+'/'+n.slice(2,4)+'/'+n.slice(4);if(o!==v){iv.value=o;try{iv.setSelectionRange(o.length,o.length)}catch(e){}}});
     function pinta(){var b=d.querySelector('[data-lista]');L.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
       b.innerHTML=L.length?'<div style="font-weight:900;font-size:13.5px;margin:2px 0 4px">Datas deste produto ('+L.length+')</div>'+L.map(function(x,i){var n=dias(x.d),c=n<0?['#1a0808','#7a2a2a','🔴']:n<=30?['#1a0f05','#7a4b1f','🟡']:['#07140c','#1f5f3a','🟢'];return '<div style="display:flex;align-items:center;gap:6px;background:'+c[0]+';border:1px solid '+c[1]+';border-radius:10px;padding:8px;margin-top:5px;font-size:13.5px"><span style="flex:1">'+c[2]+' '+brDate(x.d)+(x.l?' · lote '+H(x.l):'')+(x.q?' · <b>'+x.q+' un</b>':'')+'<br><small style="opacity:.8">'+(n<0?'já venceu':n===0?'vence hoje':'vence em '+n+' dias')+'</small></span><button type="button" data-x="'+i+'" style="padding:5px 10px;border-radius:8px;border:1px solid #475569;background:#111827;color:#fff;font-size:16px">🗑️</button></div>'}).join(''):'';
       d.querySelector('[data-a="s"]').textContent='💾 SALVAR'+(L.length?' ('+L.length+(L.length===1?' data)':' datas)'):'')}
-    function poe(){var t=iv.value.trim();if(!t)return null;var v=validadeDigitada(t);if(!v){er.textContent='Data não entendida. Escreva assim: 31/07/2027 ou 07/27.';return false}
+    function poe(){var t=iv.value.trim();if(!t){if(window.__vpick&&vbox.__vpk&&vbox.__vpk.m&&vbox.__vpk.y){er.textContent='Esse mês não tem esse dia. Confira o dia.';return false}return null}var v=/^\d{4}-\d{2}-\d{2}$/.test(t)?t:validadeDigitada(t);if(!v){er.textContent='Data não entendida. Escreva assim: 31/07/2027 ou 07/27.';return false}
       if(L.length>=20){er.textContent='Já tem 20 datas. Apague uma (🗑️) para pôr outra.';return false}
       var l=il.value.trim().toUpperCase().slice(0,30),q=Math.max(0,Math.round(Number(iq.value)||0)),ja=L.filter(function(x){return x.d===v&&x.l===l})[0];
-      if(ja)ja.q=q||ja.q;else L.push({d:v,l:l,q:q});er.textContent=dias(v)<0?'⚠️ Essa data já venceu — confira.':'';iv.value='';il.value='';iq.value='';pinta();return true}
-    setTimeout(function(){try{iv.focus()}catch(e){}},250);
+      if(ja)ja.q=q||ja.q;else L.push({d:v,l:l,q:q});er.textContent=dias(v)<0?'⚠️ Essa data já venceu — confira.':'';iv.value='';il.value='';iq.value='';if(window.__vpick)window.__vpick.limpa(vbox);pinta();return true}
+    if(!window.__vpick)setTimeout(function(){try{iv.focus()}catch(e){}},250);
     d.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();poe();try{iv.focus()}catch(x){}}});
     d.addEventListener('click',function(e){var x=e.target.closest('[data-x]');if(x){L.splice(+x.getAttribute('data-x'),1);pinta();return}
       var b=e.target.closest('[data-a]');if(!b)return;var a=b.getAttribute('data-a');
       if(a==='n'){d.remove();return}
-      if(a==='add'){if(poe()===null)er.textContent='Digite a validade primeiro.';try{iv.focus()}catch(x){}return}
-      if(a==='s'){if(poe()===false)return;if(!L.length){er.textContent='Digite a validade e toque em ➕ (ou em SALVAR).';return}d.remove();cb(L.slice())}});
+      if(a==='add'){if(poe()===null)er.textContent=window.__vpick?'Toque no mês e no ano primeiro.':'Digite a validade primeiro.';try{iv.focus()}catch(x){}return}
+      if(a==='s'){if(poe()===false)return;if(!L.length){er.textContent=window.__vpick?'Toque no mês e no ano da validade.':'Digite a validade e toque em ➕ (ou em SALVAR).';return}d.remove();cb(L.slice())}});
+  }
+  /* v269: produto que JÁ TEM validade → faixa pequena embaixo: "Este lote é diferente? ➕ OUTRA DATA" (some sozinha) */
+  function lotesAtuais(p){var V=window.__valLotes,L=null;try{L=V.lotesPainel(p)}catch(e){}if(L&&L.length)return L.slice();var k=norm(p.nome),o=[];rows().forEach(function(r){if(r&&(r===p||norm(r.nome)===k)&&r.validade&&!o.some(function(x){return x.d===r.validade&&x.l===String(r.lote||'').toUpperCase()}))o.push({d:r.validade,l:String(r.lote||'').toUpperCase(),q:0})});return o}
+  function faixaOutraData(p){
+    if(!p||document.getElementById('bcValOffer')||document.getElementById('bcValDig'))return;
+    var old=document.getElementById('bcValLote');if(old)old.remove();
+    var L=lotesAtuais(p);if(!L.length)return;
+    var d=document.createElement('div');d.id='bcValLote';
+    d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:2147483400;background:#06130c;color:#eaf0f8;border:2px solid #35d07f;border-radius:14px;padding:10px 12px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 10px 30px #000c;max-width:560px;margin:0 auto';
+    d.innerHTML='<div style="margin-bottom:8px">📅 Já tem <b>'+(L.length===1?'1 data':L.length+' datas')+'</b>'+(L.length===1?' ('+brDate(L[0].d)+')':'')+'. Este lote é diferente?</div>'+
+      '<div style="display:flex;gap:8px"><button type="button" data-o="n" style="flex:1;padding:10px;border-radius:10px;border:1px solid #2a3a46;background:#0a0f12;color:#fff;font-weight:800">É igual ✓</button><button type="button" data-o="s" style="flex:2;padding:10px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-weight:900">➕ OUTRA DATA</button></div>';
+    var tm=setTimeout(function(){if(d.isConnected)d.remove()},10000);
+    d.addEventListener('click',function(e){var b=e.target.closest('[data-o]');if(!b)return;clearTimeout(tm);d.remove();if(b.getAttribute('data-o')!=='s')return;
+      janelaLotes(p,function(N){var V=window.__valLotes,t=Date.now(),A=lotesAtuais(p),tudo=V.limpa(N.map(function(o){return{d:o.d,l:o.l,q:o.q,por:'dono',em:t}}).concat(A));
+        var n=V.grava(p.nome,tudo);if(!n){p.validade=tudo[0].d;p.lote=tudo[0].l;V.grava(p.nome,tudo)}
+        aviso('✅ '+(N.length===1?'Data '+brDate(N[0].d):N.length+' datas')+' acrescentada'+(N.length===1?'':'s')+' em '+String(p.nome||'')+' · agora tem '+tudo.length,4500);
+        try{window.dispatchEvent(new Event('sx-validade'))}catch(e){}try{if(typeof window.__homeShowProduct==='function')window.__homeShowProduct(p)}catch(e){}},L)});
+    document.body.appendChild(d);
   }
   function validadeDigitada(v){
     v=String(v||'').trim();if(!v)return '';var d=dataDoTexto('VAL '+v,true);if(d)return d;
@@ -20791,6 +20821,7 @@ body.tab-busca #homeCatalogSummary{display:none!important}
         if(!window.__valLotes){janelaValidade(p,'','',function(v){var gg={gtin:'',lote:'',validade:v,tipoData:'validade',cands:[]};var b=salvaValidade(p,gg);aviso('✅ Validade '+brDate(v)+' salva em '+String(b.nome||''),4000);try{if(typeof window.__homeShowProduct==='function')window.__homeShowProduct(b)}catch(e){}},true);return}
         janelaLotes(p,function(L){var t=Date.now(),n=window.__valLotes.grava(p.nome,L.map(function(o){return{d:o.d,l:o.l,q:o.q,por:'dono',em:t}}));if(!n){p.validade=L[0].d;p.lote=L[0].l;window.__valLotes.grava(p.nome,L)}
           aviso('✅ '+(L.length===1?'Validade '+brDate(L[0].d):L.length+' datas')+' salva'+(L.length===1?'':'s')+' em '+String(p.nome||''),4000);try{window.dispatchEvent(new Event('sx-validade'))}catch(e){}try{if(typeof window.__homeShowProduct==='function')window.__homeShowProduct(p)}catch(e){}})},450); /* v248 */
+      else if(!(g&&g.validade)&&window.__valLotes&&!(window.__modoFunc&&window.__modoFunc.on()))setTimeout(function(){faixaOutraData(p)},450); /* v269: já tem validade → faixa pequena "lote diferente?" */
       if(g&&g.validade){if(!fillValidity(g,''))setTimeout(function(){offerValidity(p,g)},400)}else if(foto)setTimeout(function(){validadeDaFoto(foto,p,false)},500)}
     else{if(navigator.vibrate)try{navigator.vibrate([40,40,40])}catch(e){}associate(c,foto)}
   }
@@ -36588,6 +36619,61 @@ html.cx190-on body{overflow:hidden!important}
   window.__enviarCaixa = { abrir: function () { ARQ = null; tela(); }, resumo: resumo };
 })();
 </script>
+<script id="validade-toque">
+/* v269 — 📅 VALIDADE EM TOQUES: mês e ano em botões, dia digitado no teclado de números.
+   Usado na janela de validade depois de escanear e no acesso do funcionário.
+   Grava a data num campo escondido (AAAA-MM-DD), então o resto do app continua igual. */
+(function () {
+  var MES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+  var CSS = ".vpk{display:flex;flex-direction:column;gap:5px}.vpk .vpl{font-size:11.5px;color:#9fb2c8;font-weight:800;letter-spacing:.3px;margin-top:2px}" +
+    ".vpk .vpg{display:grid;gap:5px}.vpk .vpg.m{grid-template-columns:repeat(6,1fr)}.vpk .vpg.a{grid-template-columns:repeat(4,1fr)}" +
+    "#vlSh .vpk .vpg button,#bcValDig .vpk .vpg button,.vpk .vpg button{padding:8px 0!important;margin:0!important;border-radius:9px!important;border:1.5px solid #2a3a46!important;background:#000!important;color:#fff!important;font-weight:800!important;font-size:13.5px!important;width:auto!important;min-height:0!important}" +
+    "#vlSh .vpk .vpg button.on,#bcValDig .vpk .vpg button.on,.vpk .vpg button.on{background:#2563eb!important;border-color:#2563eb!important;color:#fff!important}" +
+    ".vpv{text-align:center;font-size:19px;font-weight:900;color:#fff;margin:2px 0}.vpv small{display:block;font-size:11.5px;font-weight:600;color:#9fb2c8}" +
+    "input.vpd{text-align:center!important;font-size:20px!important;font-weight:900!important}";
+  function css() { if (document.getElementById("vpkCss")) return; var st = document.createElement("style"); st.id = "vpkCss"; st.textContent = CSS; document.head.appendChild(st); }
+  function anos() { var y = new Date().getFullYear(), a = []; for (var i = 0; i < 4; i++) a.push(y + i); return a; }
+  /* botões de mês e ano */
+  function chips() {
+    css();
+    return '<div class="vpk"><div class="vpl">MÊS</div><div class="vpg m">' + MES.map(function (m, i) { return '<button type="button" data-vpm="' + (i + 1) + '">' + m + "</button>"; }).join("") + "</div>" +
+      '<div class="vpl">ANO</div><div class="vpg a">' + anos().map(function (y) { return '<button type="button" data-vpy="' + y + '">' + y + "</button>"; }).join("") + "</div></div>";
+  }
+  /* campo do dia: abre o teclado de números */
+  function dia(estilo) { return '<input type="text" class="vpd" data-vpd inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="—" style="' + (estilo || "") + '">'; }
+  function ultimo(y, m) { return new Date(y, m, 0).getDate(); }
+  function p2(n) { return ("0" + n).slice(-2); }
+  /* liga os botões dentro de "box"; hid = campo escondido que recebe AAAA-MM-DD */
+  function liga(box, hid) {
+    if (!box || box.__vpk) return; box.__vpk = { m: 0, y: 0 };
+    function st() { return box.__vpk; }
+    function pinta() {
+      var S = st();
+      box.querySelectorAll("[data-vpm]").forEach(function (b) { b.classList.toggle("on", +b.getAttribute("data-vpm") === S.m); });
+      box.querySelectorAll("[data-vpy]").forEach(function (b) { b.classList.toggle("on", +b.getAttribute("data-vpy") === S.y); });
+      var di = box.querySelector("[data-vpd]"), dv = di ? parseInt(di.value, 10) || 0 : 0, v = box.querySelector("[data-vpv]"), iso = "";
+      if (S.m && S.y) { var u = ultimo(S.y, S.m); if (!dv || dv <= u) iso = S.y + "-" + p2(S.m) + "-" + p2(dv || u); }
+      if (hid) hid.value = iso;
+      if (v) v.innerHTML = S.m && S.y ? (iso ? (dv ? p2(dv) + " / " : "") + MES[S.m - 1] + " / " + S.y + (dv ? "" : "<small>sem dia: fica o último dia do mês (" + p2(ultimo(S.y, S.m)) + "/" + p2(S.m) + "/" + S.y + ")</small>") : '<small style="color:#ff9a9a">Esse mês não tem dia ' + dv + "</small>") : "<small>Toque no mês e no ano · o dia é opcional</small>";
+    }
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-vpm],[data-vpy]"); if (!b || !box.contains(b)) return;
+      var S = st(); if (b.hasAttribute("data-vpm")) S.m = +b.getAttribute("data-vpm"); else S.y = +b.getAttribute("data-vpy");
+      pinta();
+    });
+    box.addEventListener("input", function (e) { if (!e.target.matches("[data-vpd]")) return; e.target.value = e.target.value.replace(/\D/g, "").slice(0, 2); pinta(); });
+    box.__vpkPinta = pinta; pinta();
+  }
+  function poe(box, iso) {
+    if (!box || !box.__vpk) return; var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    var di = box.querySelector("[data-vpd]");
+    if (!m) { box.__vpk.m = 0; box.__vpk.y = 0; if (di) di.value = ""; box.__vpkPinta(); return; }
+    var y = +m[1]; if (!box.querySelector('[data-vpy="' + y + '"]')) { var g = box.querySelector(".vpg.a"); if (g) g.insertAdjacentHTML("afterbegin", '<button type="button" data-vpy="' + y + '">' + y + "</button>"); }
+    box.__vpk.m = +m[2]; box.__vpk.y = y; if (di) di.value = +m[3] === ultimo(y, +m[2]) ? "" : String(+m[3]); box.__vpkPinta();
+  }
+  window.__vpick = { chips: chips, dia: dia, liga: liga, poe: poe, limpa: function (box) { poe(box, ""); } };
+})();
+</script>
 <script id="validades-lotes">
 /* ===== v229: 📅 VALIDADE E LOTE — até 20 lotes por produto =====
    - Funcionário: botão 📅 VALIDADE E LOTE no produto; vê todos os lotes; manda a lista para a Central.
@@ -36696,14 +36782,16 @@ html.cx190-on body{overflow:hidden!important}
     var o = $("vlSh"); if (o) o.remove(); o = document.createElement("div"); o.id = "vlSh"; o.style.setProperty("display", "flex", "important"); document.body.appendChild(o);
     function pinta() {
       o.innerHTML = '<div class="bx"><h3>📅 Validade e lote</h3><div class="sb">' + esc(r.nome) + "</div>" +
-        '<div class="rw"><div><label>Validade</label><input type="date" id="vlD" min="2020-01-01"></div><div><label>Lote (se tiver)</label><input type="text" id="vlL" maxlength="30" autocomplete="off"></div><div><label>Qtd</label><input type="number" id="vlQ" min="0" inputmode="numeric"></div></div>' +
+        (window.__vpick ? window.__vpick.chips() + '<input type="hidden" id="vlD"><div class="rw"><div><label>Dia</label>' + window.__vpick.dia() + '</div><div><label>Lote (se tiver)</label><input type="text" id="vlL" maxlength="30" autocomplete="off"></div><div><label>Qtd</label><input type="number" id="vlQ" min="0" inputmode="numeric"></div></div><div class="vpv" data-vpv></div>' :
+        '<div class="rw"><div><label>Validade</label><input type="date" id="vlD" min="2020-01-01"></div><div><label>Lote (se tiver)</label><input type="text" id="vlL" maxlength="30" autocomplete="off"></div><div><label>Qtd</label><input type="number" id="vlQ" min="0" inputmode="numeric"></div></div>') +
         (msg ? '<div class="msg">' + esc(msg) + "</div>" : "") +
         '<button type="button" class="az" data-v="add">➕ ADICIONAR ESTE LOTE</button>' +
         (window.__validadeFotoV197api && window.__validadeFotoV197api.lerFoto ? '<button type="button" data-v="foto">📸 LER A DATA PELA FOTO</button><input type="file" accept="image/*" capture="environment" id="vlF" style="display:none">' : "") +
         '<div style="margin-top:12px;font-weight:900;font-size:14px">Lotes deste produto</div>' +
         (L.length ? L.map(function (x, i) { var n = dias(x.d); return '<div class="ln' + (novos[x.d + "|" + x.l] ? " nv" : "") + '"><span>' + (novos[x.d + "|" + x.l] ? "🆕" : bola(n)) + " " + br(x.d) + " · " + (x.l ? esc(x.l) : "sem lote") + (x.q ? " · " + x.q + " un" : "") + '</span><button type="button" data-x="' + i + '">🗑️</button></div>'; }).join("") : '<div class="sb" style="margin-top:6px">Nenhum lote ainda.</div>') +
         '<div class="ct">' + L.length + " de " + MAX + " lotes</div>" +
-        '<div class="two"><button type="button" class="vd" data-v="env">✅ ENVIAR PARA O JOEL</button><button type="button" data-v="x">FECHAR</button></div></div>';
+        '<div class="two"><button type="button" class="vd" data-v="env">✅ ENVIAR PARA A CENTRAL</button><button type="button" data-v="x">FECHAR</button></div></div>';
+      if (window.__vpick) { var bx = o.querySelector(".bx"); window.__vpick.liga(bx, $("vlD")); }
     }
     pinta();
     o.addEventListener("change", function (e) {
@@ -36711,7 +36799,7 @@ html.cx190-on body{overflow:hidden!important}
       var f = e.target.files[0]; msg = "⏳ lendo a foto… (na primeira vez baixa o leitor, precisa de internet)"; pinta();
       window.__validadeFotoV197api.lerFoto(f).then(function (rp) {
         msg = rp && rp.validade ? "Achei " + br(rp.validade) + (rp.lote ? " · lote " + rp.lote : "") + ". Confira e toque em ➕ ADICIONAR." : "Não consegui ler a data. Digite a data acima.";
-        pinta(); if (rp && rp.validade) { $("vlD").value = rp.validade; if (rp.lote) $("vlL").value = rp.lote; }
+        pinta(); if (rp && rp.validade) { $("vlD").value = rp.validade; if (window.__vpick) window.__vpick.poe(o.querySelector(".bx"), rp.validade); if (rp.lote) $("vlL").value = rp.lote; }
       }).catch(function () { msg = "Não consegui ler a foto. Digite a data acima."; pinta(); });
     });
     o.addEventListener("click", function (e) {
@@ -36722,7 +36810,7 @@ html.cx190-on body{overflow:hidden!important}
       if (v === "foto") { var fi = $("vlF"); if (fi) fi.click(); return; }
       if (v === "add") {
         var d = ($("vlD").value || "").trim(), l = ($("vlL").value || "").trim().toUpperCase(), q = Math.max(0, Math.round(Number($("vlQ").value) || 0));
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { msg = "Coloque a data de validade (dia/mês/ano)."; pinta(); return; }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { msg = window.__vpick ? "Toque no mês e no ano da validade (o dia é opcional)." : "Coloque a data de validade (dia/mês/ano)."; pinta(); return; }
         if (L.length >= MAX) { msg = "Já tem " + MAX + " lotes. Apague um (🗑️) para colocar outro."; pinta(); return; }
         var ja = L.filter(function (x) { return x.d === d && (x.l || "") === l; })[0];
         if (ja) { ja.q = q || ja.q; msg = "Esse lote já estava na lista: atualizei a quantidade."; }
@@ -37633,7 +37721,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "268", DATA = "19/12/2026";
+  var VER = "269", DATA = "20/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
