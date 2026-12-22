@@ -27414,8 +27414,8 @@ window.__boleto = __boleto;
   function chave(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function DB() { try { return db; } catch (e) { return window.db; } }
 
-  function aplicar(pk, done) {
-    var d = DB(); if (!Array.isArray(d)) { alert("O app ainda não carregou. Tente de novo em alguns segundos."); return; }
+  function aplicar(pk, done, semRecarga) { /* v275: semRecarga = veio da 📥 Caixa de entrada (ela recarrega depois de marcar) */
+    var d = DB(); if (!Array.isArray(d)) { alert("O app ainda não carregou. Tente de novo em alguns segundos."); done && done(null); return; }
     var porId = {}; d.forEach(function (r, i) { if (r) porId[String(r.id)] = r; });
     var alvo = [], faltou = 0;
     (pk.remover || []).forEach(function (x) {
@@ -27443,19 +27443,20 @@ window.__boleto = __boleto;
       '<button type="button" data-a="nao" style="display:block;width:100%;border:1px solid #2c3d63;border-radius:16px;padding:14px;font-size:16px;font-weight:800;background:#1a2440;color:#cfd8ea;margin-top:8px;font-family:inherit">CANCELAR</button></div>';
     w.addEventListener("click", function (e) {
       var b = e.target.closest("button[data-a]"); if (!b) return;
-      if (b.dataset.a !== "ok") { w.remove(); done && done(); return; }
+      if (b.dataset.a !== "ok") { w.remove(); done && done(null); return; }
       b.disabled = true; b.textContent = "Limpando…";
       try { localStorage.setItem("sodre_catalogo_v21_last_deleted", JSON.stringify({ deletedAt: new Date().toISOString(), motivo: "limpeza de repetidos", records: alvo })); } catch (e2) {}
       var d2 = DB();
       for (var i = d2.length - 1; i >= 0; i--) if (d2[i] && tira.has(String(d2[i].id))) d2.splice(i, 1);
       atual.forEach(function (x) { for (var j = 0; j < d2.length; j++) if (d2[j] && String(d2[j].id) === String(x.id)) { d2[j] = x; break; } });
       var ok = true; try { ok = typeof save === "function" ? save() !== false : true; } catch (e3) { ok = false; }
-      w.remove(); done && done();
+      w.remove(); done && done({ ok: ok, apagados: alvo.length, corrigidos: atual.length });
       alert(ok ? "✅ Limpeza feita! " + alvo.length + " repetidos apagados" + (atual.length ? " e " + atual.length + " corrigido(s)" : "") + "." : "⚠️ Não consegui salvar. Nada foi alterado de forma definitiva; feche e abra o app.");
-      setTimeout(function () { location.reload(); }, 1200);
+      if (!semRecarga) setTimeout(function () { location.reload(); }, 1200);
     });
     document.body.appendChild(w);
   }
+  window.__limpezaAplicar = function (pk) { return new Promise(function (res) { aplicar(pk, res, true); }); }; /* v275: usado pela 📥 Caixa de entrada */
 
   document.addEventListener("change", function (ev) {
     var inp = ev.target;
@@ -33737,6 +33738,15 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (auto) { var ps = $("pcSh"), px = ps && ps.querySelector('[data-pc="x"]'); if (px) px.click(); }
       return { st: "aplicado", txt: "pedido guardado como 🟡 A CHEGAR (preço e estoque não mudam)" };
     }
+    if (j.tipo === "precificador_limpeza") {   /* v275: separar/renomear produtos — só muda depois do ✅ CONFIRMAR LIMPEZA */
+      if (auto) return { st: "espera", txt: "toque em 📄 VER E LANÇAR para conferir e confirmar" };
+      if (!window.__limpezaAplicar) return { st: "erro", txt: "tela de limpeza não carregou" };
+      var sh = $("cxSh"); if (sh) sh.remove();
+      var rl = await window.__limpezaAplicar(j);
+      if (!rl) return { st: "espera", txt: "cancelado · nada mudou" };
+      if (!rl.ok) return { st: "erro", txt: "não consegui salvar a limpeza" };
+      return { st: "aplicado", txt: "🧹 " + rl.corrigidos + " produto(s) corrigido(s)" + (rl.apagados ? " · " + rl.apagados + " repetido(s) apagado(s)" : "") + " · nada mais mudou", recarregar: true };
+    }
     if (j.tipo === "precificador_notas" && j.subtipo === "drive_links") {   /* v238: lista do Claude — nota → arquivo dela no Google Drive */
       var KPQ = "sx_notas_drive_v1", cur = lerLS(KPQ, {}), lk = cur.links || {}, n = 0;
       Object.keys(j.links || {}).forEach(function (id) { var x = j.links[id]; if (x && x.d) { lk[id] = { d: String(x.d), p: String(x.p || "") }; n++; } });
@@ -33775,6 +33785,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
 
   function curto(it, r) {
     if (it.tipo === "precificador_pedido") return "Guardado em Pedidos a chegar";
+    if (it.tipo === "precificador_limpeza") return r.txt || "Produtos corrigidos";
     if (/ligadas ao Drive/.test(r.txt || "")) return r.txt;
     if (it.tipo === "precificador_notas") return "Atualizado em Boletos";
     var cb = /código de barras salvo em (\d+)/i.exec(r.txt), cbt = cb ? " · 🏷️ código de barras em " + cb[1] + (cb[1] === "1" ? " produto" : " produtos") : "";
@@ -33839,12 +33850,13 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       o.addEventListener("click", function (e) { var b = e.target.closest("[data-cx]"); if (!b) return; o.remove(); ok(b.getAttribute("data-cx")); });
     });
   }
-  var NOMES = { precificador_nota_completa: "🧾", precificador_pedido: "📦", precificador_notas: "💳" };
+  var NOMES = { precificador_nota_completa: "🧾", precificador_pedido: "📦", precificador_notas: "💳", precificador_limpeza: "🧹" };
   function linha(x) {
     var st = x.status, cls = st === "aplicado" ? "ok2" : st === "espera" ? "es" : st === "erro" ? "er" : "nv",
       txt = st === "aplicado" ? "✅ lançada" : st === "espera" ? "⏳ espera você" : st === "erro" ? "⚠️ não entrou" : "📨 chegando";
     if (st === "aplicado" && x.tipo === "precificador_pedido") txt = "✅ guardado";
     if (st === "aplicado" && x.tipo === "precificador_notas") txt = "✅ atualizado";
+    if (st === "aplicado" && x.tipo === "precificador_limpeza") txt = "✅ feito";
     var tirada = st === "aplicado" && /^🗑️ TIRADA/.test(String(x.resultado || "")); /* v206 */
     if (tirada) { txt = "🗑️ tirada"; cls = "tr"; }
     var bLan = st === "espera" || st === "erro" ? '<button type="button" class="ok lan" data-cx="lan:' + x.id + '">📄 VER E LANÇAR</button>' : "",
@@ -33906,8 +33918,9 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var it; try { it = await dados(id); } catch (e) { await folha('<h3>⚠️ Não consegui abrir</h3><div class="sb">' + esc(e.message) + "</div>", [["x", "FECHAR", "one"]]); return; }
     if (!it) return;
     var r; try { r = await aplicar(it, false); } catch (e) { r = { st: "erro", txt: (e && e.message) || String(e) }; }
-    if (r.st === "espera") return; /* cancelou: continua esperando */
+    if (r.st === "espera") { if (it.tipo === "precificador_limpeza") abrir(); return; } /* cancelou: continua esperando */
     marcarLocal(it.id, r.st, r.txt); await sincMarcas(); await contar();
+    if (r.recarregar) setTimeout(function () { location.reload(); }, 1200); /* v275: limpeza — recarrega só depois de marcar na Caixa */
   }
 
   /* ---------- botão no Menu ---------- */
@@ -38057,7 +38070,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "274", DATA = "20/12/2026";
+  var VER = "275", DATA = "22/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
