@@ -22018,9 +22018,29 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
     } catch (e) { return []; }
   }
   function lerArquivo(f) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsText(f); }); }
+  /* v274: apagar cópias repetidas de boletos mandadas pelo Claude: "apagarRepetidos": [{ id: cópia, manter: boleto que fica }].
+     Só apaga se o boleto que fica existe, é outro, tem o mesmo valor e já está pago. A cópia vai para a lixeira por 30 dias (pode voltar). */
+  async function apagarRepetidos(lista) {
+    var A = window.__agendaDados; if (!A || !A.abrir) return 0;
+    try { A.limparCache && A.limparCache(); } catch (e) {}
+    var todos = await A.todos(), por = {}, n = 0;
+    todos.forEach(function (b) { if (b && b.id != null) por[String(b.id)] = b; });
+    for (var i = 0; i < lista.length; i++) {
+      var x = lista[i] || {}, c = por[String(x.id)], f = por[String(x.manter)];
+      if (!c || !f || c === f || String(x.id) === String(x.manter)) continue;
+      if (Math.abs((Number(c.valor) || 0) - (Number(f.valor) || 0)) > 0.02 || f.status !== "pago") continue;
+      var d = await A.abrir(), t = d.transaction(["boletos", "arquivos"], "readwrite");
+      t.objectStore("arquivos").put({ boleto: c, em: Date.now() }, "lixo:" + c.id);
+      t.objectStore("boletos").delete(c.id);
+      await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; });
+      delete por[String(c.id)]; n++;
+    }
+    try { A.limparCache && A.limparCache(); } catch (e) {}
+    return n;
+  }
   async function restaurarNotas(files) {
     painel("<b>Restaurando as notas…</b>");
-    var novas = 0, iguais = 0, ign = 0, agn = 0;
+    var novas = 0, iguais = 0, ign = 0, agn = 0, apg = 0;
     try {
       var d = await openDb(), exist = {};
       (await rq(d.transaction("meta", "readonly").objectStore("meta").getAll())).forEach(function (m) { exist[m.id] = m; });
@@ -22031,6 +22051,7 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
           if (window.__agendaImportar) { var ri = await window.__agendaImportar(j.agenda); agn += ri.novos + ri.atualizados + ri.juntados; }
           else for (var a = 0; a < j.agenda.length; a++) { var it = j.agenda[a]; if (it && it.boleto && it.boleto.id) { await window.__agendaDados.salvar(it.boleto, it.arquivos || {}); agn++; } }
         }
+        if (Array.isArray(j.apagarRepetidos) && j.apagarRepetidos.length) apg += await apagarRepetidos(j.apagarRepetidos);
         for (var k = 0; k < j.notas.length; k++) {
           var n = j.notas[k]; if (!n || !n.meta || !n.meta.id) continue;
           var t = d.transaction(["meta", "blobs"], "readwrite");
@@ -22042,7 +22063,7 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
         }
       }
       d.close();
-      painel("<b>" + (novas + iguais + agn ? "✅ Notas restauradas" : "Nenhuma nota restaurada") + "</b><br><small>" + novas + " nota(s) nova(s)" + (iguais ? " · " + iguais + " já existiam e foram atualizadas" : "") + (agn ? " · " + agn + " boleto(s) da agenda" : "") + (ign ? " · " + ign + " arquivo(s) ignorado(s) (não são backup de notas)" : "") + ".<br>Nenhuma nota que já estava no app foi apagada.</small>", true);
+      painel("<b>" + (novas + iguais + agn + apg ? "✅ Notas restauradas" : "Nenhuma nota restaurada") + "</b><br><small>" + novas + " nota(s) nova(s)" + (iguais ? " · " + iguais + " já existiam e foram atualizadas" : "") + (agn ? " · " + agn + " boleto(s) da agenda" : "") + (apg ? " · 🗑 " + apg + " cópia(s) repetida(s) de boleto apagada(s) (ficam 30 dias na lixeira)" : "") + (ign ? " · " + ign + " arquivo(s) ignorado(s) (não são backup de notas)" : "") + ".<br>Nenhuma nota que já estava no app foi apagada.</small>", true);
       try { var m = $("notasModal"); if (m) { m.remove(); if (window.__notasArquivo) window.__notasArquivo.open(); } } catch (e) {}
     } catch (err) { painel("<b>Não consegui restaurar</b><br><small>" + (err && err.message ? err.message : err) + "</small>", true); }
   }
@@ -38036,7 +38057,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "273", DATA = "20/12/2026";
+  var VER = "274", DATA = "20/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
