@@ -38122,13 +38122,15 @@ html.cx190-on body{overflow:hidden!important}
       if (q.validade || q.lote || (Array.isArray(q.validades) && q.validades.length)) { temVal = true; if (q.validade && String(q.validade) > val) val = String(q.validade); }
     });
     var vencida = !!(val && /^\d{4}-\d{2}-\d{2}/.test(val) && val.slice(0, 10) < hojeISO());
+    var gs = semGrupo()[String(r.grupo || "")] || {}, pc = h.some(function (q) { return q.semCod; }), pv = h.some(function (q) { return q.semVal; }); /* v277: chavinhas */
+    var semC = !!(gs.c || pc), semV = !!(gs.v || pv);
     var ix = h.indexOf(r), prev = null, raw = Number(r.raw) || 0;
     for (var i = ix + 1; i < h.length; i++) if ((Number(h[i].raw) || 0) < raw && custo(h[i]) > 0) { prev = h[i]; break; }
     var dc = prev && custo(r) > 0 ? custo(r) / custo(prev) - 1 : null;
     var mudouMargem = r.margemHerdada != null && Number(r.margemSelecionada) !== Number(r.margemHerdada);
     var aviso = dc != null && Math.abs(dc) > 0.05 && !r.custoOk && !mudouMargem;
-    var falta = (foto ? 0 : 1) + (cod ? 0 : 1) + (temVal && !vencida ? 0 : 1);
-    return { r: r, foto: foto, cod: cod, temVal: temVal, vencida: vencida, prev: prev, dc: dc, aviso: aviso, falta: falta };
+    var falta = (foto ? 0 : 1) + (cod || semC ? 0 : 1) + ((temVal && !vencida) || semV ? 0 : 1);
+    return { r: r, foto: foto, cod: cod, temVal: temVal, vencida: vencida, prev: prev, dc: dc, aviso: aviso, falta: falta, semC: semC, semV: semV, pc: pc, pv: pv, gc: !!gs.c, gv: !!gs.v };
   }
   function lista() {
     try { herda(); } catch (e) {}
@@ -38163,8 +38165,8 @@ html.cx190-on body{overflow:hidden!important}
   function tags(x) {
     var t = [];
     t.push(x.foto ? '<i class="g">📷</i>' : '<i class="f">📷 sem foto</i>');
-    t.push(x.cod ? '<i class="g">🔢</i>' : '<i class="f">🔢 sem código</i>');
-    t.push(!x.temVal ? '<i class="f">📅 sem validade</i>' : x.vencida ? '<i class="f">📅 vencida</i>' : '<i class="g">📅</i>');
+    t.push(x.cod ? '<i class="g">🔢</i>' : x.semC ? '<i class="c">🔢 não tem</i>' : '<i class="f">🔢 sem código</i>');
+    t.push(x.semV ? '<i class="c">📅 não precisa</i>' : !x.temVal ? '<i class="f">📅 sem validade</i>' : x.vencida ? '<i class="f">📅 vencida</i>' : '<i class="g">📅</i>');
     if (x.aviso) t.push('<i class="w">' + (x.dc > 0 ? "⚠️ custo " : "▼ custo ") + pct(x.dc) + "</i>");
     return t.join("");
   }
@@ -38173,7 +38175,7 @@ html.cx190-on body{overflow:hidden!important}
     var L = itensF(cur), np = cur.it.filter(function (x) { return x.falta || x.aviso; }).length, sc = sh.querySelector(".nch-ls"), top = sc ? sc.scrollTop : 0;
     sh.innerHTML = '<div class="nch-hd"><button type="button" data-nx="x">◀</button><div><b>🧾 ' + esc(cur.g) + " · " + esc(cur.rot) + "</b><small>" + cur.it.length + " produtos · na ordem da nota · " + np + " com pendência</small></div></div>" +
       '<div class="nch-fi"><button type="button" data-nf="0" class="' + (fil === 0 ? "on" : "") + '">Todos ' + cur.it.length + '</button><button type="button" data-nf="1" class="' + (fil === 1 ? "on" : "") + '">⚠️ Falta algo ' + np + '</button><button type="button" data-nf="2" class="' + (fil === 2 ? "on" : "") + '">✅ Prontos ' + (cur.it.length - np) + "</button></div>" +
-      '<div class="nch-ls">' + (L.map(function (x) { var i = cur.it.indexOf(x); return '<div class="nch-p" data-np="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto) + '">' : '<div class="nch-ph">📦</div>') + '<div class="nch-nm">' + (i + 1) + " · " + esc(x.r.nome) + '<div class="nch-tg">' + tags(x) + '</div></div><div class="nch-pr">' + br(venda(x.r)) + "</div></div>"; }).join("") || '<div class="nch-vz">Nenhum produto neste filtro.</div>') + "</div>";
+      '<div class="nch-ls">' + (L.map(function (x) { var i = cur.it.indexOf(x); return '<div class="nch-p" data-np="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto) + '">' : '<div class="nch-ph">📦</div>') + '<div class="nch-nm">' + (i + 1) + " · " + esc(x.r.nome) + '<div class="nch-tg">' + tags(x) + '</div></div><div class="nch-pr">' + br(venda(x.r)) + '</div><button type="button" class="nch-dt" data-nd="' + i + '">⋯</button></div>'; }).join("") || '<div class="nch-vz">Nenhum produto neste filtro.</div>') + "</div>";
     var s2 = sh.querySelector(".nch-ls"); if (s2 && top) s2.scrollTop = top;
   }
   function abreTela() {
@@ -38186,6 +38188,8 @@ html.cx190-on body{overflow:hidden!important}
   function recarrega() { if (!cur) return; var k = cur.k; lista(); cur = acha(k) || cur; }
   function cliqueTela(e) {
     var t = e.target.closest("button,[data-np]"); if (!t) return;
+    if (t.dataset.nd != null) { opcoes(+t.dataset.nd); return; }
+    if (t.dataset.no != null) { mudaOp(t.dataset.no); return; }
     if (t.dataset.nx === "x") { fechaTela(); cur = null; return; }
     if (t.dataset.nf != null) { fil = +t.dataset.nf; pinta(); var ls = document.querySelector("#nchSh .nch-ls"); if (ls) ls.scrollTop = 0; return; }
     if (t.dataset.np != null) { vaiPara(+t.dataset.np); }
@@ -38195,6 +38199,39 @@ html.cx190-on body{overflow:hidden!important}
     fechaTela(); barra();
     try { if (window.__irGrupo) window.__irGrupo(x.r.grupo, x.r.nome); } catch (e) {}
   }
+  /* ---------- v277: chavinhas "não tem código" / "não precisa de validade" (produto ou grupo inteiro) ---------- */
+  var KG = "sx_nch_grupo_sem_v1", opI = -1;
+  function semGrupo() { try { var o = JSON.parse(localStorage.getItem(KG) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+  function gravaGrupo(o) { try { localStorage.setItem(KG, JSON.stringify(o)); } catch (e) {} }
+  function chave(on) { return '<span class="nch-k' + (on ? " on" : "") + '"></span>'; }
+  function opcoes(i) {
+    opI = i; var x = cur && cur.it[i]; if (!x) return; var sh = document.getElementById("nchSh"); if (!sh) return;
+    var o = document.getElementById("nchOp"); if (o) o.remove();
+    o = document.createElement("div"); o.id = "nchOp";
+    var gOn = x.gc && x.gv;
+    o.innerHTML = '<div class="bx"><b class="nm">' + esc(x.r.nome) + "</b>" +
+      '<button type="button" class="sw" data-no="c">🔢 Não tem código de barras' + chave(x.semC) + "</button>" +
+      '<button type="button" class="sw" data-no="v">📅 Não precisa de validade' + chave(x.semV) + "</button>" +
+      '<button type="button" class="sw g" data-no="g"><span>🧺 Valer para o grupo inteiro<small>' + esc(x.r.grupo) + "</small></span>" + chave(gOn) + "</button>" +
+      ((x.gc || x.gv) ? '<div class="ob">O grupo inteiro está ligado: para desligar só este produto, desligue o grupo primeiro.</div>' : "") +
+      '<button type="button" class="ok" data-no="ok">✅ PRONTO</button></div>';
+    sh.appendChild(o);
+  }
+  function marcaProduto(r, campo, on) {
+    var k = chaveP(r), n = 0;
+    DB().forEach(function (q) { if (q && q.nome && chaveP(q) === k) { if (on) q[campo] = true; else delete q[campo]; n++; } });
+    return n;
+  }
+  function mudaOp(a) {
+    var o = document.getElementById("nchOp"), x = cur && cur.it[opI];
+    if (a === "ok" || !x) { if (o) o.remove(); recarrega(); pinta(); return; }
+    var G = semGrupo(), g = String(x.r.grupo || "");
+    if (a === "g") { var on = !(x.gc && x.gv); if (on) G[g] = { c: 1, v: 1 }; else delete G[g]; gravaGrupo(G); }
+    else if (a === "c") { if (x.gc) return; marcaProduto(x.r, "semCod", !x.pc); gravar(); }
+    else if (a === "v") { if (x.gv) return; marcaProduto(x.r, "semVal", !x.pv); gravar(); }
+    recarrega(); pinta(); opcoes(opI);
+  }
+
   /* ---------- barra da nota (embaixo do produto) ---------- */
   function barra() {
     var b = document.getElementById("nchBar"); if (!b) { b = document.createElement("div"); b.id = "nchBar"; document.body.appendChild(b); b.addEventListener("click", cliqueBarra); }
@@ -38225,7 +38262,12 @@ html.cx190-on body{overflow:hidden!important}
     ".nch-ls{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}" +
     ".nch-p{display:flex;gap:9px;align-items:center;background:#0b1528;border:1px solid #1c2c4c;border-radius:12px;padding:7px;margin-bottom:6px;cursor:pointer}.nch-p img,.nch-ph{width:62px;height:62px;border-radius:10px;object-fit:cover;background:#000;flex:0 0 auto;display:grid;place-items:center;font-size:24px}" +
     ".nch-nm{flex:1;min-width:0;font-size:12.5px;font-weight:900;color:#fff}.nch-pr{color:#4ade80;font-weight:900;font-size:14px;flex:0 0 auto}.nch-vz{text-align:center;color:#8ea3c7;padding:20px;font-size:13px}" +
-    ".nch-tg{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.nch-tg i{font-style:normal;font-size:10px;font-weight:800;border-radius:8px;padding:1px 6px}.nch-tg .f{background:#3b1414;color:#fca5a5}.nch-tg .g{background:#0f3220;color:#86efac}.nch-tg .w{background:#3a2405;color:#fde68a}" +
+    ".nch-tg{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.nch-tg i{font-style:normal;font-size:10px;font-weight:800;border-radius:8px;padding:1px 6px}.nch-tg .f{background:#3b1414;color:#fca5a5}.nch-tg .g{background:#0f3220;color:#86efac}.nch-tg .w{background:#3a2405;color:#fde68a}.nch-tg .c{background:#1c2740;color:#9cb2d8}" +
+    ".nch-dt{width:32px;height:32px;border-radius:9px;background:#1a2440;border:1px solid #2c3d63;color:#fff;font:inherit;font-weight:900;font-size:16px;flex:0 0 auto;padding:0}" +
+    "#nchOp{position:absolute;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:2}#nchOp .bx{width:100%;max-width:520px;background:#0b1424;border:1px solid #2a3d66;border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px)}" +
+    "#nchOp .nm{display:block;font-size:15px;margin-bottom:4px}#nchOp .sw{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#111d36;border:1px solid #233761;border-radius:12px;padding:11px;margin-top:8px;color:#e8eefc;font:inherit;font-size:14px;font-weight:800}#nchOp .sw.g{border-color:#3b5998}#nchOp .sw small{display:block;font-size:11px;font-weight:600;color:#9cb2d8}" +
+    ".nch-k{width:46px;height:26px;border-radius:13px;background:#334155;position:relative;flex:0 0 auto}.nch-k::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:10px;background:#fff}.nch-k.on{background:#22c55e}#nchOp .nch-k{background:#334155!important}#nchOp .nch-k.on{background:#22c55e!important}.nch-k.on::after{left:23px}" +
+    "#nchOp .ob{font-size:11.5px;color:#fde68a;margin-top:8px}#nchOp .ok{display:block;width:100%;margin-top:12px;border:0;border-radius:14px;padding:13px;background:#1d4ed8;color:#fff;font:inherit;font-weight:900;font-size:15px}" +
     "html.nch-on #list{padding-bottom:260px!important}#nchBar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:60;display:none;background:#0c1a3a;border:2px solid #3b82f6;border-radius:14px;padding:7px;color:#e8eefc;box-shadow:0 6px 24px rgba(0,0,0,.6)}" +
     ".nch-bt{display:flex;align-items:center;justify-content:space-between;gap:6px}.nch-bt small{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nch-bt button{border:0;background:#1a2440;color:#cfd8ea;border-radius:8px;width:30px;height:26px;font:inherit;font-weight:900;flex:0 0 auto}" +
     ".nch-bb{display:flex;gap:5px;margin-top:6px}.nch-bb button{flex:1;border:1px solid #2c3d63;background:#1a2440;color:#fff;border-radius:10px;padding:9px 0;font:inherit;font-size:12.5px;font-weight:900}.nch-bb button:disabled{opacity:.35}" +
@@ -38248,7 +38290,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "276", DATA = "23/12/2026";
+  var VER = "277", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
