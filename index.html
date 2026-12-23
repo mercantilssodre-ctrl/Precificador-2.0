@@ -44,7 +44,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=natal">
 <link rel="manifest" href="manifest.webmanifest">
 <script id="func-manifesto">/* v209: acesso do funcionário por código: aberto direto (fora do /precos/) vai para /precos/; dentro, o ícone é o app "Preços Sodré" */(function(){try{var mf=/[#&]func=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mf&&window.top===window.self){location.replace("/precos/#c="+mf[1]);return;}if(mf){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/precos/manifest.webmanifest");document.title="Preços Sodré";}}catch(e){}})();</script>
-<script id="func-cedo">/* v276: modo funcionário liga no primeiro instante: nada do app do dono aparece enquanto carrega */(function(){try{var on=/[#&]func=([A-Za-z0-9\-]{8,40})/.test(location.hash||"");if(!on){try{var c=JSON.parse(localStorage.getItem("sx_func_v1")||"null");on=!!(c&&c.on);}catch(e){}}if(!on)return;document.documentElement.classList.add("func-on");var st=document.createElement("style");st.id="funcCedoCss";st.textContent="html.func-on body>*:not(#fnTela):not(#fnSh):not(#fnAv):not(script):not(style){display:none!important}html.func-on,html.func-on body{background:#000!important;overflow:hidden!important}html.func-on::after{content:\"Carregando\u2026\";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#cfe0ff;font:700 18px system-ui,sans-serif;z-index:1;pointer-events:none}";document.head.appendChild(st);}catch(e){}})();</script>
+<script id="func-cedo">/* v276: modo funcionário liga no primeiro instante: nada do app do dono aparece enquanto carrega */(function(){try{var on=/[#&]func=([A-Za-z0-9\-]{8,40})/.test(location.hash||"");if(!on){try{var c=JSON.parse(localStorage.getItem("sx_func_v1")||"null");on=!!(c&&c.on);}catch(e){}}if(!on)return;document.documentElement.classList.add("func-on");var st=document.createElement("style");st.id="funcCedoCss";st.textContent="html.func-on body>*:not(#fnTela):not(#fnSh):not(#fnAv):not(#bcScan.open):not(script):not(style){display:none!important}html.func-on,html.func-on body{background:#000!important;overflow:hidden!important}html.func-on::after{content:\"Carregando\u2026\";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#cfe0ff;font:700 18px system-ui,sans-serif;z-index:1;pointer-events:none}";document.head.appendChild(st);}catch(e){}})();</script>
 <script id="vis-manifesto">/* v199c: no acesso da funcionária, o ícone da tela inicial é o app "Boletos Sodré" */(function(){try{var mv=/[#&]ver=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mv&&window.top===window.self){location.replace("/boletos/#c="+mv[1]);return;}if(mv){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/boletos/manifest.webmanifest");var m=document.createElement("meta");m.name="apple-mobile-web-app-title";m.content="Boletos Sodré";document.head.appendChild(m);document.title="Boletos Sodré";}}catch(e){}})();</script>
 
     <meta charset="UTF-8" />
@@ -28150,7 +28150,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function dig(c) { return String(c == null ? "" : c).replace(/\D/g, "").replace(/^0+/, ""); }
 
-  var CSS = "html.func-on body>*:not(#fnTela):not(#fnSh):not(#fnAv):not(script):not(style){display:none!important}html.func-on body{overflow:hidden!important}" +
+  var CSS = "html.func-on body>*:not(#fnTela):not(#fnSh):not(#fnAv):not(#bcScan.open):not(script):not(style){display:none!important}html.func-on body{overflow:hidden!important}" +
     "#fnTela{position:fixed;inset:0;z-index:2147483600;background:#000;color:#eaf0f8;font-family:inherit;display:flex;flex-direction:column;padding:10px 10px 0;box-sizing:border-box}" +
     "#fnTela .tp{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}#fnTela .tp b{font-size:17px}#fnTela .lk{font:inherit;font-size:11px;border:1px solid #7a5b10;background:#2a2207;color:#facc15;border-radius:999px;padding:5px 10px;font-weight:800}" +
     "#fnTela .sr{display:flex;gap:8px;margin-bottom:10px}#fnTela .sr input{flex:1;min-width:0;border:1px solid #233761;border-radius:14px;padding:13px;background:#05080e;color:#fff;font:inherit;font-size:16px}#fnTela .sr button{width:56px;border:1px solid #4f6bff;border-radius:14px;background:#0b1430;color:#fff;font-size:24px}" +
@@ -28615,10 +28615,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   }
   function escanear(cb, cancelou) {
     if (typeof window.__bcLer !== "function") { alert("O leitor de código ainda está carregando. Tente de novo."); if (cancelou) cancelou(); return; }
-    document.documentElement.classList.remove("func-on"); /* a câmera do app aparece por cima */
+    /* v280: o modo funcionário NÃO desliga mais durante a câmera (antes a tela do dono aparecia por trás); só a tela da câmera (#bcScan) pode aparecer */
     var w = $("fnTela"), sh = $("fnSh"); if (w) w.style.display = "none"; if (sh) sh.style.visibility = "hidden";
     var feito = false, volta = function () { document.documentElement.classList.add("func-on"); if (w) w.style.display = ""; if (sh) sh.style.visibility = ""; };
-    var vigia = 0; setTimeout(function () { vigia = setInterval(function () { var aberto = document.querySelector("video"); if (!aberto || !aberto.srcObject) { clearInterval(vigia); volta(); if (!feito && cancelou) cancelou(); } }, 800); }, 3000);
+    var vigia = 0; setTimeout(function () { vigia = setInterval(function () { var sc = document.getElementById("bcScan"); if (!sc || !sc.classList.contains("open")) { clearInterval(vigia); volta(); if (!feito && cancelou) cancelou(); } }, 400); }, 600);
     setTimeout(function () { window.__bcLer(function (code) { feito = true; clearInterval(vigia); volta(); cb(String(code || "").trim()); }); }, 50);
   }
   function ler_codigo() {
@@ -38389,7 +38389,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "279", DATA = "23/12/2026";
+  var VER = "280", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
