@@ -44,6 +44,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=natal">
 <link rel="manifest" href="manifest.webmanifest">
 <script id="func-manifesto">/* v209: acesso do funcionário por código: aberto direto (fora do /precos/) vai para /precos/; dentro, o ícone é o app "Preços Sodré" */(function(){try{var mf=/[#&]func=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mf&&window.top===window.self){location.replace("/precos/#c="+mf[1]);return;}if(mf){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/precos/manifest.webmanifest");document.title="Preços Sodré";}}catch(e){}})();</script>
+<script id="func-cedo">/* v276: modo funcionário liga no primeiro instante: nada do app do dono aparece enquanto carrega */(function(){try{var on=/[#&]func=([A-Za-z0-9\-]{8,40})/.test(location.hash||"");if(!on){try{var c=JSON.parse(localStorage.getItem("sx_func_v1")||"null");on=!!(c&&c.on);}catch(e){}}if(!on)return;document.documentElement.classList.add("func-on");var st=document.createElement("style");st.id="funcCedoCss";st.textContent="html.func-on body>*:not(#fnTela):not(#fnSh):not(#fnAv):not(script):not(style){display:none!important}html.func-on,html.func-on body{background:#000!important;overflow:hidden!important}html.func-on::after{content:\"Carregando\u2026\";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#cfe0ff;font:700 18px system-ui,sans-serif;z-index:1;pointer-events:none}";document.head.appendChild(st);}catch(e){}})();</script>
 <script id="vis-manifesto">/* v199c: no acesso da funcionária, o ícone da tela inicial é o app "Boletos Sodré" */(function(){try{var mv=/[#&]ver=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mv&&window.top===window.self){location.replace("/boletos/#c="+mv[1]);return;}if(mv){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/boletos/manifest.webmanifest");var m=document.createElement("meta");m.name="apple-mobile-web-app-title";m.content="Boletos Sodré";document.head.appendChild(m);document.title="Boletos Sodré";}}catch(e){}})();</script>
 
     <meta charset="UTF-8" />
@@ -19899,7 +19900,7 @@ function __casarCriar(expandir) {
       items.forEach(function (x, k) {
         if (!x.on || !(x.it.qtd > 0) || !(x.it.total > 0)) return;
         var m = x.m, src = (m.kind === "grupo" || m.kind === "outro" || (m.kind === "parecido" && x.use)) ? m.rec : null, r = src ? JSON.parse(JSON.stringify(src)) : {};
-        var antesCusto = src ? costOf(src) : 0, antesGrupo = src ? src.grupo : "";
+        var antesCusto = src ? costOf(src) : 0, antesGrupo = src ? src.grupo : ""; delete r.custoOk; /* v276 */
         r.id = Date.now() + Math.random(); r.raw = base + k; r.data = now; r.grupo = g; r.qtd = x.it.qtd; r.total = x.it.total; r.notaId = rec.id; r.notaNum = rec.numero || res.pedido || "";
         var fname = String(x.final || x.it.nome || "").trim().toUpperCase() || x.it.nome;
         if (src && m.kind !== "outro" && x.origKey && renames[x.origKey]) fname = renames[x.origKey];
@@ -19922,6 +19923,7 @@ function __casarCriar(expandir) {
       });
       if (!done) return toast("Nada para aplicar.");
       try { if (window.__memFornec) window.__memFornec.gravarJa(); } catch (eM) {}
+      try { if (window.__nch) window.__nch.herda(true); } catch (eH) {} /* v276: margem da última vez */
       try { if (window.save) window.save(); } catch (e) {}
       try { var p = {}; if (!rec.numero && res.pedido) p.numero = res.pedido; if (!rec.valor && res.valor) p.valor = res.valor; if (Object.keys(p).length && window.__notasArquivo && window.__notasArquivo.patchMeta) await window.__notasArquivo.patchMeta(rec.id, p); } catch (e) {}
       v.remove(); toast("✅ " + upd + " atualizados · " + added + " cadastrados, todos ligados à nota.");
@@ -27706,6 +27708,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function thGuardar(k, v) { thAbrir().then(function (d) { if (!d) return; try { var t = d.transaction("m", "readwrite"); t.objectStore("m").put(v, k); } catch (e) {} }); }
   thAbrir().then(function (d) { if (!d) return; try { var t = d.transaction("m"), st = t.objectStore("m"), rk = st.getAllKeys(), rv = st.getAll(); t.oncomplete = function () { var ks = rk.result || [], vs = rv.result || [], n = 0; for (var i = 0; i < ks.length; i++) if (!TH[ks[i]]) { TH[ks[i]] = vs[i]; n++; } if (ks.length > 600) { try { d.transaction("m", "readwrite").objectStore("m").clear(); } catch (e) {} } if (n && visivel() && Date.now() - mexendo > 2500) montar(); }; } catch (e) {} });
   function thK(u, px) { return px + "|" + u.length + "|" + u.slice(-48); }
+  window.__ti2Th = function (u, px) { return th(u, px); }; /* v276 */
   function th(u, px) { if (!u || u.length < 30000) return u; var k = thK(u, px); if (TH[k]) return TH[k]; if (!TH[k + "?"]) { TH[k + "?"] = 1; thFila.push([u, px, k]); thProx(); } return u; }
   function thProx() {
     if (thRodando || !thFila.length) return;
@@ -27732,7 +27735,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     function altTxt(x) { var a = x.alt, h = (a.m || []).map(function (m) { return '<em class="ti2-em ti2-al' + (m.r ? " ti2-ar" : "") + '">' + esc(m.x) + "</em>"; }).join(" "); return '<div class="ti2-ac">' + h + " " + (a.q ? '<em class="ti2-em ti2-fu">👷 ' + esc(a.q) + "</em>" : '<em class="ti2-em ti2-eu">👤 Você</em>') + "</div>"; }
     function linhaLA(x, i) { var r = x.r; return '<div class="ti2-lr" data-a="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto, 220) + '">' : '<div class="ti2-ph">📦</div>') + '<div class="ti2-li"><div class="ti2-ln">' + esc(r.nome) + '</div><div class="ti2-lg">' + esc(r.grupo) + " · " + esc(window.__alterados ? window.__alterados.quando(x.alt.t) : "") + "</div>" + altTxt(x) + '</div><div class="ti2-lv"><small>custo ' + br(custo(r)) + "</small><b>" + br(venda(r)) + "</b></div></div>"; }
     function linhaLR(x, i, at) { var r = x.r; return '<div class="ti2-lr" ' + at + '="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto, 220) + '">' : '<div class="ti2-ph">📦</div>') + '<div class="ti2-li"><div class="ti2-ln">' + esc(r.nome) + '</div><div class="ti2-lg">' + esc(r.grupo) + " · " + esc(diaTxt(r).slice(0, 5)) + " · " + (Number(r.qtd) || 0).toLocaleString("pt-BR") + " un</div>" + (x.visto ? (x.fq ? '<em class="ti2-em ti2-fu">👷 ' + esc(x.fq) + " " + esc(x.fc) + " · " + (window.__vistos ? window.__vistos.quando(x.visto).replace(/^visto /, "") : "") + "</em>" : '<em class="ti2-em ti2-vi">🔎 ' + (window.__vistos ? window.__vistos.quando(x.visto) : "visto") + "</em>") : varTxt(x)) + '</div><div class="ti2-lv"><small>custo ' + br(custo(r)) + "</small><b>" + br(venda(r)) + "</b></div></div>"; }
-    var lr = D.ult.map(function (x, i) { return linhaLR(x, i, "data-i"); }).join("") || '<div class="ti2-vz">Nenhuma nota recente.</div>';
+    var lr = ""; try { lr = window.__nch ? window.__nch.cartoes() : ""; } catch (e) {} /* v276: 🧾 notas que chegaram */
+    if (!lr) lr = D.ult.map(function (x, i) { return linhaLR(x, i, "data-i"); }).join("") || '<div class="ti2-vz">Nenhuma nota recente.</div>';
     var lv = (D.vis || []).map(function (x, i) { return linhaLR(x, i, "data-v"); }).join("") || '<div class="ti2-vz">Nada pesquisado ainda. Os produtos que você pesquisar, escanear ou abrir aparecem aqui.</div>';
     var la = (D.alt || []).map(linhaLA).join("") || '<div class="ti2-vz">Nada alterado ainda. Os produtos que você ou o funcionário mudarem (preço, nome, foto, validade, código, contagem) aparecem aqui.</div>';
     var scs = [].map.call(box.querySelectorAll(".ti2-sc"), function (x) { return x.scrollTop; });
@@ -27837,6 +27841,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         return;
       }
       if ((t = e.target.closest("#ti2Gs"))) { if (box.__swipe && Date.now() - box.__swipe < 400) return; var g1 = e.target.closest(".ti2-g1"); if (g1 && g1.dataset.g) abrirGrupo(g1.dataset.g); return; }
+      if ((t = e.target.closest("[data-nch]"))) { if (window.__nch) window.__nch.abrir(+t.dataset.nch); return; } /* v276 */
       if ((t = e.target.closest(".ti2-nr"))) { abrirGrupo(t.dataset.g); return; }
       if ((t = e.target.closest("[data-p3]"))) { var pgE = box.querySelector(".ti2-pg3"); if (pgE) pgE.scrollTo({ left: +t.dataset.p3 * pgE.clientWidth, behavior: "smooth" }); return; }
       if ((t = e.target.closest(".ti2-lr"))) { var x = t.dataset.a != null ? (D.alt || [])[+t.dataset.a] : t.dataset.v != null ? (D.vis || [])[+t.dataset.v] : D.ult[+t.dataset.i]; if (x) abrirGrupo(x.r.grupo, x.r.nome); }
@@ -38067,10 +38072,183 @@ html.cx190-on body{overflow:hidden!important}
   window.__divisao = { estado: function () { return S; }, montar: montar, aplicar: aplicar, pintar: pintar };
 })();
 </script>
+<script id="notas-chegaram">
+/* v276: 🧾 Notas que chegaram (Início) → lista da nota com o que falta (foto, código, validade) → barra ◀ 📋 ▶ no produto.
+   Margem: o produto que chega de novo fica com a margem da última vez; aviso quando o custo muda mais de 5%. */
+(function () {
+  if (window.__nch) return;
+  function DB() { try { if (typeof db !== "undefined" && Array.isArray(db)) return db; } catch (e) {} return Array.isArray(window.db) ? window.db : []; }
+  function nz(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function custo(r) { var q = Number(r && r.qtd) || 0; return q > 0 ? (Number(r.total) || 0) / q : 0; }
+  function br(v) { return "R$ " + (Number(v) || 0).toFixed(2).replace(".", ","); }
+  function margemPadrao() { var m = 50; try { m = Number(JSON.parse(localStorage.getItem("sodre_catalogo_v21_suggested_margin"))) || 50; } catch (e) {} return m; }
+  function venda(r) { var fx = Number(r && r.precoFixo); if (fx > 0) return fx; var m = Number(r.margemSelecionada); if (!(m > 0)) m = margemPadrao(); var v = custo(r) * (1 + m / 100); try { return window.__precoProduto ? window.__precoProduto(r, v) : v; } catch (e) { return v; } }
+  function th(u) { try { return window.__ti2Th ? window.__ti2Th(u, 220) : u; } catch (e) { return u; } }
+  function chaveP(r) { return String(r.grupo || "") + "\u0001" + nz(r.nome); }
+  function dia(r) { return String(r.data || "").slice(0, 10); }
+  function chaveN(r) { var n = String(r.notaNum || "").trim(); return String(r.grupo || "") + "\u0001" + (n ? "n:" + nz(n) : r.notaId ? "i:" + r.notaId : "d:" + dia(r)); }
+  function rotN(r) { var n = String(r.notaNum || "").trim(); return n ? (/^\d+$/.test(n) ? "NF " + n : n) : "Lançados " + dia(r).slice(0, 5); }
+  function hojeISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function gravar() { try { if (typeof window.save === "function") window.save(); else if (typeof v21Write === "function") v21Write(); } catch (e) {} }
+
+  /* ---------- margem da última vez (só lançamentos dos últimos 20 dias que vieram sem margem) ---------- */
+  function semMargem(r) { return !(Number(r.margemSelecionada) > 0) && !(Number(r.precoFixo) > 0) && r.margemHerdada === undefined; }
+  function herda(semGravar) {
+    var D = DB(), lim = Date.now() - 20 * 864e5, rec = [], ks = {};
+    for (var i = 0; i < D.length; i++) { var r = D[i]; if (r && r.nome && (Number(r.raw) || 0) >= lim && semMargem(r)) { rec.push(r); ks[chaveP(r)] = []; } }
+    if (!rec.length) return 0;
+    D.forEach(function (q) { if (!q || !q.nome) return; var a = ks[chaveP(q)]; if (a && (Number(q.margemSelecionada) > 0 || Number(q.precoFixo) > 0)) a.push(q); });
+    var n = 0;
+    rec.forEach(function (r) {
+      var raw = Number(r.raw) || 0, best = null;
+      ks[chaveP(r)].forEach(function (q) { var qr = Number(q.raw) || 0; if (q !== r && qr < raw && (!best || qr > (Number(best.raw) || 0))) best = q; });
+      if (!best) return;
+      if (Number(best.margemSelecionada) > 0) r.margemSelecionada = Number(best.margemSelecionada);
+      if (Number(best.precoFixo) > 0) r.precoFixo = Number(best.precoFixo);
+      r.margemHerdada = Number(r.margemSelecionada) > 0 ? Number(r.margemSelecionada) : null; n++;
+    });
+    if (n && !semGravar) { gravar(); try { if (typeof window.render === "function") window.render(); } catch (e) {} }
+    return n;
+  }
+
+  /* ---------- as últimas 20 notas ---------- */
+  var NT = [], cache = null;
+  function info(r, h) {
+    var foto = r.imagem || "", cod = !!(r.codigo || (Array.isArray(r.codigos) && r.codigos.length)), val = "", temVal = false;
+    h.forEach(function (q) {
+      if (!foto && q.imagem) foto = q.imagem;
+      if (!cod && (q.codigo || (Array.isArray(q.codigos) && q.codigos.length))) cod = true;
+      if (q.validade || q.lote || (Array.isArray(q.validades) && q.validades.length)) { temVal = true; if (q.validade && String(q.validade) > val) val = String(q.validade); }
+    });
+    var vencida = !!(val && /^\d{4}-\d{2}-\d{2}/.test(val) && val.slice(0, 10) < hojeISO());
+    var ix = h.indexOf(r), prev = null, raw = Number(r.raw) || 0;
+    for (var i = ix + 1; i < h.length; i++) if ((Number(h[i].raw) || 0) < raw && custo(h[i]) > 0) { prev = h[i]; break; }
+    var dc = prev && custo(r) > 0 ? custo(r) / custo(prev) - 1 : null;
+    var mudouMargem = r.margemHerdada != null && Number(r.margemSelecionada) !== Number(r.margemHerdada);
+    var aviso = dc != null && Math.abs(dc) > 0.05 && !r.custoOk && !mudouMargem;
+    var falta = (foto ? 0 : 1) + (cod ? 0 : 1) + (temVal && !vencida ? 0 : 1);
+    return { r: r, foto: foto, cod: cod, temVal: temVal, vencida: vencida, prev: prev, dc: dc, aviso: aviso, falta: falta };
+  }
+  function lista() {
+    try { herda(); } catch (e) {}
+    var rows = DB().filter(function (r) { return r && r.nome; }).sort(function (a, b) { return (Number(b.raw) || 0) - (Number(a.raw) || 0); });
+    var hist = {}, mapa = {}, out = [];
+    rows.forEach(function (r) { var k = chaveP(r); (hist[k] || (hist[k] = [])).push(r); });
+    rows.forEach(function (r) {
+      var k = chaveN(r), n = mapa[k];
+      if (!n) { if (out.length >= 20) return; n = mapa[k] = { k: k, g: r.grupo || "", rot: rotN(r), t: Number(r.raw) || 0, data: String(r.data || ""), rs: [] }; out.push(n); }
+      n.rs.push(r);
+    });
+    out.forEach(function (n) {
+      n.it = n.rs.sort(function (a, b) { return (Number(a.raw) || 0) - (Number(b.raw) || 0); }).map(function (r) { return info(r, hist[chaveP(r)] || [r]); });
+      n.pend = n.it.filter(function (x) { return x.falta; }).length; n.av = n.it.filter(function (x) { return x.aviso; }).length;
+      n.tot = n.rs.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
+    });
+    NT = out; return out;
+  }
+  function quando(n) { var d = n.data.slice(0, 5), h = (/(\d{2}:\d{2})/.exec(n.data) || [])[1] || ""; return d + (h ? " " + h : ""); }
+  function cartoes() {
+    var L = lista(); if (!L.length) return "";
+    return L.map(function (n, i) {
+      var dir = n.pend ? '<div class="nch-fl">⚠️ ' + n.pend + " com<br>pendência</div>" : '<div class="nch-fl ok">✅ tudo<br>certo</div>';
+      return '<div class="nch-c" data-nch="' + i + '"><div class="nch-ic">🧾</div><div class="nch-tx"><b>' + esc(n.g) + " · " + esc(n.rot) + "</b><small>" + n.it.length + (n.it.length === 1 ? " produto" : " produtos") + " · " + esc(quando(n)) + (n.av ? ' · <span class="nch-cu">⚠️ ' + n.av + " custo mudou</span>" : "") + "</small></div>" + dir + "</div>";
+    }).join("");
+  }
+
+  /* ---------- tela da nota ---------- */
+  var cur = null, fil = 0, pos = -1;
+  function itensF(n) { return n.it.filter(function (x) { return fil === 0 || (fil === 1 ? x.falta || x.aviso : !x.falta && !x.aviso); }); }
+  function pct(d) { return (d > 0 ? "+" : "−") + Math.round(Math.abs(d) * 100) + "%"; }
+  function tags(x) {
+    var t = [];
+    t.push(x.foto ? '<i class="g">📷</i>' : '<i class="f">📷 sem foto</i>');
+    t.push(x.cod ? '<i class="g">🔢</i>' : '<i class="f">🔢 sem código</i>');
+    t.push(!x.temVal ? '<i class="f">📅 sem validade</i>' : x.vencida ? '<i class="f">📅 vencida</i>' : '<i class="g">📅</i>');
+    if (x.aviso) t.push('<i class="w">' + (x.dc > 0 ? "⚠️ custo " : "▼ custo ") + pct(x.dc) + "</i>");
+    return t.join("");
+  }
+  function pinta() {
+    var sh = document.getElementById("nchSh"); if (!sh || !cur) return;
+    var L = itensF(cur), np = cur.it.filter(function (x) { return x.falta || x.aviso; }).length, sc = sh.querySelector(".nch-ls"), top = sc ? sc.scrollTop : 0;
+    sh.innerHTML = '<div class="nch-hd"><button type="button" data-nx="x">◀</button><div><b>🧾 ' + esc(cur.g) + " · " + esc(cur.rot) + "</b><small>" + cur.it.length + " produtos · na ordem da nota · " + np + " com pendência</small></div></div>" +
+      '<div class="nch-fi"><button type="button" data-nf="0" class="' + (fil === 0 ? "on" : "") + '">Todos ' + cur.it.length + '</button><button type="button" data-nf="1" class="' + (fil === 1 ? "on" : "") + '">⚠️ Falta algo ' + np + '</button><button type="button" data-nf="2" class="' + (fil === 2 ? "on" : "") + '">✅ Prontos ' + (cur.it.length - np) + "</button></div>" +
+      '<div class="nch-ls">' + (L.map(function (x) { var i = cur.it.indexOf(x); return '<div class="nch-p" data-np="' + i + '">' + (x.foto ? '<img loading="lazy" decoding="async" src="' + th(x.foto) + '">' : '<div class="nch-ph">📦</div>') + '<div class="nch-nm">' + (i + 1) + " · " + esc(x.r.nome) + '<div class="nch-tg">' + tags(x) + '</div></div><div class="nch-pr">' + br(venda(x.r)) + "</div></div>"; }).join("") || '<div class="nch-vz">Nenhum produto neste filtro.</div>') + "</div>";
+    var s2 = sh.querySelector(".nch-ls"); if (s2 && top) s2.scrollTop = top;
+  }
+  function abreTela() {
+    var sh = document.getElementById("nchSh"); if (!sh) { sh = document.createElement("div"); sh.id = "nchSh"; document.body.appendChild(sh); sh.addEventListener("click", cliqueTela); }
+    sh.style.display = "flex"; pinta();
+  }
+  function fechaTela() { var sh = document.getElementById("nchSh"); if (sh) sh.style.display = "none"; }
+  function acha(k) { for (var i = 0; i < NT.length; i++) if (NT[i].k === k) return NT[i]; return null; }
+  function abrir(i) { lista(); cur = NT[i] || null; if (!cur) return; fil = 0; tiraBarra(); abreTela(); }
+  function recarrega() { if (!cur) return; var k = cur.k; lista(); cur = acha(k) || cur; }
+  function cliqueTela(e) {
+    var t = e.target.closest("button,[data-np]"); if (!t) return;
+    if (t.dataset.nx === "x") { fechaTela(); cur = null; return; }
+    if (t.dataset.nf != null) { fil = +t.dataset.nf; pinta(); var ls = document.querySelector("#nchSh .nch-ls"); if (ls) ls.scrollTop = 0; return; }
+    if (t.dataset.np != null) { vaiPara(+t.dataset.np); }
+  }
+  function vaiPara(i) {
+    if (!cur || !cur.it[i]) return; pos = i; var x = cur.it[i];
+    fechaTela(); barra();
+    try { if (window.__irGrupo) window.__irGrupo(x.r.grupo, x.r.nome); } catch (e) {}
+  }
+  /* ---------- barra da nota (embaixo do produto) ---------- */
+  function barra() {
+    var b = document.getElementById("nchBar"); if (!b) { b = document.createElement("div"); b.id = "nchBar"; document.body.appendChild(b); b.addEventListener("click", cliqueBarra); }
+    var L = itensF(cur), j = L.indexOf(cur.it[pos]), x = cur.it[pos];
+    var av = x && x.aviso ? '<div class="nch-av">' + (x.dc > 0 ? "⚠️ O custo subiu " : "▼ O custo baixou ") + Math.round(Math.abs(x.dc) * 100) + "%: " + br(custo(x.prev)) + " → <b>" + br(custo(x.r)) + "</b>. " + (Number(x.r.precoFixo) > 0 ? "Preço fixo " + br(x.r.precoFixo) : "Com a margem de " + (Number(x.r.margemSelecionada) > 0 ? Number(x.r.margemSelecionada) : margemPadrao()) + "% o preço fica " + br(venda(x.r))) + '. Confira a margem no produto.<button type="button" data-nb="ok">✓ ESTÁ BOM</button></div>' : "";
+    b.innerHTML = av + '<div class="nch-bt"><small>🧾 ' + esc(cur.g) + " · " + esc(cur.rot) + " · " + (j + 1) + " de " + L.length + '</small><button type="button" data-nb="x">✕</button></div><div class="nch-bb"><button type="button" data-nb="ant"' + (j <= 0 ? " disabled" : "") + '>◀ ANTERIOR</button><button type="button" data-nb="lista">📋 LISTA</button><button type="button" data-nb="prox"' + (j >= L.length - 1 ? " disabled" : "") + ">PRÓXIMO ▶</button></div>";
+    b.style.display = "block"; document.documentElement.classList.add("nch-on");
+  }
+  function tiraBarra() { var b = document.getElementById("nchBar"); if (b) b.style.display = "none"; document.documentElement.classList.remove("nch-on"); }
+  function cliqueBarra(e) {
+    var t = e.target.closest("[data-nb]"); if (!t || !cur) return; var a = t.dataset.nb;
+    if (a === "x") { tiraBarra(); return; }
+    if (a === "ok") { var x = cur.it[pos]; if (x) { x.r.custoOk = Date.now(); x.aviso = false; gravar(); } barra(); return; }
+    if (a === "lista") { tiraBarra(); recarrega(); abreTela(); return; }
+    recarrega(); var L = itensF(cur), j = L.indexOf(cur.it[pos]); if (j < 0) j = 0;
+    var nx = L[a === "ant" ? j - 1 : j + 1]; if (nx) vaiPara(cur.it.indexOf(nx));
+  }
+  /* trocar de aba no menu de baixo tira a barra */
+  document.addEventListener("click", function (e) { if (e.isTrusted && e.target.closest && e.target.closest("#appBottomNav")) { tiraBarra(); fechaTela(); } }, true);
+
+  var css = document.createElement("style"); css.id = "nchCss";
+  css.textContent =
+    ".nch-c{display:flex;align-items:center;gap:9px;padding:7px;margin-bottom:6px;border:1px solid #2a4a8a;border-radius:12px;background:#0f1d38;cursor:pointer}.nch-ic{width:42px;height:42px;border-radius:10px;background:#13213d;display:grid;place-items:center;font-size:21px;flex:0 0 auto}" +
+    ".nch-tx{flex:1;min-width:0}.nch-tx b{display:block;font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nch-tx small{font-size:10.5px;color:#9cb2d8}.nch-cu{color:#fde68a}.nch-fl{text-align:right;font-size:10.5px;font-weight:800;color:#fde68a;flex:0 0 auto;line-height:1.25}.nch-fl.ok{color:#4ade80}" +
+    "#nchSh{position:fixed;inset:0;z-index:9500;background:#050b17;display:none;flex-direction:column;color:#e8eefc;font-family:inherit;padding:calc(env(safe-area-inset-top) + 8px) 10px 0}" +
+    ".nch-hd{display:flex;align-items:center;gap:9px;margin-bottom:8px}.nch-hd button{width:42px;height:42px;border-radius:12px;border:1px solid #2c3d63;background:#1a2440;color:#fff;font:inherit;font-size:18px;font-weight:900;flex:0 0 auto}.nch-hd b{display:block;font-size:15px}.nch-hd small{font-size:11.5px;color:#9cb2d8}" +
+    ".nch-fi{display:flex;gap:5px;margin-bottom:8px}.nch-fi button{flex:1;min-width:0;padding:7px 0;border-radius:18px;font:inherit;font-size:11.5px;font-weight:800;background:#0d1526;color:#9cb2d8;border:1px solid #1e2c4a;white-space:nowrap}.nch-fi button.on{background:#052e16;color:#bbf7d0;border-color:#4ade80}" +
+    ".nch-ls{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}" +
+    ".nch-p{display:flex;gap:9px;align-items:center;background:#0b1528;border:1px solid #1c2c4c;border-radius:12px;padding:7px;margin-bottom:6px;cursor:pointer}.nch-p img,.nch-ph{width:62px;height:62px;border-radius:10px;object-fit:cover;background:#000;flex:0 0 auto;display:grid;place-items:center;font-size:24px}" +
+    ".nch-nm{flex:1;min-width:0;font-size:12.5px;font-weight:900;color:#fff}.nch-pr{color:#4ade80;font-weight:900;font-size:14px;flex:0 0 auto}.nch-vz{text-align:center;color:#8ea3c7;padding:20px;font-size:13px}" +
+    ".nch-tg{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.nch-tg i{font-style:normal;font-size:10px;font-weight:800;border-radius:8px;padding:1px 6px}.nch-tg .f{background:#3b1414;color:#fca5a5}.nch-tg .g{background:#0f3220;color:#86efac}.nch-tg .w{background:#3a2405;color:#fde68a}" +
+    "html.nch-on #list{padding-bottom:260px!important}#nchBar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:60;display:none;background:#0c1a3a;border:2px solid #3b82f6;border-radius:14px;padding:7px;color:#e8eefc;box-shadow:0 6px 24px rgba(0,0,0,.6)}" +
+    ".nch-bt{display:flex;align-items:center;justify-content:space-between;gap:6px}.nch-bt small{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nch-bt button{border:0;background:#1a2440;color:#cfd8ea;border-radius:8px;width:30px;height:26px;font:inherit;font-weight:900;flex:0 0 auto}" +
+    ".nch-bb{display:flex;gap:5px;margin-top:6px}.nch-bb button{flex:1;border:1px solid #2c3d63;background:#1a2440;color:#fff;border-radius:10px;padding:9px 0;font:inherit;font-size:12.5px;font-weight:900}.nch-bb button:disabled{opacity:.35}" +
+    ".nch-av{background:#2a2207;border:1px solid #f59e0b;border-radius:10px;padding:6px 7px;margin-bottom:6px;font-size:11.5px;line-height:1.4;color:#fde68a}.nch-av b{color:#fff}.nch-av button{display:block;width:100%;margin-top:5px;border:0;border-radius:8px;padding:7px;background:#16a34a;color:#fff;font:inherit;font-weight:900;font-size:12px}";
+  document.head.appendChild(css);
+
+  /* depois de Inclusão em lote / nota pelo Claude: margem da última vez */
+  function embrulhaBatch() {
+    var o = window.batch; if (typeof o !== "function" || o.__nch) return;
+    var w = function () { var r = o.apply(this, arguments); var f = function () { setTimeout(function () { try { herda(); } catch (e) {} }, 60); }; try { if (r && typeof r.then === "function") r.then(f, f); else f(); } catch (e) {} return r; };
+    Object.keys(o).forEach(function (k) { try { w[k] = o[k]; } catch (e) {} }); w.__nch = true; window.batch = w; try { batch = w; } catch (e) {}
+  }
+  embrulhaBatch();
+  /* uma vez ao abrir: conserta os que chegaram sem margem nos últimos 20 dias */
+  var n0 = 0; (function t() { if (DB().length < 50 && ++n0 < 60) return setTimeout(t, 500); embrulhaBatch(); try { if (herda()) { try { if (window.__ti2Montar) window.__ti2Montar(); } catch (e) {} } } catch (e) {} })();
+
+  window.__nch = { cartoes: cartoes, abrir: abrir, lista: function () { return lista(); }, herda: herda, vaiPara: vaiPara };
+})();
+</script>
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "275", DATA = "22/12/2026";
+  var VER = "276", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
