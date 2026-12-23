@@ -38152,9 +38152,12 @@ html.cx190-on body{overflow:hidden!important}
   function quando(n) { var d = n.data.slice(0, 5), h = (/(\d{2}:\d{2})/.exec(n.data) || [])[1] || ""; return d + (h ? " " + h : ""); }
   function cartoes() {
     var L = lista(); if (!L.length) return "";
-    return L.map(function (n, i) {
+    var ord = L.map(function (n, i) { return i; }).filter(function (i) { return L[i].pend; }).concat(L.map(function (n, i) { return i; }).filter(function (i) { return !L[i].pend; })); /* v278: as que faltam algo em cima, as certas embaixo */
+    var jaDiv = false;
+    return ord.map(function (i) { var n = L[i];
       var dir = n.pend ? '<div class="nch-fl">⚠️ ' + n.pend + " com<br>pendência</div>" : '<div class="nch-fl ok">✅ tudo<br>certo</div>';
-      return '<div class="nch-c" data-nch="' + i + '"><div class="nch-ic">🧾</div><div class="nch-tx"><b>' + esc(n.g) + " · " + esc(n.rot) + "</b><small>" + n.it.length + (n.it.length === 1 ? " produto" : " produtos") + " · " + esc(quando(n)) + (n.av ? ' · <span class="nch-cu">⚠️ ' + n.av + " custo mudou</span>" : "") + "</small></div>" + dir + "</div>";
+      var dv = ""; if (!n.pend && !jaDiv) { jaDiv = true; dv = '<div class="nch-dv">✅ JÁ ESTÃO CERTAS (ficam embaixo)</div>'; }
+      return dv + '<div class="nch-c' + (n.pend ? "" : " feito") + '" data-nch="' + i + '"><div class="nch-ic">🧾</div><div class="nch-tx"><b>' + esc(n.g) + " · " + esc(n.rot) + "</b><small>" + n.it.length + (n.it.length === 1 ? " produto" : " produtos") + " · " + esc(quando(n)) + (n.av ? ' · <span class="nch-cu">⚠️ ' + n.av + " custo mudou</span>" : "") + "</small></div>" + dir + "</div>";
     }).join("");
   }
 
@@ -38255,6 +38258,7 @@ html.cx190-on body{overflow:hidden!important}
   var css = document.createElement("style"); css.id = "nchCss";
   css.textContent =
     ".nch-c{display:flex;align-items:center;gap:9px;padding:7px;margin-bottom:6px;border:1px solid #2a4a8a;border-radius:12px;background:#0f1d38;cursor:pointer}.nch-ic{width:42px;height:42px;border-radius:10px;background:#13213d;display:grid;place-items:center;font-size:21px;flex:0 0 auto}" +
+    ".nch-dv{font-size:11px;font-weight:900;color:#86efac;margin:8px 0 6px;border-top:1px dashed #22c55e;padding-top:7px}.nch-c.feito{opacity:.6;border-color:#1f6b40;background:#071a10}" +
     ".nch-tx{flex:1;min-width:0}.nch-tx b{display:block;font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nch-tx small{font-size:10.5px;color:#9cb2d8}.nch-cu{color:#fde68a}.nch-fl{text-align:right;font-size:10.5px;font-weight:800;color:#fde68a;flex:0 0 auto;line-height:1.25}.nch-fl.ok{color:#4ade80}" +
     "#nchSh{position:fixed;inset:0;z-index:9500;background:#050b17;display:none;flex-direction:column;color:#e8eefc;font-family:inherit;padding:calc(env(safe-area-inset-top) + 8px) 10px 0}" +
     ".nch-hd{display:flex;align-items:center;gap:9px;margin-bottom:8px}.nch-hd button{width:42px;height:42px;border-radius:12px;border:1px solid #2c3d63;background:#1a2440;color:#fff;font:inherit;font-size:18px;font-weight:900;flex:0 0 auto}.nch-hd b{display:block;font-size:15px}.nch-hd small{font-size:11.5px;color:#9cb2d8}" +
@@ -38290,7 +38294,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "277", DATA = "23/12/2026";
+  var VER = "278", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
