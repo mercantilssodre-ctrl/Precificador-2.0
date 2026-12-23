@@ -22168,6 +22168,35 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
     var d = document.createElement("div"); d.id = "valPainel"; document.body.appendChild(d);
     pintar();
   }
+  /* v279: 👷 mandar os vencidos / que vencem logo para o funcionário conferir na gôndola */
+  function mandaFunc(L) {
+    var o = $("vcSh"); if (o) o.remove(); o = document.createElement("div"); o.id = "vcSh";
+    o.style.cssText = "position:fixed;inset:0;z-index:2147483300;background:#000c;display:flex;align-items:flex-end;justify-content:center;font:14px/1.4 system-ui,sans-serif;color:#eaf0f8";
+    var ant = null; try { ant = JSON.parse(localStorage.getItem("sx_funcpub_valconf_v1") || "null"); } catch (e) {}
+    L = L.slice(0, 80);
+    o.innerHTML = '<div style="width:100%;max-width:560px;max-height:90vh;overflow:auto;background:#05080d;border:1px solid #24324a;border-radius:18px 18px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px))"><b style="font-size:17px">👷 Mandar para o funcionário conferir</b><div style="color:#93a7bb;font-size:12.5px;margin:4px 0 8px">Ele vê com a foto na aba 📅 Conferir e responde o que fez. Desmarque o que não quer mandar.' + (ant && ant.itens && ant.itens.length ? "<br>Última lista mandada: " + new Date(ant.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · " + ant.itens.length + " produto(s) (a nova substitui)" : "") + "</div>" +
+      L.map(function (x, i) { var p = x.p; return '<label style="display:flex;gap:10px;align-items:center;padding:8px;border:1px solid ' + (x.n < 0 ? "#7a2a2a;background:#1a0808" : "#7a4b1f;background:#1a0f05") + ';border-radius:10px;margin-bottom:5px"><input type="checkbox" data-vc="' + i + '" checked style="width:22px;height:22px;flex:0 0 22px"><span style="flex:1"><b style="display:block;font-size:13px">' + esc(p.nome) + '</b><small style="opacity:.85">' + (x.n < 0 ? "🔴 " : "🟠 ") + quando(x.n) + " · " + br(p.validade) + (p.lote ? " · lote " + esc(p.lote) : "") + "</small></span></label>"; }).join("") +
+      '<button type="button" data-v="ok" style="width:100%;margin-top:8px;padding:14px;border-radius:12px;border:2px solid #22c55e;background:#15803d;color:#fff;font-weight:900;font-size:15px;font-family:inherit">📤 MANDAR</button>' +
+      (ant && ant.itens && ant.itens.length ? '<button type="button" data-v="limpa" style="width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid #7f1d1d;background:#2a0b0b;color:#fca5a5;font-weight:800;font-family:inherit">🧹 TIRAR A LISTA DO FUNCIONÁRIO</button>' : "") +
+      '<button type="button" data-v="x" style="width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid #2a3a52;background:#0b1220;color:#fff;font-weight:800;font-family:inherit">CANCELAR</button></div>';
+    document.body.appendChild(o);
+    async function envia(dados, bt) {
+      try { localStorage.setItem("sx_funcpub_valconf_v1", JSON.stringify(dados)); } catch (e) {}
+      if (!window.__funcAcesso) { alert("O acesso do funcionário ainda está carregando. Tente de novo."); return false; }
+      bt.disabled = true; bt.textContent = "☁️ mandando…";
+      try { var n = await window.__funcAcesso.publicar(true); if (n == null) { await new Promise(function (ok) { setTimeout(ok, 2500); }); n = await window.__funcAcesso.publicar(true); } if (n == null) throw new Error("confira se a ☁️ Nuvem está ligada"); return true; }
+      catch (e) { alert("Não consegui mandar agora: " + ((e && e.message) || e)); bt.disabled = false; bt.textContent = "📤 MANDAR"; return false; }
+    }
+    o.addEventListener("click", async function (e) {
+      if (e.target === o) { o.remove(); return; }
+      var b = e.target.closest("[data-v]"); if (!b) return; var v = b.getAttribute("data-v");
+      if (v === "x") { o.remove(); return; }
+      if (v === "limpa") { if (await envia(null, b)) { o.remove(); alert("🧹 Lista tirada do celular do funcionário."); } return; }
+      var it = []; o.querySelectorAll("[data-vc]").forEach(function (c) { var x = L[+c.getAttribute("data-vc")]; if (c.checked && x) it.push({ id: String(x.p.id), n: x.p.nome, g: x.p.grupo || "", d: x.p.validade || "", l: x.p.lote || "", k: x.p.__lk || "" }); });
+      if (!it.length) { alert("Marque pelo menos um produto."); return; }
+      if (await envia({ em: Date.now(), itens: it }, b)) { o.remove(); alert("👷 Pronto: " + it.length + " produto(s) mandados.\nO funcionário vê na aba 📅 Conferir (no app dele, tocar em 🔄 se não aparecer).\nA resposta chega em 👷 Do funcionário."); }
+    });
+  }
   function pintar() {
     var d = $("valPainel"); if (!d) return;
     var L = lista(), f = function (a) { return filtro ? a.filter(function (x) { return String(x.p.grupo || "") === filtro; }) : a; };
@@ -22188,12 +22217,14 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
         return '<div class="vp-sec">📷 DATA PARA CONFERIR (' + P.length + ')</div>' + P.map(function (r) { return '<div class="vp-it" style="border-color:#a16207;background:#151005"><b>' + esc(r.nome) + "</b><small>" + esc(r.grupo || "") + (r.valFotoPor === "func" ? " · 👷 funcionário" : "") + "</small>" + window.__vfoto.thumb(r.valFoto, "Foto da validade") + '<div class="vp-act"><button type="button" data-a="vf" data-id="' + esc(r.id) + '">✍️ PÔR A DATA</button><button type="button" data-a="vfx" data-id="' + esc(r.id) + '">🗑️ Tirar a foto</button></div></div>'; }).join(""); })() +
       sec("🔴", "VENCIDOS", V, "venc", "Nenhum produto vencido. 👍") + sec("🟠", "VENCEM EM ATÉ 7 DIAS", A, "d7", "Nada vencendo nos próximos 7 dias.") + sec("🟡", "VENCEM EM 8 A 30 DIAS", B, "d30", "Nada vencendo de 8 a 30 dias.") +
       '<button type="button" data-a="depois" class="vp-chip" style="margin-top:8px">' + (verDepois ? "▲ Esconder" : "▼ Ver") + " os que vencem depois de 30 dias (" + C.length + ")</button>" + (verDepois ? C.map(function (x) { return item(x, "depois"); }).join("") : "") +
-      '</div><div style="display:flex;gap:8px;padding:10px 0 calc(env(safe-area-inset-bottom,0px) + 10px)"><button type="button" data-a="c" style="flex:1;padding:14px;border-radius:12px;border:1px solid #35d07f;background:#0f3d27;color:#fff;font-weight:800;font-family:inherit">📋 COPIAR LISTA</button></div>';
+      '</div><div style="display:flex;gap:8px;padding:10px 0 calc(env(safe-area-inset-bottom,0px) + 10px)"><button type="button" data-a="c" style="flex:1;padding:14px;border-radius:12px;border:1px solid #35d07f;background:#0f3d27;color:#fff;font-weight:800;font-family:inherit">📋 COPIAR LISTA</button></div>' +
+      (V.length + A.length ? '<button type="button" data-a="mf" style="width:100%;padding:14px;margin:0 0 calc(env(safe-area-inset-bottom,0px) + 10px);border-radius:12px;border:2px solid #22c55e;background:#15803d;color:#fff;font-weight:900;font-size:14.5px;font-family:inherit">👷 MANDAR PARA O FUNCIONÁRIO CONFERIR (' + (V.length + A.length) + ')</button>' : ""); /* v279 */
     d.onclick = function (e) {
       var g = e.target.closest("[data-g]"); if (g) { filtro = g.getAttribute("data-g"); pintar(); return; }
       var b = e.target.closest("[data-a]"); if (!b) return; var a = b.getAttribute("data-a"), id = b.getAttribute("data-id");
       if (a === "x") return d.remove();
       if (a === "depois") { verDepois = !verDepois; pintar(); return; }
+      if (a === "mf") { mandaFunc(V.concat(A)); return; } /* v279 */
       if (a === "vf" || a === "vfx") { var pv = rows().filter(function (r) { return r && String(r.id) === String(id); })[0]; if (!pv) return;
         if (a === "vfx") { if (confirm("Tirar a foto de \"" + pv.nome + "\"? (não muda as validades)")) { window.__vfoto.limpa(pv); pintar(); } return; }
         if (window.__abrirValidade) { window.__abrirValidade(pv); var wv = setInterval(function () { if (!$("bcValDig")) { clearInterval(wv); if (d.isConnected) { pintar(); badge(); } } }, 400); } return; }
@@ -28302,7 +28333,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     gravaK(KQ, resto);
   }
   async function meus(tipo) {
-    var semVal = function (l) { l = Array.isArray(l) ? l.filter(function (e) { return !(e && e.dados && (Array.isArray(e.dados.vistos) || e.dados.preco)); }) : l; return Array.isArray(l) && window.__valLotes ? l.filter(function (e) { return !window.__valLotes.eValidade(e); }) : l; }; /* v229 · v243 */
+    var semVal = function (l) { l = Array.isArray(l) ? l.filter(function (e) { return !(e && e.dados && (Array.isArray(e.dados.vistos) || e.dados.preco || e.dados.valconf)); }) : l; return Array.isArray(l) && window.__valLotes ? l.filter(function (e) { return !window.__valLotes.eValidade(e); }) : l; }; /* v229 · v243 */
     if (COD) { try { return semVal((await rpcF("func_pub_meus", { p_codigo: COD, p_tipo: tipo })) || []); } catch (e) { return null; } }
     var f = api(); if (!f) return null;
     try { return semVal((await f("GET", "func_envio?select=id,criado,tipo,dados,status&tipo=eq." + tipo + "&order=id.desc&limit=25")) || []); } catch (e) { return null; }
@@ -28348,7 +28379,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function gruposL() { var g = {}; indice().forEach(function (x) { var k = x.r.grupo || "SEM GRUPO"; g[k] = (g[k] || 0) + 1; }); return Object.keys(g).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); }).map(function (k) { return { g: k, n: g[k] }; }); }
   function navH() {
     var nf = falta().length;
-    return [["inicio", "🏠", "Início"], ["grupos", "▦", "Grupos"], ["falta", "🛒", "Faltando" + (nf ? " (" + nf + ")" : "")], ["codigos", "📤", "Códigos"], ["sair", "🔒", "Sair"]].map(function (b) { return '<button type="button" data-n="' + b[0] + '"' + (aba === b[0] ? ' class="on"' : "") + "><span>" + b[1] + "</span>" + b[2] + "</button>"; }).join("");
+    return [["inicio", "🏠", "Início"], ["grupos", "▦", "Grupos"], ["falta", "🛒", "Faltando" + (nf ? " (" + nf + ")" : "")]].concat(valCentral() ? [["valid", "📅", "Conferir" + (valPend() ? " " + valPend() : "")]] : []).concat([["codigos", "📤", "Códigos"], ["sair", "🔒", "Sair"]]).map(function (b) { return '<button type="button" data-n="' + b[0] + '"' + (aba === b[0] ? ' class="on"' : "") + "><span>" + b[1] + "</span>" + b[2] + "</button>"; }).join("");
   }
   function pinta() {
     var w = $("fnTela"); if (!w) return; var cx = w.querySelector(".cx"), sr = w.querySelector(".sr");
@@ -28360,8 +28391,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       cx.innerHTML = '<div class="vz"><div style="font-size:60px">📍</div><b>Disponível só dentro do mercado</b>' + (estado === "fora" ? "Este aparelho mostra os preços apenas no Mercantil Sodré." : estado === "negado" ? "Permita a <b style=\"display:inline;font-size:14px\">localização</b> para o app nas configurações do navegador." : "Não consegui saber onde o aparelho está. Ligue a localização (GPS).") + '<button type="button" class="bt" data-f="tenta">🔄 TENTAR DE NOVO</button></div>';
       return;
     }
-    sr.style.display = aba === "falta" || aba === "codigos" || aba === "estoque" ? "none" : "";
+    if (aba === "valid" && !valCentral()) aba = "inicio";
+    sr.style.display = aba === "falta" || aba === "codigos" || aba === "estoque" || aba === "valid" ? "none" : "";
     var h = "";
+    if (aba === "valid") { var yv = cx.scrollTop, mv = cx.getAttribute("data-t") === "valid"; cx.innerHTML = valH(); cx.setAttribute("data-t", "valid"); if (mv) cx.scrollTop = yv; return; } /* v279 */
     if (aba === "estoque") { var ye = cx.scrollTop, me = cx.getAttribute("data-t") === "estoque"; cx.innerHTML = estoqueH(); cx.setAttribute("data-t", "estoque"); if (me) cx.scrollTop = ye; return; }
     if (aba === "falta") { var yf = cx.scrollTop, mf = cx.getAttribute("data-t") === "falta"; cx.innerHTML = faltaH(); cx.setAttribute("data-t", "falta"); if (mf) cx.scrollTop = yf; return; }
     if (aba === "codigos") { cx.innerHTML = '<div class="tt2">📤 Códigos que você mandou</div><div class="vz" style="padding:20px">⏳ Buscando…</div>'; codigosH().then(function (s) { if (aba === "codigos" && $("fnTela")) cx.innerHTML = s; }); return; }
@@ -28385,6 +28418,31 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var y = cx.scrollTop, mesmaTela = cx.getAttribute("data-t") === aba + "|" + grupoSel + "|" + !!atual + q + "|" + pgF;
     cx.innerHTML = h; cx.setAttribute("data-t", aba + "|" + grupoSel + "|" + !!atual + q + "|" + pgF); cx.scrollTop = mesmaTela ? y : 0;
   }
+  /* v279: 📅 conferir validade (lista mandada pelo dono) */
+  var KVF2 = "sx_func_valconf_feito_v1", LVC = [];
+  function valCentral() { var c = COD ? (META.valconf || null) : lerK("sx_funcpub_valconf_v1", null); return c && Array.isArray(c.itens) && c.itens.length ? c : null; }
+  function valFeito(c) { var f = lerK(KVF2, null); if (!f || typeof f !== "object" || String(f.em) !== String(c.em) || !f.f) f = { em: c.em, f: {}, mandou: 0 }; return f; }
+  function valPend() { var c = valCentral(); if (!c) return 0; var f = valFeito(c); return c.itens.filter(function (x, i) { return !f.f[i]; }).length; }
+  function diasV(iso) { var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return null; var h0 = new Date(); h0.setHours(0, 0, 0, 0); return Math.round((new Date(+m[1], +m[2] - 1, +m[3]) - h0) / 86400000); }
+  function quandoV(n) { return n == null ? "sem data" : n < 0 ? (n === -1 ? "venceu ontem" : "venceu há " + (-n) + " dias") : n === 0 ? "vence HOJE" : n === 1 ? "vence amanhã" : "vence em " + n + " dias"; }
+  var VCA = { tirei: "🗑️ tirei da gôndola", frente: "🔄 pus na frente", data: "📅 data é outra", naotem: "✅ não tem mais" };
+  function valH() {
+    var c = valCentral(); if (!c) return '<div class="vz">Nada para conferir.</div>';
+    var f = valFeito(c), pend = 0; LVC = c.itens;
+    var h = '<div class="tt2">📅 Conferir validade · ' + c.itens.length + '</div><div class="co" style="text-align:left;margin:0 0 8px">Mandado pela Central ' + dia(c.em) + ". Vá na gôndola e toque no que você fez.</div>";
+    h += c.itens.map(function (x, i) {
+      var p = prodDe(x.n), n = diasV(x.d), venc = n != null && n < 0, fe = f.f[i];
+      if (!fe) pend++;
+      return '<div class="vcf ' + (venc ? "vn" : "v7") + (fe ? " fe" : "") + '"><div class="vr"><span class="vfb" data-vo="' + i + '">' + (p ? foto(p) : "<i>📦</i>") + '</span><div class="vtx"><b>' + esc(p ? nfR(p.r) : x.n) + (fe ? " ✔" : "") + "</b><small>" + (venc ? "🔴 " : "🟠 ") + (x.l ? "lote " + esc(x.l) + " · " : "") + quandoV(n) + "</small><small>" + esc(x.g || "") + "</small>" + (p ? '<div class="vpr">' + br(precoVenda(p.r)) + "</div>" : "") + "</div></div>" +
+        (fe ? '<div class="vok">' + VCA[fe.a] + " · " + new Date(fe.t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ' <button type="button" data-vd="' + i + '">desfazer</button></div>'
+          : '<div class="vbt">' + (venc ? '<button type="button" class="r" data-va="' + i + '|tirei">🗑️ TIREI DA GÔNDOLA</button>' : '<button type="button" class="g" data-va="' + i + '|frente">🔄 PUS NA FRENTE</button><button type="button" data-va="' + i + '|data">📅 DATA É OUTRA</button>') + '<button type="button" data-va="' + i + '|naotem">✅ NÃO TEM MAIS</button></div>') +
+        (p ? '<button type="button" class="ved" data-vo="' + i + '">✏️ ABRIR O PRODUTO (foto, validade, código)</button>' : "") + "</div>";
+    }).join("");
+    var feitos = c.itens.length - pend;
+    if (feitos) h += '<button type="button" class="bt vd" data-vm="1">📤 MANDAR PARA A CENTRAL (' + feitos + (pend ? " de " + c.itens.length : "") + ")</button>" + (f.mandou ? '<div class="co">✅ Já mandou às ' + new Date(f.mandou).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + "</div>" : "");
+    return h;
+  }
+  (function () { var st = document.createElement("style"); st.textContent = "#fnTela .vcf{border:1px solid #7a4b1f;background:#1a0f05;border-radius:14px;padding:8px;margin-bottom:8px}#fnTela .vcf.vn{border-color:#7a2a2a;background:#1a0808}#fnTela .vcf.fe{opacity:.6}#fnTela .vr{display:flex;gap:10px;align-items:center}#fnTela .vfb{flex:0 0 96px;cursor:pointer}#fnTela .vfb i{width:96px;height:96px;border-radius:12px;background:#fff center/contain no-repeat;display:grid;place-items:center;font-style:normal;font-size:46px}#fnTela .vtx{flex:1;min-width:0}#fnTela .vtx b{display:block;font-size:13.5px;line-height:1.25}#fnTela .vtx small{display:block;font-size:11.5px;color:#cbd5e1;margin-top:2px}#fnTela .vpr{color:#4ade80;font-weight:900;font-size:15px;margin-top:3px}#fnTela .vbt{display:flex;gap:5px;margin-top:7px}#fnTela .vbt button{flex:1;border:1px solid #2c3d63;background:#1a2440;color:#fff;border-radius:10px;padding:10px 3px;font:inherit;font-size:11.5px;font-weight:900}#fnTela .vbt button.g{background:#14532d;border-color:#22c55e}#fnTela .vbt button.r{background:#450a0a;border-color:#ef4444}#fnTela .ved{display:block;width:100%;margin-top:6px;border:1px solid #3b82f6;background:#0c2340;color:#fff;border-radius:10px;padding:9px;font:inherit;font-size:12px;font-weight:900}#fnTela .vok{margin-top:6px;font-size:12.5px;font-weight:800;color:#4ade80}#fnTela .vok button{border:1px solid #475569;background:#0b1220;color:#cbd5e1;border-radius:8px;padding:4px 8px;font:inherit;font-size:11px;margin-left:6px}"; document.head.appendChild(st); })();
   function faltaH() {
     var l = falta();
     var h = '<div class="tt2">🛒 Está faltando' + (l.length ? " · " + l.length : "") + '</div><div class="ad"><input type="text" placeholder="✍️ Escrever nome do produto…" autocomplete="off" id="fnFi"><button type="button" data-f="addman">➕</button></div><div class="fbg"><button type="button" class="fsc" data-f="ftscan">▦ ESCANEAR<br>CÓDIGO</button><button type="button" class="fph" data-f="ftfoto">📷 TIRAR FOTO<br>DO PRODUTO</button></div>' +
@@ -28477,6 +28535,12 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       var nb = e.target.closest("[data-n]");
       if (nb) { var n = nb.dataset.n; if (n === "sair") { sair(); return; } limpa(); if (n === "grupos" && aba === "grupos") grupoSel = ""; aba = n; pinta(); return; }
       var g = e.target.closest("[data-g]"); if (g) { grupoSel = g.dataset.g; mostrar = 150; pinta(); return; }
+      /* v279: 📅 conferir validade */
+      var vo = e.target.closest("[data-vo]"); if (vo) { var xo = LVC[+vo.dataset.vo], po = xo && prodDe(xo.n); if (po) { limpa(); aba = "inicio"; atual = po; pinta(); w.querySelector(".cx").scrollTop = 0; } return; }
+      var va = e.target.closest("[data-va]"); if (va) { var cv = valCentral(); if (!cv) return; var pv = va.dataset.va.split("|"), fv = valFeito(cv); fv.f[pv[0]] = { a: pv[1], t: Date.now() }; gravaK(KVF2, fv); if (pv[1] === "data") { var xv = cv.itens[+pv[0]], pd = xv && prodDe(xv.n); if (pd && window.__valLotes) window.__valLotes.abrirFunc(pd.r, enviaOuFila, function () { pinta(); }, aviso); } pinta(); return; }
+      var vd = e.target.closest("[data-vd]"); if (vd) { var cd0 = valCentral(); if (!cd0) return; var fd = valFeito(cd0); delete fd.f[vd.dataset.vd]; gravaK(KVF2, fd); pinta(); return; }
+      var vm = e.target.closest("[data-vm]"); if (vm) { var cm = valCentral(); if (!cm) return; var fm = valFeito(cm), its = [], fl = 0; cm.itens.forEach(function (x, i) { var o = fm.f[i]; if (o) its.push({ id: x.id, n: x.n, g: x.g, d: x.d, l: x.l, k: x.k, a: o.a, t: o.t }); else fl++; }); if (!its.length) return; vm.disabled = true;
+        enviaOuFila("estoque", { itens: [], valconf: { em: cm.em, itens: its, falta: fl } }).then(function (ok) { fm.mandou = Date.now(); gravaK(KVF2, fm); pinta(); aviso(ok ? "📤 Mandado para a Central." : "📶 Sem internet: vai sozinho quando conectar."); }); return; }
       var rm = e.target.closest("[data-rm]"); if (rm) { tiraFalta(rm.dataset.rm); pinta(); return; }
       /* v215: contar estoque */
       var ea = e.target.closest("[data-ea]"); if (ea) { var xa = EQR[+ea.dataset.ea]; if (xa) { if (!poeConta(xa.r.nome, xa.r.grupo)) aviso("Já está na contagem."); } pinta(); return; }
@@ -34063,10 +34127,40 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     h += '<div class="okb">✅ Estoque já atualizado sozinho no seu app</div><div class="bs">' + (falta ? '<button type="button" class="g" data-pe="' + e.id + '" style="flex-basis:100%">🛒 COLOCAR O QUE FALTA NA LISTA DE PEDIDO (' + falta + ")</button>" : "") + '<button type="button" class="b" data-vi="' + e.id + '">✔ JÁ VI</button><button type="button" class="r" data-ag="' + e.id + '">✖ APAGAR</button></div></div>';
     return h;
   }
+  /* v279: 📅 conferência de validade feita pelo funcionário */
+  var VCT = { tirei: "🗑️ Tirou da gôndola", frente: "🔄 Pôs na frente", data: "📅 Data é outra (corrigiu)", naotem: "✅ Não tem mais" };
+  function aplicaValConf(lst) {
+    var ap = {}; try { ap = JSON.parse(localStorage.getItem("sx_func_valconf_aplic_v1") || "{}") || {}; } catch (e) { ap = {}; }
+    var novo = false, mudou = false, D = Array.isArray(window.db) ? window.db : [];
+    (lst || []).forEach(function (e) {
+      if (e.tipo !== "estoque" || !e.dados || !e.dados.valconf || ap[e.id]) return; novo = true; ap[e.id] = Date.now();
+      (e.dados.valconf.itens || []).forEach(function (x) {
+        if (x.a !== "tirei" && x.a !== "naotem") return;
+        var r = D.filter(function (y) { return y && String(y.id) === String(x.id); })[0] || prod(x.n); if (!r) return;
+        if (x.k && window.__valLotes) { if (window.__valLotes.tira(r.id, x.k)) mudou = true; }
+        else if (x.d && r.validade === x.d) { r.validade = ""; mudou = true; }
+      });
+    });
+    if (novo) try { localStorage.setItem("sx_func_valconf_aplic_v1", JSON.stringify(ap)); } catch (e) {}
+    if (mudou) { try { if (typeof window.save === "function") window.save(); } catch (e) {} }
+  }
+  function cartaoValConf(e) {
+    var vc = (e.dados || {}).valconf || {}, it = Array.isArray(vc.itens) ? vc.itens : [], grp = {};
+    it.forEach(function (x) { (grp[x.a] = grp[x.a] || []).push(x); });
+    var br2 = function (iso) { var q = String(iso || "").split("-"); return q.length === 3 ? q[2] + "/" + q[1] : ""; };
+    var h = '<div class="cd" data-fl="' + e.id + '" style="border-color:#22c55e"><div class="tg" style="color:#4ade80">📅 CONFERÊNCIA DE VALIDADE · ' + quem(e) + '</div><div class="sb">' + hora(e.criado) + " · " + it.length + (it.length === 1 ? " produto" : " produtos") + "</div>";
+    ["tirei", "frente", "data", "naotem"].forEach(function (a) {
+      if (!grp[a]) return;
+      h += '<div class="gpo"><h4>' + VCT[a] + " · " + grp[a].length + "</h4>" + grp[a].map(function (x) { var r = prod(x.n), fe = r ? fotoDe(x.n) : "", ir = r ? ' data-ir="' + esc(x.n) + '"' : ""; return '<div class="pr"><i' + ir + ">" + (fe ? '<img src="' + fe + '" alt="">' : "📦") + '</i><b><span class="irn"' + ir + ">" + esc(x.n) + (r ? " <em>abrir ›</em>" : "") + '</span><small class="obs">' + (x.d ? "validade " + br2(x.d) : "") + (x.l ? " · lote " + esc(x.l) : "") + "</small></b></div>"; }).join("") + "</div>";
+    });
+    if (vc.falta) h += '<div class="av">⏳ Ainda não conferiu ' + vc.falta + (vc.falta === 1 ? " produto" : " produtos") + " da lista.</div>";
+    if (grp.tirei || grp.naotem) h += '<div class="okb">✅ O que ele tirou ou não tem mais já saiu da sua lista de validades</div>';
+    return h + '<div class="bs"><button type="button" class="b" data-vi="' + e.id + '">✔ JÁ VI</button><button type="button" class="r" data-ag="' + e.id + '">✖ APAGAR</button></div></div>';
+  }
   async function contar() {
     if (eFunc() || !logado() || document.visibilityState !== "visible") return;
     try { LISTA = await lerNovos(); N = LISTA.length; } catch (e) { return; }
-    aplicaEstoque(LISTA);
+    aplicaEstoque(LISTA); aplicaValConf(LISTA);
     if (ULT >= 0 && N > ULT) avisa();
     ULT = N;
   }
@@ -34108,6 +34202,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         (outros.length ? '<div class="av">⚠️ Esse código hoje está em: <b>' + esc(outros.map(function (o) { return o.nome; }).join(", ")) + "</b>. Aprovar tira de lá e coloca neste.</div>" : "") +
         '<div class="bs">' + (p && !ja ? '<button type="button" class="g" data-ap="' + e.id + '">✅ APROVAR</button>' : "") + (ja ? '<button type="button" class="g" data-vi="' + e.id + '">✔ OK</button>' : "") + '<button type="button" class="r" data-re="' + e.id + '">✖ RECUSAR</button></div></div>';
     }
+    if (e.tipo === "estoque" && d.valconf) return cartaoValConf(e); /* v279 */
     if (e.tipo === "estoque" && d.preco) return cartaoPreco(e);
     if (e.tipo === "estoque") return cartaoEstoque(e);
     var it = Array.isArray(d.itens) ? d.itens : [];
@@ -34127,7 +34222,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     css(); var o = $("fdSh"); if (o) o.remove(); o = document.createElement("div"); o.id = "fdSh"; document.body.appendChild(o);
     o.innerHTML = '<div class="bx"><h3>👷 Do funcionário</h3><div class="sb">Buscando…</div></div>';
     var erro = "";
-    try { LISTA = await lerNovos(); N = LISTA.length; ULT = N; aplicaEstoque(LISTA); } catch (e) { erro = (e && e.message) || String(e); }
+    try { LISTA = await lerNovos(); N = LISTA.length; ULT = N; aplicaEstoque(LISTA); aplicaValConf(LISTA); } catch (e) { erro = (e && e.message) || String(e); }
     if (!o.isConnected) return;
     var h = '<div class="bx"><h3>👷 Do funcionário</h3><div class="sb">O que o aparelho do funcionário mandou. Nada muda no catálogo sem você tocar.</div>' +
       (erro ? '<div class="cd"><div class="av">⚠️ Não consegui falar com a nuvem.<br>' + esc(/func_envio|42P01|PGRST/.test(erro) ? "A tabela do funcionário ainda não foi criada no Supabase." : erro) + "</div></div>" : "") +
@@ -34136,7 +34231,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     o.innerHTML = h;
     var COR = { g: ["#16a34a", "#2ecc71"], r: ["#7f1d1d", "#ef4444"], b: ["#1d4ed8", "#4f6bff"] }; /* cores à prova do estilo geral dos botões */
     Object.keys(COR).forEach(function (c) { o.querySelectorAll("button." + c).forEach(function (bt) { bt.style.setProperty("background", COR[c][0], "important"); bt.style.setProperty("border-color", COR[c][1], "important"); bt.style.setProperty("color", "#fff", "important"); }); });
-    o.querySelector("#fdFt").addEventListener("toggle", function () { var d = this; if (!d.open || d.dataset.ok) return; d.dataset.ok = 1; lerFeitos().then(function (l) { d.innerHTML = "<summary>✅ Já resolvidos</summary>" + (l.length ? l.map(function (e) { var x = e.dados || {}; return '<div class="hs"><span>' + (e.tipo === "estoque" ? (x.preco ? "🏷️ preço diferente: " + esc(x.preco.nome || "") : "📋 contagem de " + (x.itens || []).length + " produtos") : e.tipo === "codigo" ? "▦ " + esc(x.codigo) + " → " + esc(x.nome) : "🛒 " + (x.itens || []).length + " itens") + " · " + hora(e.criado) + "</span><b>" + stTxt(e.status) + "</b></div>"; }).join("") : '<div class="sb">Nada ainda.</div>'); }).catch(function () {}); });
+    o.querySelector("#fdFt").addEventListener("toggle", function () { var d = this; if (!d.open || d.dataset.ok) return; d.dataset.ok = 1; lerFeitos().then(function (l) { d.innerHTML = "<summary>✅ Já resolvidos</summary>" + (l.length ? l.map(function (e) { var x = e.dados || {}; return '<div class="hs"><span>' + (e.tipo === "estoque" ? (x.valconf ? "📅 conferência de validade (" + (x.valconf.itens || []).length + ")" : x.preco ? "🏷️ preço diferente: " + esc(x.preco.nome || "") : "📋 contagem de " + (x.itens || []).length + " produtos") : e.tipo === "codigo" ? "▦ " + esc(x.codigo) + " → " + esc(x.nome) : "🛒 " + (x.itens || []).length + " itens") + " · " + hora(e.criado) + "</span><b>" + stTxt(e.status) + "</b></div>"; }).join("") : '<div class="sb">Nada ainda.</div>'); }).catch(function () {}); });
     o.addEventListener("click", async function (ev) {
       if (ev.target === o || ev.target.closest("[data-x]")) { o.remove(); return; }
       /* v224: tocar na foto ou no nome abre o produto no grupo da compra mais recente */
@@ -34291,7 +34386,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       try { nf = await mandaFotos(forcar ? 400 : 150); } catch (e) {}
       if (nf) P = window.__modoFunc.catalogo(chaveFoto);
       var loc = lerLS(KL, null);
-      var cfr = lerLS(KCF, null), D = { meta: { loc: loc && loc.lat ? { lat: loc.lat, lng: loc.lng, raio: 100 } : null, conferir: cfr && Array.isArray(cfr.itens) && cfr.itens.length ? cfr : null }, p: P };
+      var cfr = lerLS(KCF, null), D = { meta: { loc: loc && loc.lat ? { lat: loc.lat, lng: loc.lng, raio: 100 } : null, conferir: cfr && Array.isArray(cfr.itens) && cfr.itens.length ? cfr : null, valconf: (function () { var vc = lerLS("sx_funcpub_valconf_v1", null); return vc && Array.isArray(vc.itens) && vc.itens.length ? vc : null; })() }, p: P }; /* v279: valconf */
       var tx = JSON.stringify(D), hs = hashTx(tx);
       if (!forcar && lerLS(KH, "") === hs) return null;
       await rpc("func_pub_publicar", { p_dados: D });
@@ -38294,7 +38389,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "278", DATA = "23/12/2026";
+  var VER = "279", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
