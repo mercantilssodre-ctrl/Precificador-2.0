@@ -32716,7 +32716,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var box = $("nvEspaco"); if (!box) return;
     try {
       var man;
-      try { man = JSON.parse(await baixarArq("manifesto.json")); } catch (e) { if (e.nf) { box.innerHTML = "<b>📊 Espaço na nuvem</b><br><small>Nada enviado ainda. Livre: 1 GB.</small>"; return; } throw e; }
+      try { man = JSON.parse(await baixarArq("manifesto.json")); } catch (e) { if (e.nf) { box.innerHTML = "<b>📊 Espaço na nuvem</b><br><small>" + (((sessao() || {}).user && sessao().user.id === "0454b85c-10b6-4973-9ef7-6a95adb99db4") ? "Nada enviado ainda. Livre: 1 GB." : "Nada enviado ainda. O espaço de 1 GB é dividido com os outros mercados da mesma nuvem.") + "</small>"; return; } throw e; }
       var t = man.tamanhos;
       if (!t) {
         /* envio antigo, sem tamanhos: soma os arquivos da pasta */
@@ -32726,6 +32726,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var atual = (t.fotos || 0) + (t.dados || 0) + (t.notas || 0), ant = man.notasSoDrive != null ? 0 : (man.anterior || 0), usado = atual + ant, pct = function (b) { return Math.max(b > 0 ? 0.6 : 0, b / LIMITE * 100).toFixed(1) + "%"; };
       var porFoto = man.fotos ? (t.fotos || 0) / man.fotos : 35000, cabem = Math.max(0, Math.floor((LIMITE * 0.95 / 3 - atual) / (porFoto || 35000)));
       /* no próximo envio ficam 3 cópias por alguns minutos: a atual, a anterior e a nova */
+      var outra283 = !((sessao() || {}).user && sessao().user.id === "0454b85c-10b6-4973-9ef7-6a95adb99db4"); /* v283 */
       var pico = atual * 2, cor = pico > LIMITE * 0.85 ? "#ff6b6b" : pico > LIMITE * 0.6 ? "#ffd666" : "#35d07f";
       box.innerHTML = "<b>📊 Espaço na nuvem</b><div style='font-size:22px;font-weight:900;margin-top:6px;color:" + cor + "'>" + MB(usado) + " <small style='font-size:14px;color:#9fb6cc;font-weight:700'>de 1 GB usados</small></div>" +
         "<div class='nv-bar'><i style='width:" + pct(t.fotos) + ";background:#35d07f'></i><i style='width:" + pct(t.notas) + ";background:#4a8cff'></i><i style='width:" + pct(t.dados) + ";background:#ffc83d'></i>" + (ant ? "<i style='width:" + pct(ant) + ";background:#5b6b78'></i>" : "") + "</div>" +
@@ -32733,8 +32734,8 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         "<div class='nv-lin'><span><i class='nv-dot' style='background:#4a8cff'></i>📄 Notas e boletos (" + (man.notas || 0) + " · " + (man.boletos || 0) + ")</span><b>" + MB(t.notas || 0) + "</b></div>" +
         "<div class='nv-lin'><span><i class='nv-dot' style='background:#ffc83d'></i>📦 Dados (" + (man.produtos || 0).toLocaleString("pt-BR") + " produtos)</span><b>" + MB(t.dados || 0) + "</b></div>" +
         (ant ? "<div class='nv-lin'><span><i class='nv-dot' style='background:#5b6b78'></i>🛟 Cópia anterior (segurança)</span><b>" + MB(ant) + "</b></div>" : "") +
-        "<div class='nv-lin' style='margin-top:9px'><span>Livre</span><b>" + MB(Math.max(0, LIMITE - usado)) + "</b></div>" +
-        "<small style='display:block;margin-top:8px'>" + (pico > LIMITE * 0.85 ? "⚠️ Perto do limite: o envio precisa de espaço para mais uma cópia por alguns minutos. Me avise para liberarmos espaço." : "Ainda cabem cerca de <b>" + cabem.toLocaleString("pt-BR") + " fotos</b>. Último envio: " + quando(man.enviadoEm) + ".") + "</small>";
+        (outra283 ? "<small style='display:block;margin-top:9px;color:#ffd666'>⚠️ O espaço de 1 GB é <b>dividido</b> com os outros mercados da mesma nuvem (inclusive a Mercantil Sodré). Aqui aparece só o que <b>esta conta</b> usa.</small>" : "<div class='nv-lin' style='margin-top:9px'><span>Livre</span><b>" + MB(Math.max(0, LIMITE - usado)) + "</b></div>") + /* v283 */
+        "<small style='display:block;margin-top:8px'>" + (outra283 ? "Último envio: " + quando(man.enviadoEm) + "." : pico > LIMITE * 0.85 ? "⚠️ Perto do limite: o envio precisa de espaço para mais uma cópia por alguns minutos. Me avise para liberarmos espaço." : "Ainda cabem cerca de <b>" + cabem.toLocaleString("pt-BR") + " fotos</b>. Último envio: " + quando(man.enviadoEm) + ".") + "</small>";
     } catch (e) { box.innerHTML = "<b>📊 Espaço na nuvem</b><br><small>Não consegui ver agora (" + esc(traduz(e.message)) + ").</small>"; }
   }
 
@@ -33785,10 +33786,18 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     await api("POST", "rpc/caixa_registrar", {});
     if (s && s.user) gravarLS(KR, s.user.id);
   }
-  async function listar(n) { await registrar(); return (await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,resultado,aplicado_em&order=id.desc&limit=" + (n || 40))) || []; }
+  /* v283: destino por mercado. Nota sem destino = Mercantil Sodré (como sempre). Com destino "CX-XXXXXX" = só a conta com esse código. */
+  var SODRE_UID = "0454b85c-10b6-4973-9ef7-6a95adb99db4";
+  function meuUid() { var s = sessao(); return (s && s.user && s.user.id) || ""; }
+  function ehDaSodre() { return meuUid() === SODRE_UID; }
+  function meuCod() { var u = meuUid(); return u ? "CX-" + u.replace(/-/g, "").slice(0, 6).toUpperCase() : ""; }
+  function meu(x) { var d = String((x && x.destino) || "").trim().toUpperCase(); if (!d) return ehDaSodre(); if (ehDaSodre() && (d === "SODRE" || d === "SODRÉ")) return true; return d === meuCod(); }
+  function soMeus(l) { return (l || []).filter(meu); }
+  async function registrar2() { if (ehDaSodre()) return registrar(); try { await registrar(); } catch (e) {} }
+  async function listar(n) { await registrar2(); return soMeus(await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,resultado,aplicado_em,destino:dados->>destino&order=id.desc&limit=" + (n || 60))).slice(0, n || 40); }
   /* v220: a busca de 45 em 45 s traz só a lista (sem o PDF); a nota inteira é baixada na hora de lançar */
-  async function pendentes() { await registrar(); return (await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status&status=eq.novo&order=id.asc&limit=10")) || []; }
-  async function dados(id) { var r = await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,dados&id=eq." + id, null, null, 120000); return r && r[0]; }
+  async function pendentes() { await registrar2(); return soMeus(await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,destino:dados->>destino&status=eq.novo&order=id.asc&limit=30")).slice(0, 10); }
+  async function dados(id) { var r = await api("GET", "caixa_entrada?select=id,criado,tipo,titulo,valor,status,dados,destino:dados->>destino&id=eq." + id, null, null, 120000); return r && r[0] && meu(r[0]) ? r[0] : null; }
   async function marcarNuvem(id, status, resultado) {
     await api("PATCH", "caixa_entrada?id=eq." + id, { status: status, resultado: String(resultado || "").slice(0, 300), aplicado_em: new Date().toISOString() }, { Prefer: "return=minimal" });
   }
@@ -33984,7 +33993,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     } finally { ocupado = false; }
   }
   async function contar() {
-    try { var r = await api("GET", "caixa_entrada?select=id&status=in.(novo,espera)"); ultimaContagem = (r || []).length; } catch (e) {}
+    try { var r = await api("GET", "caixa_entrada?select=id,destino:dados->>destino&status=in.(novo,espera)"); ultimaContagem = soMeus(r).length; } catch (e) {}
     badge();
   }
 
@@ -34037,7 +34046,8 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var chave = '<button type="button" data-cx="chave" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 4px;padding:12px;border-radius:12px;border:1.5px solid ' + (lg ? "#22c55e" : "#475569") + ";background:" + (lg ? "#0f2a1c" : "#111827") + ';color:#e8edf5;text-align:left;font-family:inherit">' +
       '<span><b style="font-size:16px">' + (lg ? "🟢 RECEBENDO NOTAS" : "⚫ DESLIGADA") + '</b><br><span style="font-size:12.5px;color:#94a3b8;font-weight:400">' + (lg ? "O app confere a nuvem a cada 45 s. Toque para desligar (sábado, domingo…)." : "O app não procura notas e economiza bateria. As notas ficam guardadas na nuvem. Toque para ligar.") + "</span></span>" +
       '<span style="flex:none;width:52px;height:30px;border-radius:15px;background:' + (lg ? "#22c55e" : "#475569") + ';position:relative"><span style="position:absolute;top:3px;' + (lg ? "right:3px" : "left:3px") + ';width:24px;height:24px;border-radius:12px;background:#fff"></span></span></button>';
-    var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' + chave +
+    var mn283 = window.__mercadoNome ? window.__mercadoNome.mostra() : "", cod283 = ehDaSodre() ? "SODRÉ" : meuCod(); /* v283 */
+    var html = '<h3>📥 Caixa de entrada do Claude</h3><div class="it" style="display:block"><div>🏪 <b>' + esc(mn283) + '</b><br><span style="font-size:12.5px;color:#94a3b8">Código desta caixa:</span><br><b style="font:900 21px ui-monospace,monospace;letter-spacing:2px;color:#facc15">' + esc(cod283) + '</b><br><span style="font-size:12.5px;color:#94a3b8">' + (ehDaSodre() ? "Nota sem código também é desta caixa." : "Passe este código ao Claude (ou ao Muse) uma vez só. Só entram aqui as notas com este código.") + '</span></div></div><div class="sb">Notas, pedidos e pagamentos que o Claude preparou. Entram sozinhos com o app parado; as que têm ⏳ esperam você.</div>' + chave +
       (erro ? '<div class="it w"><div>⚠️ Não consegui falar com a nuvem.<div class="rs">' + esc(/caixa_entrada|42P01|PGRST/.test(erro) ? "A caixa de entrada ainda não foi criada no Supabase." : erro) + "</div></div></div>" : "") +
       (window.__funcDono ? window.__funcDono.bloco() : "") + (!erro && !lst.length ? '<div class="it"><div>Nada por aqui ainda.</div></div>' : "") + listaSeparada(lst, erro);
     var r = await folha(html, [["buscar", "🔄 BUSCAR AGORA", "az"], ["x", "FECHAR"]]);
@@ -34102,7 +34112,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   setInterval(vez, POLL);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(vez, 3000); });
 
-  window.__caixaClaude = { _api: api, abrir: abrir, buscar: buscar, motivos: motivos, _aplicar: aplicar, listar: function (n) { return listar(n || 8).then(function (l) { var f = feitos(); (l || []).forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } }); return l; }); }, conta: function () { return ultimaContagem; } };
+  window.__caixaClaude = { codigo: function () { return ehDaSodre() ? "SODRÉ" : meuCod(); }, ehDaSodre: ehDaSodre, _api: api, abrir: abrir, buscar: buscar, motivos: motivos, _aplicar: aplicar, listar: function (n) { return listar(n || 8).then(function (l) { var f = feitos(); (l || []).forEach(function (x) { if (x.status === "novo" && f[x.id]) { x.status = f[x.id].st; x.resultado = f[x.id].res; } }); return l; }); }, conta: function () { return ultimaContagem; } };
 })();
 </script>
 <script id="func-envios-dono">
@@ -38468,7 +38478,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "282", DATA = "23/12/2026";
+  var VER = "283", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
