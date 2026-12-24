@@ -34,7 +34,8 @@
 <main>
   <div class="box" id="box">
     <div class="logo">🧾</div>
-    <h1>Boletos · Mercantil Sodré</h1>
+    <h1 id="mnTit">Boletos · Mercantil Sodré</h1>
+    <script>/* v281: nome do mercado deste acesso */(function(){try{var n=JSON.parse(localStorage.getItem("sx_vis_mercado_nome")||"null");if(typeof n==="string"&&n.trim()){n=n.trim();document.getElementById("mnTit").textContent="Boletos · "+n;document.title="Boletos · "+n;}}catch(e){}})();</script>
     <p class="sub">Acesso só para visualizar os boletos.</p>
     <label for="cod">Código de acesso</label>
     <input id="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20">

@@ -40,6 +40,39 @@
   window.fetch = function (u) { var s = String(u && u.url || u || ""); if (/supabase\.co/i.test(s)) return Promise.reject(new Error("Nuvem ainda não liberada para este mercado")); return FET.apply(this, arguments); };
 })();
 </script>
+<script id="mercado-nome">/* v281 · vários mercados, etapa 2: nome de cada mercado. Guardado em sx_mercado_nome_v1 (vai para a nuvem da conta).
+   Aparelho que já tinha produtos antes da v281 recebe "Mercantil Sodré" uma vez só; conta nova começa sem nome e a ☁️ Nuvem pergunta. */
+(function () {
+  "use strict";
+  if (window.__mercadoNome) return;
+  var K = "sx_mercado_nome_v1", KM = "sx_mercado_nome_mig_v1", PAD = "Mercantil Sodré";
+  function lerJ(k) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return typeof v === "string" ? v.trim() : ""; } catch (e) { return ""; } }
+  function modo() { var c = document.documentElement.classList; return c.contains("func-on") || /[#&]func=/.test(location.hash || "") ? "func" : c.contains("modo-ver") || /[#&]ver=/.test(location.hash || "") ? "ver" : "dono"; }
+  function migrado() { try { return !!localStorage.getItem(KM); } catch (e) { return true; } }
+  function nome() {
+    var m = modo();
+    if (m === "func") return lerJ("sx_func_mercado_nome") || PAD;
+    if (m === "ver") return lerJ("sx_vis_mercado_nome") || PAD;
+    return lerJ(K) || (migrado() ? "" : PAD);
+  }
+  function mostra() { return nome() || "Meu mercado"; }
+  function titulo() { try { var m = modo(); if (m !== "dono") return; var t = mostra() + " — Precificador"; if (document.title !== t) document.title = t; } catch (e) {} }
+  function salvar(n) { n = String(n || "").replace(/\s+/g, " ").trim().slice(0, 60); if (!n) return false; try { localStorage.setItem(K, JSON.stringify(n)); localStorage.setItem(KM, "1"); } catch (e) { return false; } titulo(); return true; }
+  function guarda(qual, n) { n = String(n || "").trim(); if (!n) return; var k = qual === "ver" ? "sx_vis_mercado_nome" : "sx_func_mercado_nome"; try { if (lerJ(k) !== n) localStorage.setItem(k, JSON.stringify(n)); } catch (e) {} try { var tp = window.top; if (tp && tp !== window && tp.document) tp.document.title = (qual === "ver" ? "Boletos · " : "Preços · ") + n; } catch (e) {} }
+  /* uma vez só: aparelho que já tinha produtos é da Sodré; aparelho vazio é conta nova */
+  var tent = 0;
+  function migra() {
+    if (migrado() || modo() !== "dono") return;
+    var pronto = typeof window.v21Ready === "undefined" ? true : !!window.v21Ready;
+    try { pronto = pronto && (typeof v21Ready === "undefined" || !!v21Ready); } catch (e) {}
+    if (!pronto || !Array.isArray(window.db)) { if (++tent < 60) setTimeout(migra, 2000); return; }
+    try { if (window.db.length && !lerJ(K)) localStorage.setItem(K, JSON.stringify(PAD)); localStorage.setItem(KM, "1"); } catch (e) {}
+    titulo();
+  }
+  window.__mercadoNome = { nome: nome, mostra: mostra, salvar: salvar, guarda: guarda, PAD: PAD };
+  setTimeout(migra, 4000); setTimeout(titulo, 0); document.addEventListener("DOMContentLoaded", titulo);
+})();
+</script>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=natal">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=natal">
 <link rel="manifest" href="manifest.webmanifest">
@@ -28139,6 +28172,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (!d || !Array.isArray(d.p)) return;
     CAT = d.p.map(function (x) { return { nome: x.n, nomeFunc: x.nf || "", grupo: x.g || "", precoFixo: Number(x.p) || 0, raw: Number(x.t) || 0, codigo: (x.c && x.c[0]) || "", codigos: x.c || [], fotoK: x.f || "", pk: Number(x.k) || 0, pn: Number(x.kn) || 0, e: x.e != null ? Number(x.e) : null, ed: Number(x.ed) || 0, v: Array.isArray(x.v) ? x.v : [], vt: Number(x.vt) || 0, __pub: 1 }; });
     META = d.meta || {}; IDX = null;
+    try { if (META.mercado && window.__mercadoNome) window.__mercadoNome.guarda("func", META.mercado); } catch (e) {} /* v281 */
   }
   if (ligado()) document.documentElement.classList.add("func-on");
   async function hashPin(pin) {
@@ -28388,7 +28422,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (COD && !CAT) { sr.style.display = "none"; cx.innerHTML = '<div class="vz"><div style="font-size:54px">⏳</div><b>Carregando os preços…</b></div>'; return; }
     if (estado === "fora" || estado === "negado" || estado === "semgps") {
       sr.style.display = "none";
-      cx.innerHTML = '<div class="vz"><div style="font-size:60px">📍</div><b>Disponível só dentro do mercado</b>' + (estado === "fora" ? "Este aparelho mostra os preços apenas no Mercantil Sodré." : estado === "negado" ? "Permita a <b style=\"display:inline;font-size:14px\">localização</b> para o app nas configurações do navegador." : "Não consegui saber onde o aparelho está. Ligue a localização (GPS).") + '<button type="button" class="bt" data-f="tenta">🔄 TENTAR DE NOVO</button></div>';
+      cx.innerHTML = '<div class="vz"><div style="font-size:60px">📍</div><b>Disponível só dentro do mercado</b>' + (estado === "fora" ? "Este aparelho mostra os preços apenas no " + esc(window.__mercadoNome ? window.__mercadoNome.mostra() : "Mercantil Sodré") + "." : estado === "negado" ? "Permita a <b style=\"display:inline;font-size:14px\">localização</b> para o app nas configurações do navegador." : "Não consegui saber onde o aparelho está. Ligue a localização (GPS).") + '<button type="button" class="bt" data-f="tenta">🔄 TENTAR DE NOVO</button></div>';
       return;
     }
     if (aba === "valid" && !valCentral()) aba = "inicio";
@@ -28836,7 +28870,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var ROD = 150, H = TOP + RW.reduce(function (s, h) { return s + h + CG; }, 0) + 80 + ROD; cv.width = W; cv.height = H;
     c.fillStyle = "#e9edf3"; c.fillRect(0, 0, W, H);
     var gr = c.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, "#0b3d91"); gr.addColorStop(1, "#1d64d8"); c.fillStyle = gr; c.fillRect(0, 0, W, 120);
-    c.fillStyle = "#fff"; c.font = "900 46px Roboto,Arial,sans-serif"; c.fillText("🛒 Pedido · Mercantil Sodré", PAD, 66); c.font = "500 28px Roboto,Arial,sans-serif"; c.fillText(hoje() + (partes > 1 ? "   ·   folha " + parte + " de " + partes : ""), PAD, 104);
+    c.fillStyle = "#fff"; c.font = "900 46px Roboto,Arial,sans-serif"; c.fillText("🛒 Pedido · " + (window.__mercadoNome ? window.__mercadoNome.mostra() : "Mercantil Sodré"), PAD, 66); /* v281 */ c.font = "500 28px Roboto,Arial,sans-serif"; c.fillText(hoje() + (partes > 1 ? "   ·   folha " + parte + " de " + partes : ""), PAD, 104);
     c.fillStyle = "#f3f6fb"; c.fillRect(0, 120, W, VDH ? 110 : 70); c.fillStyle = "#223"; c.font = "500 30px Roboto,Arial,sans-serif"; c.fillText("Para: ", PAD, 166); var px = PAD + c.measureText("Para: ").width;
     c.fillStyle = "#0b3d91"; c.font = "900 30px Roboto,Arial,sans-serif"; var gt = quebra(c, g, W - px - 260, 1)[0]; c.fillText(gt, px, 166);
     c.textAlign = "right"; c.fillStyle = "#223"; c.font = "800 30px Roboto,Arial,sans-serif"; c.fillText(total + (total > 1 ? " produtos" : " produto"), W - PAD, 166); c.textAlign = "left";
@@ -31944,6 +31978,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
         var r = await rpcAnon("vis_ver", { p_codigo: COD });
         var dd = (r && r.dados) || [], me = dd.filter(function (z) { return z && z.meta; })[0];
         window.__visDados = dd.filter(function (z) { return z && !z.meta; }); window.__visLogos = (me && me.logos) || {};
+        try { if (me && me.mercado && window.__mercadoNome) window.__mercadoNome.guarda("ver", me.mercado); } catch (e) {} /* v281 */
         if (me && me.tema) { var t0 = "", gv = false; try { t0 = localStorage.getItem("sodreTemaVer") || "azul"; localStorage.setItem("sodreTemaVer", me.tema); gv = localStorage.getItem("sodreTemaVer") === me.tema; } catch (e) {} if (gv && t0 !== me.tema) { location.reload(); return; } }
         MV.nome = (r && r.nome) || ""; MV.atualizado = r && r.atualizado ? quando(r.atualizado) : "ainda não enviado";
         var e0 = $("visErro"); if (e0) e0.remove();
@@ -32010,7 +32045,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     var ks = Object.keys(fontes);
     for (var i = 0; i < ks.length; i++) { var m = await mini(fontes[ks[i]]); if (m) logos[ks[i]] = m; }
     var tm = "black"; try { tm = localStorage.getItem("sodreTema") === "azul" ? "azul" : "black"; } catch (e) {}
-    F.unshift({ id: "__meta", meta: true, tema: tm, logos: logos });
+    F.unshift({ id: "__meta", meta: true, tema: tm, logos: logos, mercado: window.__mercadoNome ? window.__mercadoNome.mostra() : "" }); /* v281: nome do mercado */
     return F;
   }
   var enviando = false;
@@ -32077,7 +32112,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       gravarLS(KA, "1");
       try { await publicar(true); } catch (er) {}
       var fmt = cod.replace(/(.{4})(?=.)/g, "$1-"), link = LINK + "#c=" + cod;
-      var txt = "Olá! Este é o seu acesso para ver os boletos da Mercantil Sodré (só visualização).\n\n1) Abra este link: " + link + "\n2) Se pedir, o código é: " + fmt + "\n\nNo iPhone: abra no Safari, toque em Compartilhar e em \"Adicionar à Tela de Início\".\nNo Android: no Chrome, toque nos 3 pontinhos e em \"Adicionar à tela inicial\".";
+      var mn281 = window.__mercadoNome ? window.__mercadoNome.mostra() : "Mercantil Sodré", txt = "Olá! Este é o seu acesso para ver os boletos " + (mn281 === "Mercantil Sodré" ? "da Mercantil Sodré" : "de " + mn281) + " (só visualização).\n\n1) Abra este link: " + link + "\n2) Se pedir, o código é: " + fmt + "\n\nNo iPhone: abra no Safari, toque em Compartilhar e em \"Adicionar à Tela de Início\".\nNo Android: no Chrome, toque nos 3 pontinhos e em \"Adicionar à tela inicial\".";
       painel("<p>✅ Acesso criado para <b>" + esc(nome) + "</b>.</p><p>Mande o link para a pessoa. <b>Anote o código agora</b>: por segurança ele só aparece esta vez.</p>" +
         '<div class="vp-cod">' + esc(fmt) + "</div>" +
         '<div class="vp-row"><button type="button" id="vpCop">📋 COPIAR MENSAGEM</button><a id="vpWa" href="https://wa.me/?text=' + encodeURIComponent(txt) + '" target="_blank" rel="noopener" style="text-decoration:none"><button type="button" class="ok" style="width:100%">📲 WHATSAPP</button></a></div>' +
@@ -32555,6 +32590,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   css.textContent = "#nvTela{position:fixed;inset:0;z-index:2147483600;background:#000;color:#e9edef;overflow:auto;font:15px/1.4 system-ui,sans-serif;padding:16px 16px 40px}" +
     "#nvTela .nv-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}#nvTela .nv-top b{font-size:19px}#nvTela .nv-x{background:none;border:1px solid #2a3942;color:#e9edef;border-radius:10px;width:40px;height:40px;font-size:18px}" +
     "#nvTela .nv-c{border:1px solid #1f3b5a;background:#06101e;border-radius:14px;padding:14px;margin-bottom:12px}#nvTela .nv-c small{color:#9fb6cc}" +
+    "#nvTela #nvNome{display:block;width:100%;box-sizing:border-box;margin-top:9px;padding:13px;border-radius:12px;border:1px solid #2a3942;background:#0a0f12;color:#e9edef;font:inherit;font-weight:800;font-size:16px}" + /* v281 */
     "#nvTela input{width:100%;box-sizing:border-box;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #2f5f9a;background:#05080b;color:#fff;font-size:16px;font-family:inherit}" +
     "#nvTela button.nv-b{display:block;width:100%;padding:14px;margin-top:9px;border-radius:12px;border:1px solid #2a3942;background:#0a0f12;color:#e9edef;font-weight:900;font-size:15px;font-family:inherit}" +
     "#nvTela button.nv-up{border-color:#35d07f;background:#0b2a17;color:#b8ffd5}#nvTela button.nv-dn{border-color:#4a8cff;background:#07193a;color:#cfe0ff}#nvTela button.nv-s{color:#ff9e9e;border-color:#5a2a2a}" +
@@ -32591,6 +32627,11 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<div class="nv-msg" id="nvMsg">' + esc(msg || "") + '</div></div>';
     } else {
       h += '<div class="nv-c">✅ Conectado como <b>' + esc(s.user.email || "") + '</b><br><small>Último envio deste aparelho: ' + quando(u.envio) + '<br>Último recebimento neste aparelho: ' + quando(u.baixa) + '</small></div>' +
+        (function () { var MN = window.__mercadoNome, n0 = MN ? MN.nome() : "", novo = !n0; /* v281: nome do mercado */
+          return '<div class="nv-c" id="nvNomeC" style="border-color:' + (novo ? "#f59e0b" : "#1f3b5a") + '"><b>🏪 ' + (novo ? "Qual é o nome do seu mercado?" : "Nome do mercado") + '</b>' +
+            '<input id="nvNome" type="text" maxlength="60" autocomplete="organization" placeholder="ex.: Mercadinho Bom Preço" value="' + esc(n0) + '">' +
+            '<button type="button" class="nv-b nv-up" data-a="nome">💾 ' + (novo ? "SALVAR" : "SALVAR NOME") + '</button>' +
+            '<small>' + (novo ? "Dá para mudar depois aqui mesmo, no cartão 🏪 Nome do mercado." : "Aparece no pedido, no app do funcionário e na tela de boletos. Vai junto para a nuvem e para os outros aparelhos desta conta.") + '</small></div>'; })() +
         '<div class="nv-c" id="nvAuto"' + (autoEstado().on ? ' style="border-color:#35d07f"' : '') + '>' + cartaoHtml() + '</div>' +
         '<div class="nv-c" id="nvEspaco"><b>📊 Espaço na nuvem</b><br><small>Calculando…</small></div>' +
         '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda TUDO de uma vez: produtos, fotos, estoque, pedidos a chegar, notas e boletos (use se quiser garantir). O automático já faz isso aos poucos.</small>' +
@@ -32609,6 +32650,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       var a = b.getAttribute("data-a");
       if (a === "x") { w.remove(); return; }
       if (a === "sair") { if (confirm("Sair da conta da nuvem neste aparelho?\nNada é apagado, nem aqui nem na nuvem.")) { localStorage.removeItem(KS); desenhar(); } return; }
+      if (a === "nome") { var ni = $("nvNome"), nv = ni ? ni.value : ""; if (!String(nv).trim()) { alert("Digite o nome do mercado."); return; } if (window.__mercadoNome && window.__mercadoNome.salvar(nv)) { desenhar("✅ Nome salvo: " + window.__mercadoNome.nome()); try { setTimeout(function () { tick(false); }, 1500); } catch (e) {} } return; } /* v281 */
       if (a === "auto") { ligar(!autoEstado().on); return; }
       if (a === "apsim") { if (confirm("Apagar também no outro aparelho o que foi apagado aqui?\n(Só apaga lá o que ninguém mexeu depois.)")) decidirApagar(true); return; }
       if (a === "apnao") { decidirApagar(false); return; }
@@ -34386,7 +34428,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       try { nf = await mandaFotos(forcar ? 400 : 150); } catch (e) {}
       if (nf) P = window.__modoFunc.catalogo(chaveFoto);
       var loc = lerLS(KL, null);
-      var cfr = lerLS(KCF, null), D = { meta: { loc: loc && loc.lat ? { lat: loc.lat, lng: loc.lng, raio: 100 } : null, conferir: cfr && Array.isArray(cfr.itens) && cfr.itens.length ? cfr : null, valconf: (function () { var vc = lerLS("sx_funcpub_valconf_v1", null); return vc && Array.isArray(vc.itens) && vc.itens.length ? vc : null; })() }, p: P }; /* v279: valconf */
+      var cfr = lerLS(KCF, null), D = { meta: { mercado: window.__mercadoNome ? window.__mercadoNome.mostra() : "", loc: loc && loc.lat ? { lat: loc.lat, lng: loc.lng, raio: 100 } : null, conferir: cfr && Array.isArray(cfr.itens) && cfr.itens.length ? cfr : null, valconf: (function () { var vc = lerLS("sx_funcpub_valconf_v1", null); return vc && Array.isArray(vc.itens) && vc.itens.length ? vc : null; })() }, p: P }; /* v279: valconf */
       var tx = JSON.stringify(D), hs = hashTx(tx);
       if (!forcar && lerLS(KH, "") === hs) return null;
       await rpc("func_pub_publicar", { p_dados: D });
@@ -38389,7 +38431,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "280", DATA = "23/12/2026";
+  var VER = "281", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
