@@ -53,10 +53,17 @@
     var m = modo();
     if (m === "func") return lerJ("sx_func_mercado_nome") || PAD;
     if (m === "ver") return lerJ("sx_vis_mercado_nome") || PAD;
-    return lerJ(K) || (migrado() ? "" : PAD);
+    return lerJ(K) || (migrado() ? "" : (temSodre() ? PAD : "")); /* v282: aparelho zerado não é Sodré */
   }
   function mostra() { return nome() || "Meu mercado"; }
-  function titulo() { try { var m = modo(); if (m !== "dono") return; var t = mostra() + " — Precificador"; if (document.title !== t) document.title = t; } catch (e) {} }
+  /* v282: logo da tela de entrada (data URL JPEG) e se este aparelho é da Mercantil Sodré */
+  var KL = "sx_mercado_logo_v1";
+  function logo() { if (modo() !== "dono") return ""; try { var v = JSON.parse(localStorage.getItem(KL) || "null"); return typeof v === "string" && v.indexOf("data:image/") === 0 ? v : ""; } catch (e) { return ""; } }
+  function temSodre() { try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i) || ""; if (k.indexOf("sodre_catalogo_v21_") === 0) return true; } } catch (e) {} return false; }
+  function ehSodre() { var m = modo(); if (m !== "dono") return nome() === PAD; var n = lerJ(K); if (n) return n === PAD; return migrado() ? false : temSodre(); }
+  function poeLogo(url) { try { if (url) localStorage.setItem(KL, JSON.stringify(url)); else localStorage.removeItem(KL); localStorage.setItem("sx_mercado_logo_em_v1", JSON.stringify(Date.now())); return true; } catch (e) { return false; } }
+  function topo() { try { var h = document.querySelector(".top-info h1"); var t = nome() || "Precificador"; if (h && h.textContent !== t) h.textContent = t; } catch (e) {} }
+  function titulo() { try { var m = modo(); if (m !== "dono") return; var n = nome(), t = n ? n + " — Precificador" : "Precificador"; if (document.title !== t) document.title = t; topo(); } catch (e) {} }
   function salvar(n) { n = String(n || "").replace(/\s+/g, " ").trim().slice(0, 60); if (!n) return false; try { localStorage.setItem(K, JSON.stringify(n)); localStorage.setItem(KM, "1"); } catch (e) { return false; } titulo(); return true; }
   function guarda(qual, n) { n = String(n || "").trim(); if (!n) return; var k = qual === "ver" ? "sx_vis_mercado_nome" : "sx_func_mercado_nome"; try { if (lerJ(k) !== n) localStorage.setItem(k, JSON.stringify(n)); } catch (e) {} try { var tp = window.top; if (tp && tp !== window && tp.document) tp.document.title = (qual === "ver" ? "Boletos · " : "Preços · ") + n; } catch (e) {} }
   /* uma vez só: aparelho que já tinha produtos é da Sodré; aparelho vazio é conta nova */
@@ -69,7 +76,7 @@
     try { if (window.db.length && !lerJ(K)) localStorage.setItem(K, JSON.stringify(PAD)); localStorage.setItem(KM, "1"); } catch (e) {}
     titulo();
   }
-  window.__mercadoNome = { nome: nome, mostra: mostra, salvar: salvar, guarda: guarda, PAD: PAD };
+  window.__mercadoNome = { nome: nome, mostra: mostra, salvar: salvar, guarda: guarda, PAD: PAD, logo: logo, poeLogo: poeLogo, ehSodre: ehSodre, topo: topo };
   setTimeout(migra, 4000); setTimeout(titulo, 0); document.addEventListener("DOMContentLoaded", titulo);
 })();
 </script>
@@ -3618,6 +3625,23 @@ html body #groupImagePanel .group-hero,html body .group-hero{padding:6px 5px!imp
         <div class="sp-txt" id="spVer" style="font-size:13px;color:#93c5fd;font-weight:800;min-height:18px"></div>
       </div>
     </div>
+    <script id="splash-v282">/* v282: tela de entrada por mercado: logo da Sodré só na Sodré; logo do mercado se tiver; senão o Precificador geral */
+      (function () {
+        try {
+          var MN = window.__mercadoNome; if (!MN) return;
+          var w = document.querySelector("#splashV193 .sp-wrap"); if (!w) return;
+          var lg = MN.logo();
+          if (lg) { var im = w.querySelector("img"); if (im) { im.src = lg; im.alt = MN.nome() || "Logo do mercado"; } return; }
+          if (MN.ehSodre()) return;
+          var n = MN.nome();
+          w.style.borderRadius = "34px";
+          w.innerHTML = '<img src="icon-512.png?v=natal" alt="Precificador" style="height:min(30vh,240px);width:auto">';
+          var t = document.createElement("div"); t.style.cssText = "color:#fff;font-size:30px;font-weight:900;margin-top:-4px";
+          t.textContent = "Precificador"; w.parentNode.insertBefore(t, w.nextSibling);
+          if (n) { var m = document.createElement("div"); m.style.cssText = "color:#93c5fd;font-size:16px;font-weight:800;margin-top:-10px"; m.textContent = "🏪 " + n; t.parentNode.insertBefore(m, t.nextSibling); }
+        } catch (e) {}
+      })();
+    </script>
     <script id="splash-v193-js">
       (function () {
         var done = false;
@@ -3782,7 +3806,7 @@ html body #groupImagePanel .group-hero,html body .group-hero{padding:6px 5px!imp
       >
       <div class="simple-top">
         <div class="top-info">
-          <h1>Mercantil Sodré</h1>
+          <h1>Mercantil Sodré</h1><script>/* v282 */try{window.__mercadoNome&&window.__mercadoNome.topo()}catch(e){}</script>
           <div class="top-sub">
             Precificador de produtos
           </div>
@@ -24657,7 +24681,7 @@ window.__boleto = __boleto;
   }
   function texto(g, itens) {
     var d = new Date().toLocaleDateString("pt-BR");
-    return "Olá! Segue o pedido do *Mercantil Sodré* (" + d + "):\n\n" + itens.map(function (it) { return "• " + nf(it.qtd) + " " + UN[it.un] + " — " + it.nome; }).join("\n") + "\n\nObrigado!";
+    return "Olá! Segue o pedido do *" + (window.__mercadoNome ? window.__mercadoNome.mostra() : "Mercantil Sodré") + "* (" + d + "):\n\n" + itens.map(function (it) { return "• " + nf(it.qtd) + " " + UN[it.un] + " — " + it.nome; }).join("\n") + "\n\nObrigado!";
   }
   /* bloco de notas: a mensagem aparece pronta e você edita à vontade antes de enviar para quem quiser */
   function itensDe(g) { return g ? L.itens.filter(function (it) { return it.grupo === g; }) : L.itens.slice(); }
@@ -28543,7 +28567,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function abrirTela() {
     if ($("fnTela")) return;
     var w = document.createElement("div"); w.id = "fnTela";
-    w.innerHTML = '<div class="tp"><b>Mercantil Sodré</b><div class="bs">' + (COD ? '<button type="button" class="lk at" data-f="atualiza">🔄 ATUALIZAR</button>' : "") + '<button type="button" class="lk" data-f="sair">🔒 Funcionário</button></div></div><div class="au"></div><div class="cx"></div>' +
+    w.innerHTML = '<div class="tp"><b>' + esc(window.__mercadoNome ? window.__mercadoNome.mostra() : "Mercantil Sodré") + '</b><div class="bs">' + (COD ? '<button type="button" class="lk at" data-f="atualiza">🔄 ATUALIZAR</button>' : "") + '<button type="button" class="lk" data-f="sair">🔒 Funcionário</button></div></div><div class="au"></div><div class="cx"></div>' +
       '<div class="sr"><input type="search" placeholder="🔍 Pesquisar produto ou código" autocomplete="off"><button type="button" data-f="scan">▦</button></div><div class="nv"></div>';
     document.body.appendChild(w);
     var inp = w.querySelector(".sr input"), t = 0;
@@ -32631,7 +32655,13 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
           return '<div class="nv-c" id="nvNomeC" style="border-color:' + (novo ? "#f59e0b" : "#1f3b5a") + '"><b>🏪 ' + (novo ? "Qual é o nome do seu mercado?" : "Nome do mercado") + '</b>' +
             '<input id="nvNome" type="text" maxlength="60" autocomplete="organization" placeholder="ex.: Mercadinho Bom Preço" value="' + esc(n0) + '">' +
             '<button type="button" class="nv-b nv-up" data-a="nome">💾 ' + (novo ? "SALVAR" : "SALVAR NOME") + '</button>' +
-            '<small>' + (novo ? "Dá para mudar depois aqui mesmo, no cartão 🏪 Nome do mercado." : "Aparece no pedido, no app do funcionário e na tela de boletos. Vai junto para a nuvem e para os outros aparelhos desta conta.") + '</small></div>'; })() +
+            '<small>' + (novo ? "Dá para mudar depois aqui mesmo, no cartão 🏪 Nome do mercado." : "Aparece no pedido, no app do funcionário e na tela de boletos. Vai junto para a nuvem e para os outros aparelhos desta conta.") + '</small>' +
+            (function () { var lg = MN && MN.logo ? MN.logo() : ""; /* v282: logo da tela de entrada */
+              return '<div style="margin-top:14px;padding-top:12px;border-top:1px solid #1f3b5a"><b>🖼️ Logo da tela de entrada</b><br>' +
+                (lg ? '<img src="' + lg + '" alt="Logo" style="display:block;max-height:150px;max-width:100%;border-radius:12px;margin:8px 0">' : '<small>' + (MN && MN.ehSodre && MN.ehSodre() ? "Nenhum logo escolhido: aparece o logo da Mercantil Sodré." : "Nenhum logo ainda: aparece o Precificador.") + '</small>') +
+                '<button type="button" class="nv-b" data-a="logo">🖼️ ' + (lg ? "TROCAR LOGO DO MERCADO" : "COLOCAR LOGO DO MERCADO") + '</button>' +
+                (lg ? '<button type="button" class="nv-b" data-a="tirarlogo">🗑️ TIRAR LOGO</button>' : "") + '</div>'; })() +
+            '</div>'; })() +
         '<div class="nv-c" id="nvAuto"' + (autoEstado().on ? ' style="border-color:#35d07f"' : '') + '>' + cartaoHtml() + '</div>' +
         '<div class="nv-c" id="nvEspaco"><b>📊 Espaço na nuvem</b><br><small>Calculando…</small></div>' +
         '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda TUDO de uma vez: produtos, fotos, estoque, pedidos a chegar, notas e boletos (use se quiser garantir). O automático já faz isso aos poucos.</small>' +
@@ -32651,6 +32681,13 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (a === "x") { w.remove(); return; }
       if (a === "sair") { if (confirm("Sair da conta da nuvem neste aparelho?\nNada é apagado, nem aqui nem na nuvem.")) { localStorage.removeItem(KS); desenhar(); } return; }
       if (a === "nome") { var ni = $("nvNome"), nv = ni ? ni.value : ""; if (!String(nv).trim()) { alert("Digite o nome do mercado."); return; } if (window.__mercadoNome && window.__mercadoNome.salvar(nv)) { desenhar("✅ Nome salvo: " + window.__mercadoNome.nome()); try { setTimeout(function () { tick(false); }, 1500); } catch (e) {} } return; } /* v281 */
+      if (a === "logo") { /* v282 */
+        var fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*";
+        fi.onchange = function () { var f = fi.files && fi.files[0]; if (!f) return; var rd = new FileReader();
+          rd.onload = function () { var im = new Image(); im.onload = function () { try { var H = Math.min(1000, im.height), W = Math.round(im.width * H / im.height); if (W > 760) { W = 760; H = Math.round(im.height * W / im.width); } var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var cx = cv.getContext("2d"); cx.fillStyle = "#000"; cx.fillRect(0, 0, W, H); cx.drawImage(im, 0, 0, W, H); var url = cv.toDataURL("image/jpeg", 0.85); if (window.__mercadoNome && window.__mercadoNome.poeLogo(url)) { desenhar("✅ Logo salvo. Feche e abra o app para ver na entrada."); try { setTimeout(function () { tick(false); }, 1500); } catch (e) {} } else alert("Não consegui guardar o logo. Tente uma imagem menor."); } catch (er) { alert("Não consegui ler essa imagem."); } }; im.onerror = function () { alert("Não consegui ler essa imagem."); }; im.src = rd.result; };
+          rd.readAsDataURL(f); };
+        fi.click(); return; }
+      if (a === "tirarlogo") { if (!confirm("Tirar o logo da tela de entrada?")) return; if (window.__mercadoNome) window.__mercadoNome.poeLogo(""); desenhar("✅ Logo tirado."); try { setTimeout(function () { tick(false); }, 1500); } catch (e) {} return; }
       if (a === "auto") { ligar(!autoEstado().on); return; }
       if (a === "apsim") { if (confirm("Apagar também no outro aparelho o que foi apagado aqui?\n(Só apaga lá o que ninguém mexeu depois.)")) decidirApagar(true); return; }
       if (a === "apnao") { decidirApagar(false); return; }
@@ -38431,7 +38468,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "281", DATA = "23/12/2026";
+  var VER = "282", DATA = "23/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
