@@ -23154,7 +23154,10 @@ window.__boleto = __boleto;
   function mesmoNumero(a, b) { /* v286 */
     if (Math.round((Number(a.valor) || 0) * 100) !== Math.round((Number(b.valor) || 0) * 100)) return false;
     if (difereDoc(a, b)) return false;
-    return ["linha", "barras", "docNum", "nossoNumero"].some(function (k) { var x = soDig(a[k]), y = soDig(b[k]); return x.length >= 4 && x === y; });
+    if (["linha", "barras", "docNum", "nossoNumero"].some(function (k) { var x = soDig(a[k]), y = soDig(b[k]); return x.length >= 4 && x === y; })) return true;
+    /* v287: mesma nota + mesma parcela + mesmo valor + vencimento perto = mesmo boleto (ex.: o da Agenda e o da nota com nome de empresa diferente) */
+    var na = soDig(a.notaNum), nb = soDig(b.notaNum), pa = String(a.parcela || "").replace(/\s/g, ""), pb = String(b.parcela || "").replace(/\s/g, "");
+    return na.length >= 4 && na === nb && pa && pa === pb && a.vencimento && b.vencimento && Math.abs(diasEntre(a.vencimento, b.vencimento)) <= 3;
   }
   async function importarAgenda(itens) {
     var atuais = await todos(), porId = {}, novos = 0, atual = 0, mantidos = 0, lote = [], arqs = {}, usados = {}; /* v200c: um boleto que já existe só recebe UM boleto parecido por vez */
@@ -38725,7 +38728,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "286", DATA = "24/12/2026";
+  var VER = "287", DATA = "24/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
