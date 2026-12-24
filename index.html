@@ -20648,7 +20648,7 @@ body.tab-busca #homeCatalogSummary{display:none!important}
         if(!ui||!ui.box.classList.contains('open')||net.__code!==code)return;
         if(!r){net.innerHTML='🌐 Não achei este código nos bancos de produtos da internet.';if(foto)lerNomeEtiqueta(foto,net,function(nm){achado=nm?{nome:String(nm).toUpperCase().trim(),img:''}:null});return}
         achado=r;
-        net.innerHTML='<div style="display:flex;gap:10px;align-items:center">'+(r.img?'<img src="'+r.img+'" alt="" referrerpolicy="no-referrer" style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;flex:0 0 auto">':'')+'<div style="flex:1;min-width:0"><small style="opacity:.8">🌐 ENCONTRADO NA INTERNET</small><br><b style="font-size:15px;color:#fff">'+String(r.nome).replace(/[<>&]/g,'')+'</b></div></div><small style="display:block;margin-top:6px;opacity:.8">Toque em CADASTRAR para criar com esse nome'+(r.img?' e foto':'')+'. Se o produto já existe no app com outro nome, procure abaixo para ligar o código.</small>';
+        net.innerHTML='<div style="display:flex;gap:10px;align-items:center">'+(r.img?'<img src="'+r.img+'" alt="" referrerpolicy="no-referrer" style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;flex:0 0 auto">':'')+'<div style="flex:1;min-width:0"><small style="opacity:.8">'+(r.banco?'📦 ACHADO NO BANCO COMUM':'🌐 ENCONTRADO NA INTERNET')+'</small><br><b style="font-size:15px;color:#fff">'+String(r.nome).replace(/[<>&]/g,'')+'</b></div></div><small style="display:block;margin-top:6px;opacity:.8">Toque em CADASTRAR para criar com esse nome'+(r.img?' e foto':'')+'. Se o produto já existe no app com outro nome, procure abaixo para ligar o código.</small>';
         if(!u.inp.value){var pal=r.nome.split(' ').filter(function(w){return w.length>2&&!/^\d/.test(w)}).slice(0,2).join(' ');if(pal){u.inp.value=pal;try{u.inp.oninput&&u.inp.oninput()}catch(e){}}}
       },function(){net.textContent='🌐 Não consegui consultar a internet agora.';if(foto)lerNomeEtiqueta(foto,net,function(nm){achado=nm?{nome:String(nm).toUpperCase().trim(),img:''}:null})});
     }else{net.textContent='🌐 Sem internet: não dá para buscar o nome na internet.';if(foto)lerNomeEtiqueta(foto,net,function(nm){achado=nm?{nome:String(nm).toUpperCase().trim(),img:''}:null})}
@@ -31131,7 +31131,8 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
       (L.complementoDe ? '<div class="g" style="background:#1e1b4b;border-color:#818cf8;color:#c7d2fe">➕ COMPLEMENTO DA NF ' + esc(L.complementoDe.notaNum || "") + '<b style="font-size:15px">' + (origemComplemento(L) ? "Os produtos entram ligados à mesma nota 📎 (já lançada). Nada da nota antiga muda." : "⚠️ Não achei a NF " + esc(L.complementoDe.notaNum || "") + " neste aparelho: os produtos entram com a nota deste arquivo.") + "</b></div>" : "") +
       '<div class="sec">📦 PRODUTOS (' + A.length + ")</div>" +
       A.map(function (x) {
-        var var_ = x.novo ? '<span class="tg nv">NOVO' + (x.outro ? " neste grupo" : " · sem foto") + "</span>" + (x.outro ? ' <span class="eq">(já existe em ' + esc(x.outro) + ")</span>" : "")
+        var bc_ = false; try { bc_ = !!(window.__bancoComum && window.__bancoComum.temJa(x.it.ean || x.it.codigo || x.it.gtin)); } catch (e) {} /* v284 */
+        var var_ = x.novo ? '<span class="tg nv">NOVO' + (x.outro ? " neste grupo" : bc_ ? "" : " · sem foto") + "</span>" + (x.outro ? ' <span class="eq">(já existe em ' + esc(x.outro) + ")</span>" : bc_ ? ' <span class="eq">📦 foto do banco comum</span>' : "")
           : '<span class="tg at">ATUALIZA</span> ' + (x.pct == null ? "" : Math.abs(x.pct) < 0.5 ? '<span class="eq">= mesmo preço da última</span>' : x.pct > 0 ? '<span class="' + (x.pct > 25 ? "up" : "eq") + '">▲ +' + Math.round(x.pct * 10) / 10 + "% (antes " + R(x.u0) + ")</span>" : '<span class="dn">▼ ' + Math.round(x.pct * 10) / 10 + "% (antes " + R(x.u0) + ")</span>");
         return '<div class="it"><div><b>' + esc(x.it.nome) + "</b><br>" + Q(x.it.qtd) + " · " + R(x.u1) + " cada<br>" + var_ + '</div><div class="v">' + R(x.it.total) + "</div></div>";
       }).join("") +
@@ -31190,9 +31191,10 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     for (var j = 0; j < 30 && f; j++) { await espera(250); if (novos.every(function (r) { return r.notaId; })) break; }
     if (CO) { novos.forEach(function (r) { r.notaId = CO.notaId; r.notaNum = CO.notaNum; r.complementoDe = CO.notaNum; }); try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
     var nc = 0; try { nc = gravarEans(L); } catch (e) {}
+    var nfb = 0; try { if (window.__bancoComum) nfb = await window.__bancoComum.fotosNota(L); } catch (e) {} /* v284 */
     try { if (window.__memFornec) { (L.itens || []).forEach(function (it) { if (it && !it.__naoAprender && (it.nomeNota || it.codigo || it.cProd)) window.__memFornec.aprender(L.grupo, it.nomeNota, it.codigo || it.cProd, it.nome); }); window.__memFornec.gravarJa(); } } catch (eM) {}
     var nb = 0; if (ag.length && window.__agendaImportar) { var ri = await window.__agendaImportar(ag); nb = ri.novos + ri.atualizados + ri.juntados; try { if (window.__agendaDados && window.__agendaDados.limparCache) window.__agendaDados.limparCache(); } catch (e) {} try { if (window.__bxTela) window.__bxTela.badge(); } catch (e) {} }
-    return { produtos: novos.length, nota: novos.some(function (r) { return r.notaId; }), boletos: nb, codigos: nc };
+    return { produtos: novos.length, nota: novos.some(function (r) { return r.notaId; }), boletos: nb, codigos: nc, fotosBanco: nfb };
   }
   /* v254: 🧠 a memória confere a nota que chegou (Muse/Claude) antes de salvar */
   async function conferirMemoria(L) {
@@ -31258,13 +31260,14 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     if (window.__pedidoChegar) { try { PC = await window.__pedidoChegar.conferir(L); } catch (e) { PC = null; } if (PC && PC.acao === "cancelar") { await folha('<div class="fim inf"><h3 style="color:#93c5fd">Cancelado</h3>Nada foi salvo.</div>', [["x", "FECHAR", "one"]]); return; } }
     try { if ((await conferirMemoria(L)) === "cancelar") { await folha('<div class="fim inf"><h3 style="color:#93c5fd">Cancelado</h3>Nada foi salvo.</div>', [["x", "FECHAR", "one"]]); return; } } catch (eM) {}
     var A = analisar(L);
+    try { if (window.__bancoComum) await Promise.race([window.__bancoComum.preparar(L.itens), espera(15000)]); } catch (e) {} /* v284: baixa as fotos do banco comum antes de mostrar */
     if ((await conferencia(L, A, ag)) !== "sim") { await folha('<div class="fim inf"><h3 style="color:#93c5fd">Cancelado</h3>Nada foi salvo.</div>', [["x", "FECHAR", "one"]]); return; }
     var r;
     try { r = await lancar(L, ag); } catch (e) { await folha('<div class="fim er"><h3>⛔ Não consegui lançar</h3>' + esc(e && e.message || e) + "<br>Confira o grupo antes de tentar de novo.</div>", [["x", "FECHAR", "one"]]); return; }
     marcar(L.id || ("nf" + L.notaNum + "|" + L.grupo));
     var recebeu = false; if (PC && PC.acao === "confirmar" && window.__pedidoChegar) { try { window.__pedidoChegar.recebido(PC.id, L, PC.difs); recebeu = true; } catch (e) {} }
     var lr = $("lrPainel"); if (lr) lr.remove();
-    await folha('<div class="fim ok"><h3 style="color:#4ade80">✅ Tudo salvo</h3>📦 ' + r.produtos + (r.produtos === 1 ? " produto" : " produtos") + " no grupo <b>" + esc(L.grupo) + "</b><br>" + (r.nota ? "📎 Nota " + esc(L.notaNum) + " anexada aos produtos<br>" : "") + (r.boletos ? "🧾 " + r.boletos + (r.boletos === 1 ? " boleto" : " boletos") + " em Boletos" + (ag[0] && (ag[0].boleto || ag[0]).vencimento ? " (vence " + esc(br((ag[0].boleto || ag[0]).vencimento)) + ")" : "") + "<br>🔗 Link do Drive ligado<br>🆕 Aparece em <b>Lançados recentes → Hoje</b><br>" : "") + (r.codigos ? "🏷️ Código de barras salvo em " + r.codigos + (r.codigos === 1 ? " produto" : " produtos") + "<br>" : "") + (recebeu ? "📥 Pedido marcado como <b>🟢 RECEBIDO</b><br>" : "") + '<span style="color:#94a3b8;font-size:13px">Nada foi apagado.</span></div>', [["x", "FECHAR", "one"]]);
+    await folha('<div class="fim ok"><h3 style="color:#4ade80">✅ Tudo salvo</h3>📦 ' + r.produtos + (r.produtos === 1 ? " produto" : " produtos") + " no grupo <b>" + esc(L.grupo) + "</b><br>" + (r.nota ? "📎 Nota " + esc(L.notaNum) + " anexada aos produtos<br>" : "") + (r.boletos ? "🧾 " + r.boletos + (r.boletos === 1 ? " boleto" : " boletos") + " em Boletos" + (ag[0] && (ag[0].boleto || ag[0]).vencimento ? " (vence " + esc(br((ag[0].boleto || ag[0]).vencimento)) + ")" : "") + "<br>🔗 Link do Drive ligado<br>🆕 Aparece em <b>Lançados recentes → Hoje</b><br>" : "") + (r.fotosBanco ? "📦 " + r.fotosBanco + (r.fotosBanco === 1 ? " produto ganhou foto" : " produtos ganharam foto") + " do banco comum<br>" : "") + (r.codigos ? "🏷️ Código de barras salvo em " + r.codigos + (r.codigos === 1 ? " produto" : " produtos") + "<br>" : "") + (recebeu ? "📥 Pedido marcado como <b>🟢 RECEBIDO</b><br>" : "") + '<span style="color:#94a3b8;font-size:13px">Nada foi apagado.</span></div>', [["x", "FECHAR", "one"]]);
   }
   window.__notaCompletaProcessar = processar;
 
@@ -32662,6 +32665,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
                 '<button type="button" class="nv-b" data-a="logo">🖼️ ' + (lg ? "TROCAR LOGO DO MERCADO" : "COLOCAR LOGO DO MERCADO") + '</button>' +
                 (lg ? '<button type="button" class="nv-b" data-a="tirarlogo">🗑️ TIRAR LOGO</button>' : "") + '</div>'; })() +
             '</div>'; })() +
+        '<div class="nv-c" id="nvBanco" style="display:none"></div>' + /* v284: 📦 Banco comum */
         '<div class="nv-c" id="nvAuto"' + (autoEstado().on ? ' style="border-color:#35d07f"' : '') + '>' + cartaoHtml() + '</div>' +
         '<div class="nv-c" id="nvEspaco"><b>📊 Espaço na nuvem</b><br><small>Calculando…</small></div>' +
         '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda TUDO de uma vez: produtos, fotos, estoque, pedidos a chegar, notas e boletos (use se quiser garantir). O automático já faz isso aos poucos.</small>' +
@@ -32674,13 +32678,13 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<button type="button" class="nv-b nv-s" data-a="sair">SAIR DA CONTA NESTE APARELHO</button>';
     }
     w.innerHTML = h;
-    if (s) { espaco(); drvFaltaCartao(); peqCartao(); }
+    if (s) { espaco(); drvFaltaCartao(); peqCartao(); try { if (window.__bancoComum) window.__bancoComum.cartao(); } catch (e) {} }
     w.onclick = function (e) {
       var b = e.target.closest("[data-a]"); if (!b) return;
       var a = b.getAttribute("data-a");
       if (a === "x") { w.remove(); return; }
       if (a === "sair") { if (confirm("Sair da conta da nuvem neste aparelho?\nNada é apagado, nem aqui nem na nuvem.")) { localStorage.removeItem(KS); desenhar(); } return; }
-      if (a === "nome") { var ni = $("nvNome"), nv = ni ? ni.value : ""; if (!String(nv).trim()) { alert("Digite o nome do mercado."); return; } if (window.__mercadoNome && window.__mercadoNome.salvar(nv)) { desenhar("✅ Nome salvo: " + window.__mercadoNome.nome()); try { setTimeout(function () { tick(false); }, 1500); } catch (e) {} } return; } /* v281 */
+      if (a === "nome") { var ni = $("nvNome"), nv = ni ? ni.value : ""; if (!String(nv).trim()) { alert("Digite o nome do mercado."); return; } if (window.__mercadoNome && window.__mercadoNome.salvar(nv)) { desenhar("✅ Nome salvo: " + window.__mercadoNome.nome()); try { if (window.__bancoComum) setTimeout(function () { window.__bancoComum.resumo(true); }, 4000); } catch (e) {} try { setTimeout(function () { tick(false); }, 1500); } catch (e) {} } return; } /* v281 */
       if (a === "logo") { /* v282 */
         var fi = document.createElement("input"); fi.type = "file"; fi.accept = "image/*";
         fi.onchange = function () { var f = fi.files && fi.files[0]; if (!f) return; var rd = new FileReader();
@@ -33721,7 +33725,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   }
   var n0 = 0; (function t() { instalar(); if (!$("nuvemMenuBtn") && ++n0 < 70) setTimeout(t, 500); })();
 
-  window.__nuvem = { abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _aplicarNotas: aplicarNotas, _pacotesProdutos: pacotesProdutos, _auto: { tick: function (f) { return tick(f); }, CFG: CFG, ligar: ligar, base: function () { return BASE; }, estado: autoEstado, decidir: decidirApagar },
+  window.__nuvem = { _req: req, _sessao: sessao, abrir: abrir, enviar: enviar, baixar: baixar, _juntarExtras: juntarExtras, _aplicarNotas: aplicarNotas, _pacotesProdutos: pacotesProdutos, _auto: { tick: function (f) { return tick(f); }, CFG: CFG, ligar: ligar, base: function () { return BASE; }, estado: autoEstado, decidir: decidirApagar },
     /* a agenda chama estes nomes (eram da nuvem antiga do Google Drive) */
     agendaSalvou: function () { ultDiff = ""; setTimeout(function () { tick(false); }, 1500); },
     dados: function () { return Promise.reject(new Error("Este arquivo está guardado no Google Drive. Abra pelo botão 📂 DRIVE do boleto.")); },
@@ -38475,10 +38479,234 @@ html.cx190-on body{overflow:hidden!important}
   window.__nch = { cartoes: cartoes, abrir: abrir, lista: function () { return lista(); }, herda: herda, vaiPara: vaiPara };
 })();
 </script>
+<script id="banco-comum-v284">
+/* ===== v284: 📦 Banco comum (etapa 4) e 🛰️ resumo para o Painel dos mercados
+   - A conta da Sodré manda para a nuvem (pasta comum/) só CÓDIGO DE BARRAS + NOME + FOTO PEQUENA.
+     Nunca vai preço, custo, fornecedor, nota, boleto, validade ou lote.
+   - As outras contas só LEEM: nota com código ganha a foto; câmera preenche nome e foto; botão 📥 PUXAR FOTOS.
+     Só coloca foto onde não tem. Não muda nome, preço nem nada que o mercado já fez.
+   - Toda conta manda um resumo.json pequeno (nome, logo, produtos com preço, boletos em aberto) para o Painel do administrador.
+   Não redesenha a tela sozinho (sem vigia). ===== */
+(function () {
+  "use strict";
+  if (window.__bancoComum) return;
+  var SODRE = "0454b85c-10b6-4973-9ef7-6a95adb99db4", BK = "backups", PASTA = "comum/";
+  var KM = "banco_comum_meta_v1", KR = "painel_resumo_ult_v1";
+  function N() { return window.__nuvem || {}; }
+  function ses() { try { return JSON.parse(localStorage.getItem("sx_nuvem_sessao_v1") || "null"); } catch (e) { return null; } }
+  function uid() { var s = ses(); return (s && s.user && s.user.id) || ""; }
+  function ehSodre() { return uid() === SODRE; }
+  function DB() { return Array.isArray(window.db) ? window.db : []; }
+  function dig(c) { return String(c == null ? "" : c).replace(/\D/g, ""); }
+  function gtin(c) { c = dig(c); if (!/^(\d{8}|\d{12,14})$/.test(c) || /^0+$/.test(c)) return ""; var n = c.length, s = 0; for (var i = 0; i < n - 1; i++) s += Number(c.charAt(n - 2 - i)) * (i % 2 === 0 ? 3 : 1); return (10 - s % 10) % 10 === Number(c.charAt(n - 1)) ? c : ""; }
+  function variantes(c) { c = gtin(c); if (!c) return []; var v = [c]; if (c.length === 12) v.push("0" + c); if (c.length === 13 && c.charAt(0) === "0") v.push(c.slice(1)); if (c.length === 14 && c.charAt(0) === "0") v.push(c.slice(1)); return v; }
+  function parte(c) { return c.slice(-2); }
+  function codsDe(r) { var o = []; [r && r.codigo].concat(r && Array.isArray(r.codigos) ? r.codigos : []).forEach(function (c) { c = gtin(c); if (c && o.indexOf(c) < 0) o.push(c); }); return o; }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function temFoto(r) { return !!(r && typeof r.imagem === "string" && r.imagem.indexOf("data:image") === 0); }
+  function lerM() { try { return JSON.parse(localStorage.getItem(KM) || "{}") || {}; } catch (e) { return {}; } }
+  function gravaM(m) { try { localStorage.setItem(KM, JSON.stringify(m)); } catch (e) {} }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function quando(t) { if (!t) return "nunca"; var d = new Date(t); return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " às " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function salvarDb() { try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
+  function pausa() { return new Promise(function (ok) { setTimeout(ok, 0); }); }
+
+  /* ---------- nuvem (usa o mesmo login e as mesmas tentativas da ☁️ Nuvem) ---------- */
+  function cam(p) { return BK + "/" + p.split("/").map(encodeURIComponent).join("/"); }
+  async function baixarC(p) { if (!N()._req) throw new Error("nuvem não carregou"); var r = await N()._req("GET", function () { return "object/authenticated/" + cam(p); }); return JSON.parse(await r.text()); }
+  async function enviarC(p, obj) { if (!N()._req) throw new Error("nuvem não carregou"); return N()._req("POST", function () { return "object/" + cam(p); }, new Blob([JSON.stringify(obj)], { type: "application/json" }), "application/json", { "x-upsert": "true" }); }
+  function semRegra(e) { return /403|row-level|policy|Unauthorized|not allowed/i.test(String(e && e.message || e)); }
+
+  /* ---------- guarda no aparelho (IndexedDB: não vai para a nuvem) ---------- */
+  var dbp = null;
+  function idb() { if (dbp) return dbp; dbp = new Promise(function (ok, no) { var q = indexedDB.open("sx_banco_comum", 1); q.onupgradeneeded = function () { var d = q.result; if (!d.objectStoreNames.contains("p")) d.createObjectStore("p"); if (!d.objectStoreNames.contains("t")) d.createObjectStore("t"); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function () { no(q.error); }; }); return dbp; }
+  async function ig(st, k) { try { var d = await idb(); return await new Promise(function (ok) { var r = d.transaction(st, "readonly").objectStore(st).get(k); r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ok(undefined); }; }); } catch (e) { return undefined; } }
+  async function ip(st, k, v) { try { var d = await idb(); return await new Promise(function (ok) { var t = d.transaction(st, "readwrite"); t.objectStore(st).put(v, k); t.oncomplete = function () { ok(true); }; t.onerror = function () { ok(false); }; }); } catch (e) { return false; } }
+
+  /* ---------- ler o banco comum (todas as contas) ---------- */
+  var IND = null, INDt = 0, MEM = {};
+  async function indice(forcar) {
+    if (IND && !forcar && Date.now() - INDt < 600000) return IND;
+    try { IND = await baixarC(PASTA + "indice.json"); } catch (e) { if (e && e.nf) IND = { partes: {} }; else throw e; }
+    INDt = Date.now(); return IND;
+  }
+  async function shard(nn) {
+    var I = await indice(), h = (I.partes || {})[nn]; if (!h) return {};
+    if (MEM[nn] && MEM[nn].h === h) return MEM[nn].i;
+    var c = await ig("p", nn); if (c && c.h === h) { MEM[nn] = c; return c.i; }
+    var j = await baixarC(PASTA + "b/" + nn + ".json"), o = { h: h, i: (j && j.itens) || {} };
+    MEM[nn] = o; ip("p", nn, o); return o.i;
+  }
+  function achaEm(itens, c) { var v = variantes(c); for (var i = 0; i < v.length; i++) if (itens[v[i]]) return { codigo: v[i], nome: itens[v[i]].n, foto: itens[v[i]].f }; return null; }
+  async function buscar(c) { c = gtin(c); if (!c || !uid()) return null; try { return achaEm(await shard(parte(c)), c); } catch (e) { return null; } }
+  function temJa(c) { c = gtin(c); if (!c) return false; var m = MEM[parte(c)]; return !!(m && achaEm(m.i, c)); }
+  function eanItem(it) { return gtin(it && (it.ean || it.codigo || it.gtin)); }
+  async function preparar(itens) {
+    if (!uid() || ehSodre()) return 0; var vistos = {}, n = 0;
+    for (var i = 0; i < (itens || []).length; i++) { var c = eanItem(itens[i]); if (!c || vistos[parte(c)]) continue; vistos[parte(c)] = 1; try { await shard(parte(c)); n++; } catch (e) { break; } }
+    return n;
+  }
+  /* nota que chegou: produto do grupo com o mesmo nome e sem foto ganha a foto do banco comum */
+  async function fotosNota(L) {
+    if (!uid() || ehSodre() || !L || !Array.isArray(L.itens)) return 0;
+    var n = 0, d = DB();
+    for (var i = 0; i < L.itens.length; i++) {
+      var it = L.itens[i], c = eanItem(it); if (!c) continue;
+      var b = await buscar(c); if (!b || !b.foto) continue;
+      var k = norm(it.nome), achou = false;
+      d.forEach(function (r) { if (!r || r.grupo !== L.grupo || norm(r.nome) !== k || temFoto(r)) return; r.imagem = b.foto; r.fotoBanco = 1; achou = true; });
+      if (achou) n++;
+    }
+    if (n) { salvarDb(); try { if (typeof window.render === "function") window.render(); } catch (e) {} }
+    return n;
+  }
+  function semFotoComCodigo() { return DB().filter(function (r) { return r && !temFoto(r) && codsDe(r).length; }); }
+  async function puxarFotos(aviso) {
+    if (!uid()) throw new Error("Entre na nuvem primeiro.");
+    if (ehSodre()) throw new Error("A Sodré é quem manda o banco comum.");
+    await indice(true);
+    var L = semFotoComCodigo(), n = 0, vistos = {};
+    for (var i = 0; i < L.length; i++) {
+      var r = L[i], cs = codsDe(r), b = null;
+      for (var j = 0; j < cs.length && !b; j++) { var nn = parte(cs[j]); if (!vistos[nn]) { vistos[nn] = 1; if (aviso) aviso("📥 Procurando no banco comum… " + (i + 1) + " de " + L.length); } b = await buscar(cs[j]); }
+      if (b && b.foto && !temFoto(r)) { r.imagem = b.foto; r.fotoBanco = 1; n++; }
+    }
+    if (n) { salvarDb(); try { if (typeof window.render === "function") window.render(); } catch (e) {} }
+    return { achados: n, procurados: L.length };
+  }
+
+  /* ---------- montar e mandar o banco comum (só a Sodré) ---------- */
+  function thumb(src, M) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { try { var w = im.width, h = im.height, k = Math.min(1, M / Math.max(w, h)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k)); var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL("image/jpeg", 0.72)); } catch (e) { ok(""); } }; im.onerror = function () { ok(""); }; im.src = src; }); }
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length.toString(36); }
+  function fotoDe(r) { if (temFoto(r)) return r.imagem; try { var f = window.__v58FindPhoto && window.__v58FindPhoto({ nome: r.nome, grupo: r.grupo }); return typeof f === "string" && f.indexOf("data:image") === 0 ? f : ""; } catch (e) { return ""; } }
+  var rodando = false;
+  async function atualizar(aviso) {
+    if (!uid()) throw new Error("Entre na nuvem primeiro.");
+    if (!ehSodre()) throw new Error("Só a conta da Mercantil Sodré atualiza o banco comum.");
+    if (rodando) throw new Error("O banco comum já está sendo atualizado. Aguarde.");
+    rodando = true;
+    try {
+      var best = {};
+      DB().forEach(function (r) { if (!r || !r.nome) return; codsDe(r).forEach(function (c) { var o = best[c]; if (!o || (temFoto(r) && !temFoto(o)) || (temFoto(r) === temFoto(o) && (Number(r.raw) || 0) > (Number(o.raw) || 0))) best[c] = r; }); });
+      var grupos = {}; Object.keys(best).forEach(function (c) { (grupos[parte(c)] = grupos[parte(c)] || []).push(c); });
+      var nn = Object.keys(grupos).sort(), M = lerM(), velho = M.partes || {}, novo = {}, env = 0, total = 0, bytes = 0, feitas = 0, todas = Object.keys(best).length;
+      for (var j = 0; j < nn.length; j++) {
+        var k = nn[j], cs = grupos[k].sort(), itens = {};
+        for (var i = 0; i < cs.length; i++) {
+          var c = cs[i], r = best[c], src = fotoDe(r); feitas++;
+          if (!src) continue;
+          var sig = src.length + ":" + src.slice(-40), t = await ig("t", c), f = t && t.s === sig ? t.f : "";
+          if (!f) { f = await thumb(src, 320); if (f) await ip("t", c, { s: sig, f: f }); if (feitas % 10 === 0) await pausa(); }
+          if (!f) continue;
+          itens[c] = { n: String(r.nome).trim(), f: f }; total++;
+          if (aviso && feitas % 25 === 0) aviso("📷 Preparando fotos " + feitas + " de " + todas + "…");
+        }
+        if (!Object.keys(itens).length) continue;
+        var txt = JSON.stringify(itens), h = hash(txt); novo[k] = h; bytes += txt.length;
+        if (velho[k] !== h) { if (aviso) aviso("☁️ Enviando para a nuvem: parte " + (j + 1) + " de " + nn.length + "…"); await enviarC(PASTA + "b/" + k + ".json", { tipo: "precificador_banco_comum", v: 1, itens: itens }); env++; }
+      }
+      var I = { tipo: "precificador_banco_comum_indice", v: 1, em: Date.now(), total: total, bytes: bytes, partes: novo };
+      await enviarC(PASTA + "indice.json", I);
+      M = { em: I.em, total: total, bytes: bytes, partes: novo, enviadas: env }; gravaM(M); IND = I; INDt = Date.now();
+      return M;
+    } finally { rodando = false; }
+  }
+
+  /* ---------- 🛰️ resumo deste mercado para o Painel dos mercados ---------- */
+  var resumindo = false;
+  async function resumo(forcar) {
+    if (!uid() || !N()._req || resumindo) return false;
+    var u = Number(localStorage.getItem(KR) || 0); if (!forcar && Date.now() - u < 7200000) return false;
+    resumindo = true;
+    try {
+      var MN = window.__mercadoNome || {}, nome = "", lista = [], fotos = 0, bol = [], vencidos = 0, logo = "", hoje = new Date().toISOString().slice(0, 10);
+      try { nome = MN.nome ? MN.nome() : ""; } catch (e) {}
+      try { lista = (window.__modoFunc && window.__modoFunc.catalogo) ? window.__modoFunc.catalogo().map(function (o) { return { n: o.n, g: o.g, p: o.p }; }) : []; } catch (e) {}
+      DB().forEach(function (r) { if (temFoto(r)) fotos++; });
+      try { var T = window.__agendaDados ? await window.__agendaDados.todos() : []; (T || []).forEach(function (b) { if (!b || b.status === "pago") return; var d = String(b.vencimento || ""); if (d && d < hoje) vencidos++; bol.push({ f: String(b.fornecedor || b.grupo || ""), v: Math.round((Number(b.valor) || 0) * 100) / 100, d: d, p: String(b.parcela || "") }); }); } catch (e) {}
+      bol.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+      try { var lg = MN.logo ? MN.logo() : ""; if (lg) logo = await thumb(lg, 200); } catch (e) {}
+      var cod = ""; try { cod = ehSodre() ? "SODRÉ" : (window.__caixaClaude && window.__caixaClaude.codigo ? window.__caixaClaude.codigo() : ""); } catch (e) {}
+      var VER = ""; try { var vs = document.getElementById("versao-app"), mv = vs && /var VER = "(\d+)"/.exec(vs.textContent); VER = mv ? mv[1] : ""; } catch (e) {}
+      await enviarC(uid() + "/resumo.json", { tipo: "precificador_resumo", v: 1, em: Date.now(), nome: nome, codigo: cod, logo: logo, versaoApp: VER, produtos: lista.length, registros: DB().length, fotos: fotos, boletosAbertos: bol.length, boletosVencidos: vencidos, boletosValor: Math.round(bol.reduce(function (s, b) { return s + b.v; }, 0) * 100) / 100, boletos: bol.slice(0, 500), lista: lista });
+      try { localStorage.setItem(KR, String(Date.now())); } catch (e) {}
+      return true;
+    } catch (e) { return false; } finally { resumindo = false; }
+  }
+
+  /* ---------- cartão 📦 Banco comum na ☁️ Nuvem ---------- */
+  var CSS = "#nvBanco .bc-m{margin-top:8px;color:#ffd666;font-size:13.5px;min-height:1em}#nvBanco .bc-n{font-size:13.5px;margin-top:8px;color:#e9edef}";
+  function cartao(msg) {
+    var box = document.getElementById("nvBanco"); if (!box || !uid()) return;
+    if (!document.getElementById("bcCss")) { var st = document.createElement("style"); st.id = "bcCss"; st.textContent = CSS; document.head.appendChild(st); }
+    var h = "<b>📦 Banco comum</b><br>";
+    if (ehSodre()) {
+      var M = lerM();
+      h += "<small>Manda para a nuvem só <b>código de barras + nome + foto pequena</b> dos produtos da Sodré. <b>Nunca</b> preço, custo, fornecedor, nota, boleto, validade ou lote. Os outros mercados só leem.</small>" +
+        '<div class="bc-n">' + (M.em ? "📦 " + M.total + " produtos com código e foto · " + (Math.round((M.bytes || 0) / 104857.6) / 10).toString().replace(".", ",") + " MB<br><small>Último envio: " + quando(M.em) + "</small>" : "Ainda não foi enviado.") + "</div>" +
+        '<button type="button" class="nv-b nv-up" data-bc="atualizar">📦 ATUALIZAR BANCO COMUM</button>' +
+        "<small>" + (M.em ? "O app atualiza sozinho uma vez por dia (produtos novos ou foto nova)." : "Depois do 1º envio, o app atualiza sozinho uma vez por dia. O 1º envio demora alguns minutos: deixe o app aberto.") + "</small>";
+    } else {
+      var q = semFotoComCodigo().length;
+      h += "<small>Fotos e nomes dos produtos, achados pelo <b>código de barras</b>. Validade e lote você lança aqui no seu mercado.</small>" +
+        '<div class="bc-n">' + (q ? "📷 " + q + (q === 1 ? " produto seu tem" : " produtos seus têm") + " código de barras e " + (q === 1 ? "está" : "estão") + " sem foto." : "✅ Nenhum produto seu com código está sem foto.") + "</div>" +
+        '<button type="button" class="nv-b nv-dn" data-bc="puxar">📥 PUXAR FOTOS DO BANCO COMUM</button>' +
+        "<small>Só coloca foto onde não tem. Não muda nome, preço nem nada que você já fez.</small>";
+    }
+    h += '<div class="bc-m" id="bcMsg">' + esc(msg || "") + "</div>";
+    box.style.display = ""; box.innerHTML = h;
+    box.onclick = function (e) {
+      var b = e.target.closest("[data-bc]"); if (!b) return; e.stopPropagation();
+      var a = b.getAttribute("data-bc"), m = document.getElementById("bcMsg");
+      function av(t) { if (m) m.textContent = t; }
+      b.disabled = true;
+      if (a === "atualizar") {
+        av("Começando…");
+        atualizar(av).then(function (M) { cartao("✅ Banco comum atualizado: " + M.total + " produtos" + (M.enviadas ? " (" + M.enviadas + " partes enviadas)" : " (nada mudou)") + "."); }, function (er) { b.disabled = false; av(semRegra(er) ? "🔒 A nuvem ainda não deixa gravar o banco comum: falta colar a regra no Supabase (o Claude te passa o texto)." : "⚠️ " + (er && er.message || er)); });
+      }
+      if (a === "puxar") {
+        av("Procurando…");
+        puxarFotos(av).then(function (r) { cartao(r.achados ? "✅ " + r.achados + (r.achados === 1 ? " produto ganhou foto" : " produtos ganharam foto") + " do banco comum." : r.procurados ? "Nenhum desses códigos está no banco comum ainda." : "Nada para puxar."); }, function (er) { b.disabled = false; av(semRegra(er) ? "🔒 A nuvem ainda não deixa ler o banco comum: falta colar a regra no Supabase." : "⚠️ " + (er && er.message || er)); });
+      }
+    };
+  }
+
+  /* ---------- câmera: código que não está no catálogo → procura primeiro no banco comum ---------- */
+  try {
+    var FN = window.__fotoNet;
+    if (FN && typeof FN.info === "function" && !FN.__banco) {
+      var orig = FN.info;
+      FN.info = function (code) {
+        var self = this, a = arguments;
+        if (!uid() || ehSodre()) return orig.apply(self, a);
+        return buscar(code).then(function (b) { return b && b.foto ? { nome: b.nome, img: b.foto, banco: true } : orig.apply(self, a); }, function () { return orig.apply(self, a); });
+      };
+      FN.__banco = true;
+    }
+  } catch (e) {}
+
+  /* ---------- automático: resumo a cada 2 h; banco comum da Sodré 1 vez por dia ---------- */
+  async function volta() {
+    try {
+      if (uid() && navigator.onLine !== false) {
+        await resumo(false);
+        var M = lerM();
+        if (ehSodre() && M.em && Date.now() - M.em > 72000000 && !rodando) { try { await atualizar(null); } catch (e) {} }
+      }
+    } catch (e) {}
+    setTimeout(volta, 1800000);
+  }
+  setTimeout(volta, 60000);
+
+  window.__bancoComum = { buscar: buscar, temJa: temJa, preparar: preparar, fotosNota: fotosNota, puxarFotos: puxarFotos, atualizar: atualizar, resumo: resumo, cartao: cartao, ehSodre: ehSodre, _gtin: gtin };
+})();
+</script>
+
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "283", DATA = "23/12/2026";
+  var VER = "284", DATA = "24/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Painel dos mercados</title>
+<meta name="theme-color" content="#050b18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Painel">
+<link rel="manifest" href="/painel/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/painel/icon-180.png">
+<link rel="icon" href="/painel/icon-192.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#050b18;color:#e8eefc;font:15px/1.4 Inter,system-ui,-apple-system,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 14px calc(30px + env(safe-area-inset-bottom,0px))}
+h1{font-size:21px;margin:4px 0 2px}small,.sub{color:#9fb6cc}
+.c{background:#06101e;border:1px solid #1f3b5a;border-radius:14px;padding:12px;margin:10px 0}
+button{font:inherit;cursor:pointer}.b{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid #2a3942;background:#0a0f12;color:#e9edef;font-weight:900;margin-top:9px}
+.ok{border-color:#35d07f;background:#0b2a17;color:#b8ffd5}.az{border-color:#4a8cff;background:#07193a;color:#cfe0ff}.sa{color:#ff9e9e;border-color:#5a2a2a}
+input{width:100%;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #2f5f9a;background:#05080b;color:#fff;font:inherit;font-size:16px}
+.ent{min-height:80vh;display:flex;flex-direction:column;justify-content:center}.big{font-size:44px;text-align:center}
+.msg{color:#ffd666;font-size:13.5px;min-height:1em;margin-top:8px}
+.bar{height:10px;border-radius:9px;background:#12233d;overflow:hidden;margin:7px 0;display:flex}.bar i{display:block;height:100%}
+.m{display:flex;gap:11px;align-items:center}.lg{width:54px;height:54px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px;background:#13213d;overflow:hidden}.lg img{width:100%;height:100%;object-fit:contain;background:#fff}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px;font-size:13px}.g div{background:#0c1830;border-radius:9px;padding:7px}
+.mk{cursor:pointer}.mk:active{border-color:#4a8cff}.av{color:#facc15}.vm{color:#ff8a8a}
+.tabs{display:flex;gap:6px;margin:10px 0}.tabs button{flex:1;padding:10px 4px;border-radius:11px;border:1px solid #1d3157;background:#13213d;color:#9cc7ff;font-weight:900}.tabs button.on{background:#1d4ed8;color:#fff}
+.l{display:flex;justify-content:space-between;gap:10px;background:#0c1830;border-radius:10px;padding:9px;margin:6px 0;font-size:13.5px}.l b{white-space:nowrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.x{background:none;border:1px solid #2a3942;color:#e9edef;border-radius:10px;padding:8px 11px;font-weight:900}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+/* 🛰️ Painel dos mercados (v284) — só a conta da Mercantil Sodré entra. Só olhar: não muda nada em nenhum mercado.
+   Lê o resumo.json e o manifesto.json que cada mercado manda para a nuvem, e a 📥 Caixa. */
+(function () {
+  "use strict";
+  var SB = "https://zbospczbswoxrnyxqjzr.supabase.co", PUB = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP", BK = "backups";
+  var SODRE = "0454b85c-10b6-4973-9ef7-6a95adb99db4", KS = "painel_sessao_v1";
+  var app = document.getElementById("app"), DADOS = null, CAIXA = [], ABERTO = null, ABA = "p", BUSCA = "";
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function R(n) { return "R$ " + Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function MB(b) { var m = (b || 0) / 1048576; return (m >= 100 ? Math.round(m) : m.toFixed(1)).toString().replace(".", ",") + " MB"; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function quando(t) { if (!t) return "nunca"; var d = new Date(t), h = new Date(); var dia = d.toDateString() === h.toDateString() ? "hoje" : pad(d.getDate()) + "/" + pad(d.getMonth() + 1); return dia + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  function cod(u) { return u === SODRE ? "SODRÉ" : "CX-" + String(u).replace(/-/g, "").slice(0, 6).toUpperCase(); }
+  function ses() { try { return JSON.parse(localStorage.getItem(KS) || "null"); } catch (e) { return null; } }
+  function guardar(r) { if (!r || !r.access_token) throw new Error("Não consegui entrar."); var s = { a: r.access_token, r: r.refresh_token, exp: r.expires_at || Math.floor(Date.now() / 1000) + (r.expires_in || 3600), id: r.user && r.user.id, email: r.user && r.user.email }; localStorage.setItem(KS, JSON.stringify(s)); return s; }
+  async function auth(path, body) {
+    var r = await fetch(SB + "/auth/v1/" + path, { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify(body) }), j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(/invalid/i.test(j.error_description || j.msg || "") ? "E-mail ou senha errados." : (j.error_description || j.msg || "Erro " + r.status));
+    return j;
+  }
+  async function token() {
+    var s = ses(); if (!s) throw new Error("Entre de novo.");
+    if (s.exp - 60 > Date.now() / 1000) return s;
+    try { s = guardar(await auth("token?grant_type=refresh_token", { refresh_token: s.r })); } catch (e) { localStorage.removeItem(KS); throw new Error("Sua entrada venceu. Entre de novo."); }
+    return s;
+  }
+  async function api(url, op) {
+    var s = await token(); op = op || {}; op.headers = Object.assign({ apikey: PUB, Authorization: "Bearer " + s.a }, op.headers || {});
+    var r = await fetch(SB + url, op); if (r.status === 404 || r.status === 400) { var e = new Error("não encontrado"); e.nf = true; throw e; }
+    if (!r.ok) throw new Error("A nuvem respondeu " + r.status);
+    return r.json();
+  }
+  function arq(p) { return api("/storage/v1/object/authenticated/" + BK + "/" + p.split("/").map(encodeURIComponent).join("/")).catch(function (e) { if (e.nf) return null; throw e; }); }
+  function pastas() { return api("/storage/v1/object/list/" + BK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefix: "", limit: 1000, offset: 0 }) }); }
+
+  function entrada(msg) {
+    app.innerHTML = '<div class="ent"><div class="big">🛰️</div><h1 style="text-align:center">Painel dos mercados</h1><div class="sub" style="text-align:center">Acesso do administrador · só ver</div>' +
+      '<input id="em" type="email" autocomplete="email" placeholder="e-mail da conta da Sodré"><input id="se" type="password" autocomplete="current-password" placeholder="senha">' +
+      '<button class="b ok" id="go">ENTRAR</button><div class="msg" id="ms">' + esc(msg || "") + '</div>' +
+      '<small style="text-align:center;display:block;margin-top:10px">Os donos dos outros mercados não entram aqui.</small></div>';
+    document.getElementById("go").onclick = function () {
+      var em = document.getElementById("em").value.trim(), se = document.getElementById("se").value, ms = document.getElementById("ms");
+      if (!/^\S+@\S+\.\S+$/.test(em) || !se) { ms.textContent = "Digite o e-mail e a senha."; return; }
+      ms.textContent = "Aguarde…";
+      auth("token?grant_type=password", { email: em, password: se }).then(function (j) { guardar(j); inicio(); }, function (e) { ms.textContent = e.message; });
+    };
+  }
+  function bloqueado() {
+    app.innerHTML = '<div class="ent"><div class="big">🔒</div><h1 style="text-align:center">Este painel é só do administrador.</h1><div class="sub" style="text-align:center">Use o app Precificador normal do seu mercado.</div><button class="b sa" id="sai">SAIR</button></div>';
+    document.getElementById("sai").onclick = function () { localStorage.removeItem(KS); entrada(); };
+  }
+  async function carregar() {
+    var L = await pastas(), uids = (L || []).filter(function (x) { return x && !x.id && /^[0-9a-f-]{36}$/.test(x.name); }).map(function (x) { return x.name; });
+    if (uids.indexOf(SODRE) < 0) uids.unshift(SODRE);
+    var ms = await Promise.all(uids.map(async function (u) {
+      var res = null, man = null; try { res = await arq(u + "/resumo.json"); } catch (e) {} try { man = await arq(u + "/manifesto.json"); } catch (e) {}
+      var t = man && man.tamanhos ? (man.tamanhos.fotos || 0) + (man.tamanhos.dados || 0) + (man.tamanhos.notas || 0) : 0;
+      return { u: u, res: res, man: man, bytes: t, nome: (res && res.nome) || (u === SODRE ? "Mercantil Sodré" : "Mercado sem nome"), ult: Math.max(Number(man && man.enviadoEm) || 0, Number(res && res.em) || 0) };
+    }));
+    ms.sort(function (a, b) { return a.u === SODRE ? -1 : b.u === SODRE ? 1 : a.nome.localeCompare(b.nome); });
+    var comum = null; try { comum = await arq("comum/indice.json"); } catch (e) {}
+    try { CAIXA = await api("/rest/v1/caixa_entrada?select=id,status,titulo,destino&order=id.desc&limit=400"); } catch (e) { CAIXA = []; }
+    DADOS = { ms: ms, comum: comum, soUma: uids.length === 1, em: Date.now() };
+  }
+  function caixaDe(m) { var c = cod(m.u); return CAIXA.filter(function (x) { var d = String(x.destino || "").trim().toUpperCase(); return m.u === SODRE ? (!d || d === "SODRE" || d === "SODRÉ") : d === c; }); }
+  function lista() {
+    var D = DADOS, tot = D.ms.reduce(function (s, m) { return s + m.bytes; }, 0) + ((D.comum && D.comum.bytes) || 0), LIM = 1073741824, cores = ["#35d07f", "#4a8cff", "#f59e0b", "#e879f9", "#22d3ee"];
+    var h = '<div class="top"><h1>🛰️ Mercados (' + D.ms.length + ')</h1><button class="x" id="atu">🔄</button></div><small>Atualizado ' + quando(D.em) + '</small>' +
+      '<div class="c"><small>☁️ Espaço da nuvem (todos juntos, aprox.)</small><div class="bar">' + D.ms.map(function (m, i) { return '<i style="width:' + Math.max(0.5, m.bytes / LIM * 100) + '%;background:' + cores[i % cores.length] + '"></i>'; }).join("") + (D.comum ? '<i style="width:' + Math.max(0.5, (D.comum.bytes || 0) / LIM * 100) + '%;background:#94a3b8"></i>' : "") + '</div>' +
+      '<small><b style="color:#fff">' + MB(tot) + '</b> de 1 GB · ' + D.ms.map(function (m) { return esc(m.nome) + " " + MB(m.bytes); }).join(" · ") + (D.comum ? " · 📦 banco comum " + MB(D.comum.bytes) : "") + '</small>' + (tot > LIM * 0.8 ? '<div class="av" style="margin-top:6px">⚠️ Perto do limite de 1 GB: é hora de pensar no plano pago do Supabase.</div>' : "") + '</div>';
+    if (D.soUma) h += '<div class="c av">Só aparece a Sodré: ou ainda não tem outro mercado com dados na nuvem, ou falta colar a regra do painel no Supabase.</div>';
+    D.ms.forEach(function (m, i) {
+      var r = m.res, dias = m.ult ? (Date.now() - m.ult) / 86400000 : 99, cx = caixaDe(m).filter(function (x) { return x.status === "novo"; }).length;
+      h += '<div class="c mk" data-i="' + i + '"><div class="m"><div class="lg">' + (r && r.logo ? '<img src="' + r.logo + '" alt="">' : "🏪") + '</div><div><b>' + esc(m.nome) + '</b><br><small>' + cod(m.u) + ' · ' + (dias > 2 ? '<span class="av">⚠️ último envio ' + (m.ult ? "há " + Math.floor(dias) + " dias" : "nunca") + '</span>' : "✅ enviou " + quando(m.ult)) + '</small></div></div>' +
+        '<div class="g"><div>📦 ' + ((r && r.produtos) || (m.man && m.man.produtos) || 0) + ' produtos</div><div>📷 ' + ((r && r.fotos) || (m.man && m.man.fotos) || 0) + ' fotos</div><div>🧾 ' + (r ? r.boletosAbertos + " boletos abertos" + (r.boletosVencidos ? ' <span class="vm">(' + r.boletosVencidos + " venc.)</span>" : "") : "boletos: —") + '</div><div>📥 Caixa: ' + cx + ' esperando</div></div>' +
+        (r ? "" : '<small class="av" style="display:block;margin-top:7px">Sem resumo ainda: abra o app desse mercado na versão 284 (manda sozinho em 1 minuto).</small>') + '</div>';
+    });
+    h += '<small>Toque no mercado para ver por dentro.</small><button class="b sa" id="sai">SAIR DO PAINEL</button>';
+    app.innerHTML = h;
+    document.getElementById("atu").onclick = function () { inicio(); };
+    document.getElementById("sai").onclick = function () { if (confirm("Sair do painel neste aparelho?")) { localStorage.removeItem(KS); entrada(); } };
+    Array.prototype.forEach.call(app.querySelectorAll(".mk"), function (el) { el.onclick = function () { ABERTO = Number(el.getAttribute("data-i")); ABA = "p"; BUSCA = ""; dentro(); }; });
+  }
+  function dentro() {
+    var m = DADOS.ms[ABERTO], r = m.res || {}, h = '<div class="top"><h1>◀ ' + esc(m.nome) + '</h1><button class="x" id="vol">✕</button></div><small>' + cod(m.u) + ' · resumo de ' + quando(r.em) + (r.versaoApp ? " · app v" + esc(r.versaoApp) : "") + '</small>' +
+      '<div class="tabs"><button data-t="p" class="' + (ABA === "p" ? "on" : "") + '">📦 Produtos</button><button data-t="b" class="' + (ABA === "b" ? "on" : "") + '">🧾 Boletos</button><button data-t="c" class="' + (ABA === "c" ? "on" : "") + '">📥 Caixa</button></div>';
+    if (ABA === "p") {
+      var L = Array.isArray(r.lista) ? r.lista : [], t = norm(BUSCA).split(" ").filter(Boolean), F = L.filter(function (x) { var n = norm(x.n + " " + x.g); return t.every(function (w) { return n.indexOf(w) >= 0; }); }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+      h += '<input id="bu" placeholder="🔍 pesquisar produto" value="' + esc(BUSCA) + '"><small>' + (t.length ? F.length + " achados" : L.length + " produtos") + (F.length > 150 ? " · mostrando 150" : "") + '</small><div id="li">' +
+        F.slice(0, 150).map(function (x) { return '<div class="l"><span>' + esc(x.n) + '<br><small>' + esc(x.g) + '</small></span><b>' + (x.p ? R(x.p) : "—") + '</b></div>'; }).join("") + '</div>';
+      if (!L.length) h += '<div class="c av">Este mercado ainda não mandou a lista de produtos (precisa do app na versão 284).</div>';
+    } else if (ABA === "b") {
+      var B = Array.isArray(r.boletos) ? r.boletos : [], hoje = new Date().toISOString().slice(0, 10);
+      h += '<div class="c"><b>' + (r.boletosAbertos || 0) + ' boletos em aberto</b> · ' + R(r.boletosValor) + (r.boletosVencidos ? '<br><span class="vm">' + r.boletosVencidos + ' vencidos</span>' : "") + '</div>' +
+        B.slice(0, 200).map(function (b) { return '<div class="l"><span>' + esc(b.f) + (b.p ? " · " + esc(b.p) : "") + '<br><small class="' + (b.d && b.d < hoje ? "vm" : "") + '">vence ' + esc(br(b.d)) + '</small></span><b>' + R(b.v) + '</b></div>'; }).join("");
+    } else {
+      var C = caixaDe(m);
+      h += '<div class="c"><b>' + C.filter(function (x) { return x.status === "novo"; }).length + ' esperando</b> · ' + C.length + ' recentes</div>' +
+        C.slice(0, 80).map(function (x) { return '<div class="l"><span>#' + x.id + " · " + esc(x.titulo || "") + '</span><b>' + (x.status === "novo" ? "⏳" : x.status === "aplicado" ? "✅" : esc(x.status)) + '</b></div>'; }).join("");
+    }
+    h += '<small style="display:block;margin-top:10px">Mostra o que o mercado mandou na última vez para a nuvem. <b>Não muda nada</b> no mercado: só olhar.</small>';
+    app.innerHTML = h; window.scrollTo(0, 0);
+    document.getElementById("vol").onclick = function () { ABERTO = null; lista(); };
+    Array.prototype.forEach.call(app.querySelectorAll("[data-t]"), function (b) { b.onclick = function () { ABA = b.getAttribute("data-t"); dentro(); }; });
+    var bu = document.getElementById("bu"); if (bu) { var tm = 0; bu.oninput = function () { BUSCA = bu.value; clearTimeout(tm); tm = setTimeout(function () { var p = bu.selectionStart; dentro(); var b2 = document.getElementById("bu"); if (b2) { b2.focus(); try { b2.setSelectionRange(p, p); } catch (e) {} } }, 250); }; }
+  }
+  async function inicio() {
+    var s = ses(); if (!s) { entrada(); return; }
+    if (s.id !== SODRE) { bloqueado(); return; }
+    app.innerHTML = '<div class="ent"><div class="big">🛰️</div><h1 style="text-align:center">Carregando os mercados…</h1></div>';
+    try { await carregar(); if (ABERTO != null && DADOS.ms[ABERTO]) dentro(); else lista(); }
+    catch (e) { app.innerHTML = '<div class="c">⚠️ ' + esc(e.message) + '</div><button class="b az" id="de">TENTAR DE NOVO</button><button class="b sa" id="sai">SAIR</button>'; document.getElementById("de").onclick = inicio; document.getElementById("sai").onclick = function () { localStorage.removeItem(KS); entrada(); }; }
+  }
+  inicio();
+})();
+</script>
+</body>
+</html>
