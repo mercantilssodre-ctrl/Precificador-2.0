@@ -32665,7 +32665,6 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
                 '<button type="button" class="nv-b" data-a="logo">🖼️ ' + (lg ? "TROCAR LOGO DO MERCADO" : "COLOCAR LOGO DO MERCADO") + '</button>' +
                 (lg ? '<button type="button" class="nv-b" data-a="tirarlogo">🗑️ TIRAR LOGO</button>' : "") + '</div>'; })() +
             '</div>'; })() +
-        '<div class="nv-c" id="nvBanco" style="display:none"></div>' + /* v284: 📦 Banco comum */
         '<div class="nv-c" id="nvAuto"' + (autoEstado().on ? ' style="border-color:#35d07f"' : '') + '>' + cartaoHtml() + '</div>' +
         '<div class="nv-c" id="nvEspaco"><b>📊 Espaço na nuvem</b><br><small>Calculando…</small></div>' +
         '<div class="nv-c"><b>⬆️ Enviar para a nuvem</b><br><small>Manda TUDO de uma vez: produtos, fotos, estoque, pedidos a chegar, notas e boletos (use se quiser garantir). O automático já faz isso aos poucos.</small>' +
@@ -32678,7 +32677,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         '<button type="button" class="nv-b nv-s" data-a="sair">SAIR DA CONTA NESTE APARELHO</button>';
     }
     w.innerHTML = h;
-    if (s) { espaco(); drvFaltaCartao(); peqCartao(); try { if (window.__bancoComum) window.__bancoComum.cartao(); } catch (e) {} }
+    if (s) { espaco(); drvFaltaCartao(); peqCartao(); }
     w.onclick = function (e) {
       var b = e.target.closest("[data-a]"); if (!b) return;
       var a = b.getAttribute("data-a");
@@ -38581,7 +38580,7 @@ html.cx190-on body{overflow:hidden!important}
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length.toString(36); }
   function fotoDe(r) { if (temFoto(r)) return r.imagem; try { var f = window.__v58FindPhoto && window.__v58FindPhoto({ nome: r.nome, grupo: r.grupo }); return typeof f === "string" && f.indexOf("data:image") === 0 ? f : ""; } catch (e) { return ""; } }
   var rodando = false;
-  async function atualizar(aviso) {
+  async function atualizar(aviso, devagar) {
     if (!uid()) throw new Error("Entre na nuvem primeiro.");
     if (!ehSodre()) throw new Error("Só a conta da Mercantil Sodré atualiza o banco comum.");
     if (rodando) throw new Error("O banco comum já está sendo atualizado. Aguarde.");
@@ -38597,7 +38596,7 @@ html.cx190-on body{overflow:hidden!important}
           var c = cs[i], r = best[c], src = fotoDe(r); feitas++;
           if (!src) continue;
           var sig = src.length + ":" + src.slice(-40), t = await ig("t", c), f = t && t.s === sig ? t.f : "";
-          if (!f) { f = await thumb(src, 320); if (f) await ip("t", c, { s: sig, f: f }); if (feitas % 10 === 0) await pausa(); }
+          if (!f) { f = await thumb(src, 320); if (f) await ip("t", c, { s: sig, f: f }); if (devagar) await new Promise(function (ok) { setTimeout(ok, 250); }); else if (feitas % 10 === 0) await pausa(); }
           if (!f) continue;
           itens[c] = { n: String(r.nome).trim(), f: f }; total++;
           if (aviso && feitas % 25 === 0) aviso("📷 Preparando fotos " + feitas + " de " + todas + "…");
@@ -38687,26 +38686,39 @@ html.cx190-on body{overflow:hidden!important}
   } catch (e) {}
 
   /* ---------- automático: resumo a cada 2 h; banco comum da Sodré 1 vez por dia ---------- */
+  /* v285: sem cartão na tela. A Sodré monta o banco sozinha (1ª vez, 1 vez por dia, ou quando o 🛰️ Painel pede), devagar;
+     os outros mercados puxam as fotos sozinhos 1 vez por dia ou quando o banco muda. */
+  var KP = "banco_comum_puxou_v1";
   async function volta() {
     try {
       if (uid() && navigator.onLine !== false) {
         await resumo(false);
-        var M = lerM();
-        if (ehSodre() && M.em && Date.now() - M.em > 72000000 && !rodando) { try { await atualizar(null); } catch (e) {} }
+        if (ehSodre()) {
+          var M = lerM(), ped = null; try { ped = await baixarC(PASTA + "pedido.json"); } catch (e) {}
+          var pediu = ped && Number(ped.em) > Number(M.em || 0);
+          if (!rodando && (!M.em || pediu || Date.now() - M.em > 72000000)) { try { await atualizar(null, true); } catch (e) {} }
+        } else {
+          var P = {}; try { P = JSON.parse(localStorage.getItem(KP) || "{}") || {}; } catch (e) {}
+          var I = await indice(true);
+          if (I && I.em && (Number(I.em) > Number(P.banco || 0) || Date.now() - Number(P.em || 0) > 72000000)) {
+            var r = await puxarFotos(null);
+            try { localStorage.setItem(KP, JSON.stringify({ em: Date.now(), banco: Number(I.em) || 0, achados: r.achados })); } catch (e) {}
+          }
+        }
       }
     } catch (e) {}
-    setTimeout(volta, 1800000);
+    setTimeout(volta, 600000);
   }
   setTimeout(volta, 60000);
 
-  window.__bancoComum = { buscar: buscar, temJa: temJa, preparar: preparar, fotosNota: fotosNota, puxarFotos: puxarFotos, atualizar: atualizar, resumo: resumo, cartao: cartao, ehSodre: ehSodre, _gtin: gtin };
+  window.__bancoComum = { buscar: buscar, temJa: temJa, preparar: preparar, fotosNota: fotosNota, puxarFotos: puxarFotos, atualizar: atualizar, resumo: resumo, cartao: cartao, ehSodre: ehSodre, _gtin: gtin, _volta: function () { return volta(); } };
 })();
 </script>
 
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "284", DATA = "24/12/2026";
+  var VER = "285", DATA = "24/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {

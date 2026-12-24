@@ -95,9 +95,9 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #
       return { u: u, res: res, man: man, bytes: t, nome: (res && res.nome) || (u === SODRE ? "Mercantil Sodré" : "Mercado sem nome"), ult: Math.max(Number(man && man.enviadoEm) || 0, Number(res && res.em) || 0) };
     }));
     ms.sort(function (a, b) { return a.u === SODRE ? -1 : b.u === SODRE ? 1 : a.nome.localeCompare(b.nome); });
-    var comum = null; try { comum = await arq("comum/indice.json"); } catch (e) {}
+    var comum = null, pedido = null; try { comum = await arq("comum/indice.json"); } catch (e) {} try { pedido = await arq("comum/pedido.json"); } catch (e) {}
     try { CAIXA = await api("/rest/v1/caixa_entrada?select=id,status,titulo,destino&order=id.desc&limit=400"); } catch (e) { CAIXA = []; }
-    DADOS = { ms: ms, comum: comum, soUma: uids.length === 1, em: Date.now() };
+    DADOS = { ms: ms, comum: comum, pedido: pedido, soUma: uids.length === 1, em: Date.now() };
   }
   function caixaDe(m) { var c = cod(m.u); return CAIXA.filter(function (x) { var d = String(x.destino || "").trim().toUpperCase(); return m.u === SODRE ? (!d || d === "SODRE" || d === "SODRÉ") : d === c; }); }
   function lista() {
@@ -105,6 +105,11 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #
     var h = '<div class="top"><h1>🛰️ Mercados (' + D.ms.length + ')</h1><button class="x" id="atu">🔄</button></div><small>Atualizado ' + quando(D.em) + '</small>' +
       '<div class="c"><small>☁️ Espaço da nuvem (todos juntos, aprox.)</small><div class="bar">' + D.ms.map(function (m, i) { return '<i style="width:' + Math.max(0.5, m.bytes / LIM * 100) + '%;background:' + cores[i % cores.length] + '"></i>'; }).join("") + (D.comum ? '<i style="width:' + Math.max(0.5, (D.comum.bytes || 0) / LIM * 100) + '%;background:#94a3b8"></i>' : "") + '</div>' +
       '<small><b style="color:#fff">' + MB(tot) + '</b> de 1 GB · ' + D.ms.map(function (m) { return esc(m.nome) + " " + MB(m.bytes); }).join(" · ") + (D.comum ? " · 📦 banco comum " + MB(D.comum.bytes) : "") + '</small>' + (tot > LIM * 0.8 ? '<div class="av" style="margin-top:6px">⚠️ Perto do limite de 1 GB: é hora de pensar no plano pago do Supabase.</div>' : "") + '</div>';
+    var pd = D.pedido && Number(D.pedido.em) > Number((D.comum && D.comum.em) || 0);
+    h += '<div class="c"><b>📦 Banco comum</b><br><small>Código de barras + nome + foto, tirados da Sodré. Nunca preço, custo, nota, boleto, validade ou lote. Os outros mercados recebem as fotos sozinhos.</small>' +
+      '<div style="margin-top:8px">' + (D.comum && D.comum.em ? "📦 " + (D.comum.total || 0) + " produtos · " + MB(D.comum.bytes) + '<br><small>Último envio: ' + quando(D.comum.em) + ' (pelo app da Sodré)</small>' : '<span class="av">Ainda não foi enviado. O app da Sodré faz o 1º envio sozinho, aos poucos, com o app aberto.</span>') + '</div>' +
+      (pd ? '<div class="av" style="margin-top:6px">⏳ Atualização pedida ' + quando(D.pedido.em) + ': o app da Sodré faz quando estiver aberto (em até 10 minutos).</div>' : '') +
+      '<button class="b ok" id="bcAt">📦 ATUALIZAR BANCO COMUM AGORA</button><small>O app da Sodré atualiza sozinho 1 vez por dia, devagar, sem travar. Este botão pede para ele atualizar na próxima vez que estiver aberto.</small><div class="msg" id="bcMs"></div></div>';
     if (D.soUma) h += '<div class="c av">Só aparece a Sodré: ou ainda não tem outro mercado com dados na nuvem, ou falta colar a regra do painel no Supabase.</div>';
     D.ms.forEach(function (m, i) {
       var r = m.res, dias = m.ult ? (Date.now() - m.ult) / 86400000 : 99, cx = caixaDe(m).filter(function (x) { return x.status === "novo"; }).length;
@@ -115,6 +120,10 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #
     h += '<small>Toque no mercado para ver por dentro.</small><button class="b sa" id="sai">SAIR DO PAINEL</button>';
     app.innerHTML = h;
     document.getElementById("atu").onclick = function () { inicio(); };
+    document.getElementById("bcAt").onclick = function () { var ms = document.getElementById("bcMs"), bt = this; bt.disabled = true; ms.textContent = "Aguarde…";
+      token().then(function (s) { return fetch(SB + "/storage/v1/object/" + BK + "/comum/pedido.json", { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + s.a, "Content-Type": "application/json", "x-upsert": "true" }, body: JSON.stringify({ tipo: "precificador_banco_pedido", em: Date.now() }) }); })
+        .then(function (r) { if (!r.ok) throw new Error(r.status === 403 || r.status === 400 ? "🔒 A nuvem não deixou: confira a regra do banco comum no Supabase." : "A nuvem respondeu " + r.status); DADOS.pedido = { em: Date.now() }; lista(); var m2 = document.getElementById("bcMs"); if (m2) m2.textContent = "✅ Pedido feito. Deixe o app da Sodré aberto no edge: ele atualiza em até 10 minutos."; },
+          function (e) { bt.disabled = false; ms.textContent = e.message; }); };
     document.getElementById("sai").onclick = function () { if (confirm("Sair do painel neste aparelho?")) { localStorage.removeItem(KS); entrada(); } };
     Array.prototype.forEach.call(app.querySelectorAll(".mk"), function (el) { el.onclick = function () { ABERTO = Number(el.getAttribute("data-i")); ABA = "p"; BUSCA = ""; dentro(); }; });
   }
