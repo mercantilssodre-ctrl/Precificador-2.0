@@ -23151,6 +23151,11 @@ window.__boleto = __boleto;
   /* v200b: só junta boletos parecidos se nada mostrar que são diferentes — nº da nota, nº do documento, nosso número ou linha digitável diferentes = boletos separados */
   function soDig(v) { return String(v || "").replace(/\D/g, "").replace(/^0+/, ""); }
   function difereDoc(a, b) { return ["notaNum", "docNum", "nossoNumero", "linha", "barras"].some(function (k) { var x = soDig(a[k]), y = soDig(b[k]); return x && y && x !== y; }); }
+  function mesmoNumero(a, b) { /* v286 */
+    if (Math.round((Number(a.valor) || 0) * 100) !== Math.round((Number(b.valor) || 0) * 100)) return false;
+    if (difereDoc(a, b)) return false;
+    return ["linha", "barras", "docNum", "nossoNumero"].some(function (k) { var x = soDig(a[k]), y = soDig(b[k]); return x.length >= 4 && x === y; });
+  }
   async function importarAgenda(itens) {
     var atuais = await todos(), porId = {}, novos = 0, atual = 0, mantidos = 0, lote = [], arqs = {}, usados = {}; /* v200c: um boleto que já existe só recebe UM boleto parecido por vez */
     atuais.forEach(function (b) { porId[b.id] = b; });
@@ -23159,7 +23164,9 @@ window.__boleto = __boleto;
       Object.keys(it.arquivos || {}).forEach(function (k) { arqs[k] = it.arquivos[k]; });
       var ja = porId[b.id];
       if (!ja) { /* boleto que já existe com outro id (criado no app): junta em vez de duplicar */
-        ja = atuais.filter(function (x) { return !usados[x.id] && x.origem !== b.origem && ((x.barras && x.barras === b.barras) || (chaveDup(x) === chaveDup(b) && x.vencimento && b.vencimento && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3 && !difereDoc(x, b))); })[0];
+        /* v286: comprovante que chega com outro id acha o boleto certo pelos números (linha, barras, nº do documento ou nosso número), venha de onde vier — não duplica */
+        ja = atuais.filter(function (x) { return !usados[x.id] && mesmoNumero(x, b); })[0] ||
+          atuais.filter(function (x) { return !usados[x.id] && ((x.barras && x.barras === b.barras) || (chaveDup(x) === chaveDup(b) && x.vencimento && b.vencimento && Math.abs(diasEntre(x.vencimento, b.vencimento)) <= 3 && !difereDoc(x, b) && (x.origem !== b.origem || b.status === "pago"))); })[0];
         if (ja) { ja.drive = b.drive || ja.drive; ja.detalhes = ja.detalhes || b.detalhes; ja.parcela = ja.parcela || b.parcela; ja.notaNum = ja.notaNum || b.notaNum; ["linha", "barras", "nossoNumero", "docNum"].forEach(function (k) { if (!ja[k] && b[k]) ja[k] = b[k]; }); usados[ja.id] = 1; if (b.status === "pago" && ja.status !== "pago") { ja.status = "pago"; ja.pagoEm = b.pagoEm; } lote.push(ja); mantidos++; return; }
         lote.push(b); porId[b.id] = b; novos++; return;
       }
@@ -38718,7 +38725,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "285", DATA = "24/12/2026";
+  var VER = "286", DATA = "24/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
