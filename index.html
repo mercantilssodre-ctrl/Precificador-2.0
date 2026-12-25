@@ -38415,8 +38415,16 @@ html.cx190-on body{overflow:hidden!important}
     if (t.dataset.nf != null) { fil = +t.dataset.nf; pinta(); var ls = document.querySelector("#nchSh .nch-ls"); if (ls) ls.scrollTop = 0; return; }
     if (t.dataset.np != null) { vaiPara(+t.dataset.np); }
   }
+  function faltaCV(x) { return (!x.cod && !x.semC) || (!x.temVal && !x.semV); }
   function vaiPara(i) {
     if (!cur || !cur.it[i]) return; pos = i; var x = cur.it[i];
+    /* v290: produto sem código ou sem validade abre o 🏷️ CATALOGAR aqui mesmo (só os desta nota, a partir deste) */
+    if (faltaCV(x) && window.__catalogar && window.__catalogar.abrirNota) {
+      var ord = cur.it.slice(i).concat(cur.it.slice(0, i)).filter(faltaCV), k = cur.k;
+      fechaTela();
+      window.__catalogar.abrirNota(cur.g + " · " + cur.rot, ord.map(function (y) { return { g: y.r.grupo, nome: y.r.nome }; }), function () { lista(); cur = acha(k) || cur; abreTela(); });
+      return;
+    }
     fechaTela(); barra();
     try { if (window.__irGrupo) window.__irGrupo(x.r.grupo, x.r.nome); } catch (e) {}
   }
@@ -38785,6 +38793,8 @@ html.cx190-on body{overflow:hidden!important}
 
   /* ---------- botão embaixo da pesquisa do grupo ---------- */
   function botao() {
+    /* v290: o botão saiu do grupo — agora abre pela nota em 🆕 Chegaram nas notas */
+    var b0 = document.getElementById("catBtn"); if (b0) b0.remove(); return true;
     var s = document.getElementById("search"), box = s && s.closest(".search"); if (!box) return false;
     var b = document.getElementById("catBtn");
     if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "catBtn"; b.addEventListener("click", function () { abrir(grupoAtivo()); }); box.style.flexWrap = "wrap"; box.appendChild(b); }
@@ -38795,6 +38805,11 @@ html.cx190-on body{overflow:hidden!important}
   /* ---------- tela ---------- */
   var S = null;
   function fila() {
+    if (S.nota) {
+      var P = {}; produtos().forEach(function (p) { P[p.k] = p; });
+      var LN = []; S.nota.ks.forEach(function (k) { var p = P[k]; if (p && (p.faltaC || p.faltaV) && !S.pulou["n" + k]) LN.push(p); });
+      return LN;
+    }
     var aba = S.aba, L = produtos().filter(function (p) { return (aba === "c" ? p.faltaC : p.faltaV) && (!S.g || p.g === S.g) && !S.pulou[aba + p.k]; });
     L.sort(function (a, b) { return b.raw - a.raw; });
     return L;
@@ -38807,23 +38822,32 @@ html.cx190-on body{overflow:hidden!important}
     w.addEventListener("click", clique); w.addEventListener("change", muda);
     pinta();
   }
-  function fechar() { var w = document.getElementById("catSh"); if (w) w.remove(); S = null; botao(); try { if (typeof window.render === "function") window.render(); } catch (e) {} }
+  function abrirNota(nota, itens, volta) {
+    abrir(""); S.nota = { tit: nota, ks: itens.map(function (x) { return String(x.g) + "\u0001" + nz(x.nome); }), tot: 0, volta: volta };
+    S.nota.tot = fila().length; pinta();
+  }
+  function fechar() { var w = document.getElementById("catSh"); if (w) w.remove(); var vt = S && S.nota && S.nota.volta; S = null; if (vt) { try { vt(); } catch (e) {} return; } botao(); try { if (typeof window.render === "function") window.render(); } catch (e) {} }
   function pinta() {
     var w = document.getElementById("catSh"); if (!w || !S) return;
-    var L = fila(), p = L[0], gs = grupos(), tot = Object.keys(gs).reduce(function (a, k) { return a + gs[k]; }, 0);
+    var L = fila(), p = L[0];
+    if (S.nota) {
+      if (!p) { fechar(); try { (window.toast || window.showToast || function () {})("✅ Nota sem pendências de código e validade"); } catch (e0) {} return; }
+      S.aba = p.faltaC ? "c" : "v";
+    }
+    var gs = grupos(), tot = Object.keys(gs).reduce(function (a, k) { return a + gs[k]; }, 0);
     if (S.g && !gs[S.g] && !L.length) { /* grupo terminou */ }
     var opt = '<option value="">Todos os grupos (' + nf(tot) + ")</option>" + Object.keys(gs).sort().map(function (k) { return '<option value="' + esc(k) + '"' + (k === S.g ? " selected" : "") + ">" + esc(k) + " (" + nf(gs[k]) + ")</option>"; }).join("");
     if (S.g && !gs[S.g]) opt += '<option value="' + esc(S.g) + '" selected>' + esc(S.g) + " (0)</option>";
-    var h = '<div class="ct-in"><div class="ct-top"><b>🏷️ CATALOGAR</b><button type="button" class="ct-x" data-c="x">✖ FECHAR</button></div><div class="ct-mid">' +
-      '<div class="ct-tabs"><button type="button" data-c="aba" data-a="c"' + (S.aba === "c" ? ' class="s"' : "") + '>📦 Sem código</button><button type="button" data-c="aba" data-a="v"' + (S.aba === "v" ? ' class="s"' : "") + ">📅 Sem validade</button></div>" +
-      '<div class="ct-g">🏢 <select data-c="g">' + opt + "</select><span>" + (p ? "faltam " + nf(L.length) : "") + (S.feitos ? " · ✅ " + S.feitos + " hoje" : "") + "</span></div>";
+    var h = S.nota ? '<div class="ct-in"><div class="ct-top"><b>🏷️ CATALOGAR<small class="ct-nt">🧾 ' + esc(S.nota.tit) + " · " + nf(Math.min(S.nota.tot, S.nota.tot - L.length + 1)) + " de " + nf(S.nota.tot) + '</small></b><button type="button" class="ct-x" data-c="x">◀ VOLTAR À NOTA</button></div><div class="ct-mid">' : '<div class="ct-in"><div class="ct-top"><b>🏷️ CATALOGAR</b><button type="button" class="ct-x" data-c="x">✖ FECHAR</button></div><div class="ct-mid">' +
+      (S.nota ? "" : '<div class="ct-tabs"><button type="button" data-c="aba" data-a="c"' + (S.aba === "c" ? ' class="s"' : "") + '>📦 Sem código</button><button type="button" data-c="aba" data-a="v"' + (S.aba === "v" ? ' class="s"' : "") + ">📅 Sem validade</button></div>" +
+      '<div class="ct-g">🏢 <select data-c="g">' + opt + "</select><span>" + (p ? "faltam " + nf(L.length) : "") + (S.feitos ? " · ✅ " + S.feitos + " hoje" : "") + "</span></div>");
     if (!p) {
       h += '<div class="ct-vz">🎉 ' + (S.aba === "c" ? "Nenhum produto sem código" : "Nenhum produto sem validade") + (S.g ? " em " + esc(S.g) : "") + (Object.keys(S.pulou).length ? "<br><small>(" + Object.keys(S.pulou).length + " pulados nesta vez)</small>" : "") + "</div></div>";
       h += '<div class="ct-bot one"><button type="button" data-c="x">✖ FECHAR</button></div></div>';
       w.innerHTML = h; return;
     }
     S.p = p; var r = p.r, dt = String(r.data || "").slice(0, 10), cu = custo(r);
-    h += '<div class="ct-pr">' + (p.foto ? '<img src="' + esc(th(p.foto)) + '" alt="">' : '<span class="ph">📦</span>') + '<div><b>' + esc(r.nome) + "</b><small>" + esc(p.g) + (dt ? " · última compra " + esc(dt.slice(0, 5)) : "") + (cu > 0 ? " · " + br(cu) + "/un" : "") + "</small>" + (p.cod ? '<small class="ok">🔢 código: ' + esc(cods(r)[0] || "✓") + "</small>" : "") + "</div></div>";
+    h += '<div class="ct-pr">' + (p.foto ? '<img src="' + esc(th(p.foto)) + '" alt="">' : '<span class="ph">📦</span>') + '<div><b>' + esc(r.nome) + "</b><small>" + esc(p.g) + (dt ? " · última compra " + esc(dt.slice(0, 5)) : "") + (cu > 0 ? " · " + br(cu) + "/un" : "") + "</small>" + (p.cod ? '<small class="ok">🔢 código: ' + esc(cods(r)[0] || "✓") + "</small>" : "") + (S.nota ? '<small class="ct-tg">' + (p.faltaC ? '<i>🔢 sem código</i>' : "") + (p.faltaV ? '<i>📅 sem validade</i>' : "") + "</small>" : "") + "</div></div>";
     if (S.aba === "c") h += '<button type="button" class="ct-scan" data-c="scan">📷 ESCANEAR CÓDIGO DE BARRAS</button>';
     h += '<label class="ct-l">' + (S.aba === "c" ? "ou digitar o código" : "código de barras (se quiser conferir)") + '</label><input class="ct-i" id="ctCod" inputmode="numeric" placeholder="789…" value="' + esc(S.cod || "") + '">' +
       '<div class="ct-av" id="ctAv">' + (S.av || "") + "</div>" +
@@ -38838,10 +38862,11 @@ html.cx190-on body{overflow:hidden!important}
   function aviso(t) { S.av = t; var a = document.getElementById("ctAv"); if (a) a.innerHTML = t; }
   function salvar() {
     lerCampos(); var p = S.p; if (!p) return;
-    if (S.aba === "c" && !S.cod) { aviso("⚠️ Escaneie ou digite o código. Se o produto não tem código, toque em 🚫 NÃO TEM."); return; }
+    if (S.nota && !S.cod && !S.val) { aviso(p.faltaC ? "⚠️ Escaneie ou digite o código (ou coloque a validade). Se não tem código, toque em 🚫 NÃO TEM." : "⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
+    if (!S.nota && S.aba === "c" && !S.cod) { aviso("⚠️ Escaneie ou digite o código. Se o produto não tem código, toque em 🚫 NÃO TEM."); return; }
     if (S.cod && !eanOk(S.cod)) { aviso("⚠️ Esse código não confere (" + esc(S.cod) + "). Escaneie de novo."); return; }
     if (S.cod) { var d = donoDo(S.cod, p); if (d && !window.confirm("O código " + S.cod + " já está em:\n" + d.nome + " (" + d.grupo + ")\n\nCada sabor tem o seu código. Pôr neste produto também mesmo assim?")) return; }
-    if (S.aba === "v" && !S.val) { aviso("⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
+    if (!S.nota && S.aba === "v" && !S.val) { aviso("⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
     var k = nz(p.r.nome), n = 0;
     if (S.cod) DB().forEach(function (r) { if (!r || r.grupo !== p.g || nz(r.nome) !== k) return; if (cods(r).indexOf(S.cod) >= 0) return; if (!r.codigo) r.codigo = S.cod; else { r.codigos = Array.isArray(r.codigos) ? r.codigos.slice() : []; r.codigos.push(S.cod); } delete r.semCod; n++; });
     if (S.val && /^\d{4}-\d{2}-\d{2}$/.test(S.val)) {
@@ -38852,6 +38877,7 @@ html.cx190-on body{overflow:hidden!important}
         if (VL && VL.grava) VL.grava(p.r.nome, nov); n++;
       } catch (e) {}
     }
+    if (S.nota) S.pulou["n" + p.k] = 1;
     gravar(); S.feitos++; limpa(); pinta();
     try { (window.toast || window.showToast || function () {})("✅ " + p.r.nome); } catch (e) {}
   }
@@ -38866,7 +38892,7 @@ html.cx190-on body{overflow:hidden!important}
     var c = b.getAttribute("data-c");
     if (c === "x") { fechar(); return; }
     if (c === "aba") { S.aba = b.getAttribute("data-a"); limpa(); pinta(); return; }
-    if (c === "pula") { if (S.p) S.pulou[S.aba + S.p.k] = 1; limpa(); pinta(); return; }
+    if (c === "pula") { if (S.p) S.pulou[(S.nota ? "n" : S.aba) + S.p.k] = 1; limpa(); pinta(); return; }
     if (c === "nao") { naoTem(); return; }
     if (c === "ok") { salvar(); return; }
     if (c === "scan") {
@@ -38890,18 +38916,19 @@ html.cx190-on body{overflow:hidden!important}
     "#catSh .ct-scan{display:block;width:100%;margin-top:10px;border:1px solid #25d366;background:#0b2a17;color:#b8ffd5;border-radius:12px;padding:16px;font-weight:900;font-size:16px;font-family:inherit}" +
     "#catSh .ct-l{display:block;font-size:12px;color:#9fb0bd;margin:9px 0 3px;font-weight:700}#catSh .ct-i{width:100%;box-sizing:border-box;background:#0a131e;color:#eaf0f8;border:1px solid #2a4260;border-radius:10px;padding:11px;font-size:15px;font-family:inherit}" +
     "#catSh .ct-rw{display:grid;grid-template-columns:1.4fr 1fr .6fr;gap:6px}#catSh .ct-av{font-size:13px;color:#ffcc80;margin-top:6px;min-height:4px}" +
+    "#catSh .ct-nt{display:block;font-size:12px;color:#9fb0bd;font-weight:700;margin-top:2px}#catSh .ct-tg i{font-style:normal;font-size:11px;border-radius:7px;padding:2px 6px;margin:3px 4px 0 0;display:inline-block;background:#3a1212;color:#fca5a5}" +
     "#catSh .ct-vz{text-align:center;padding:40px 10px;font-size:16px;font-weight:800;color:#b8ffd5}" +
     "#catSh .ct-bot{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #22303a}#catSh .ct-bot.one{grid-template-columns:1fr}#catSh .ct-bot button{border:1px solid #2a3a46;background:#0a0f12;color:#e8eef3;border-radius:12px;padding:13px 4px;font-weight:900;font-size:13.5px;font-family:inherit}#catSh .ct-bot .go{background:#35d07f;color:#02150b;border:0}";
   document.head.appendChild(css);
   var tries = 0; (function t() { if (Array.isArray(DB()) && DB().length && botao()) return; if (++tries < 60) setTimeout(t, 500); })();
-  window.__catalogar = { abrir: abrir, contagem: contagem, botao: botao };
+  window.__catalogar = { abrir: abrir, abrirNota: abrirNota, contagem: contagem, botao: botao };
 })();
 </script>
 
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "289", DATA = "25/12/2026";
+  var VER = "290", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
