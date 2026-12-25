@@ -26432,7 +26432,7 @@ window.__boleto = __boleto;
     var cu = custo(r), dt = String(r.data || "").slice(0, 10);
     var w = document.createElement("div"); w.id = "cgSheet";
     function html() {
-      return '<div class="cg-in cg-so"><div id="cgLista"></div><div class="cg-bt" style="grid-template-columns:1fr"><button type="button" data-a="x">FECHAR</button></div></div>';
+      return '<div class="cg-in cg-so"><div id="cgLista"></div></div>';
     }
     function htmlAntigo() {
       var ipe = Number(r.itensPorEmbalagem) || 0;
@@ -32457,6 +32457,14 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     "#cgLista .cl-n input{width:48px;height:34px;box-sizing:border-box;border-radius:9px;border:1px solid #2a3a46;background:#05080b;color:#fff;text-align:center;font-size:15px;font-weight:900;padding:0}" +
     "#cgLista .cl-n span{font-size:10.5px;color:#9fd0ff;font-weight:800;min-width:30px;text-align:center}#cgLista .cl-del{background:none;border:0;font-size:17px;padding:4px}" +
     "#cgSheet .cg-so #cgLista{margin-top:0;border-top:0;padding-top:0}" +
+    "#cgSheet .cg-in.cg-so{height:94vh;height:94dvh;max-height:none;overflow:hidden;display:flex;flex-direction:column;padding:0}#cgSheet .cg-so #cgLista{flex:1;min-height:0;display:flex;flex-direction:column}" +
+    "#cgLista .cl-top{display:flex;align-items:center;gap:8px;padding:12px 12px 9px;border-bottom:1px solid #22303a;flex:0 0 auto}#cgLista .cl-tt{flex:1;min-width:0}#cgLista .cl-tt b{display:block;font-size:15px;line-height:1.2}#cgLista .cl-tt small{font-size:11.5px;color:#9fb0bd}" +
+    "#cgLista .cl-x{flex:0 0 auto;border:1px solid #3a4a56;background:#121a21;color:#fff;border-radius:12px;padding:11px 12px;font-weight:900;font-size:14px;font-family:inherit}" +
+    "#cgLista .cl-mid{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px}" +
+    "#cgSheet .cg-so .cl-env{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #22303a}#cgSheet .cg-so .cl-env .w{grid-column:auto}#cgLista .cl-env button[disabled]{opacity:.4}" +
+    "#cgLista .cl-av{border:1px solid #f59e0b;background:#1f1503;border-radius:12px;padding:9px;font-size:13px;margin-bottom:8px;line-height:1.3}#cgLista .cl-avb{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}#cgLista .cl-avb button{border:1px solid #2a3a46;background:#0a0f12;color:#e8eef3;border-radius:10px;padding:9px 6px;font-weight:800;font-size:12.5px;font-family:inherit}#cgLista .cl-avb button:first-child{border-color:#35d07f;color:#8ff0bd;font-weight:900}" +
+    "#cgLista .cl-tabs{display:flex;gap:6px;margin-bottom:8px}#cgLista .cl-tabs button{flex:1;min-width:0;border:1px solid #2a3a46;background:#0a0f12;color:#cfd8e0;border-radius:10px;padding:9px 6px;font-weight:800;font-size:12px;font-family:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cgLista .cl-tabs button.s{border-color:#35d07f;background:#0f3d27;color:#b8ffd5;font-weight:900}" +
+    "#cgLista .cl-mid .cl-q{margin:8px 0}" +
     "#cgLista .cl-un{display:flex;flex-wrap:wrap;gap:4px;margin-left:49px;flex:1 1 100%}#cgLista .cl-un button{border:1px solid #2a3a46;background:#0a0f12;color:#cfd8e0;border-radius:8px;padding:6px 10px;font-weight:800;font-size:12px;font-family:inherit}#cgLista .cl-un button.s{border-color:#35d07f;color:#8ff0bd;background:#0f3d27}" +
     "#cgLista .cl-vz{color:#9fb0bd;font-size:13px;padding:6px 2px 10px}" +
     "#cgLista .cl-env{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#cgLista .cl-env button{border-radius:12px;padding:12px 6px;font-weight:900;font-size:13px;border:1px solid #2a3a46;background:#0a0f12;color:#cfd8e0;font-family:inherit}" +
@@ -32486,27 +32494,37 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
 
   window.__cgLista = function (w, r, avisa) {
     var box = w.querySelector("#cgLista"); if (!box || !P()) return;
-    var G = String(r.grupo || ""), busca = box.__q || "";
+    var G0 = String(r.grupo || ""), busca = box.__q || "";
+    /* v288: a lista abre na empresa onde o produto está (pode ser outra que não a do grupo aberto) */
+    function nrm(s) { try { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+    function itAtual() { try { var kn = nrm(r.nome); return (P().lista().itens || []).filter(function (x) { return !x.manual && (x.nome === r.nome || nrm(x.nome) === kn); })[0] || null; } catch (e) { return null; } }
+    if (box.__g == null) { var i0 = itAtual(); box.__g = i0 ? String(i0.grupo || G0) : G0; }
     function pinta() {
-      var L = itensDe(G), tot = 0, kAtual = null;
-      try { kAtual = (P().lista().itens.filter(function (x) { return x.nome === r.nome; })[0] || {}).k; } catch (e) {}
+      var G = box.__g, iA = itAtual(), L = itensDe(G), tot = 0, kAtual = iA ? iA.k : null;
       L.forEach(function (x) { var f = { cx: x.ipe, fd: x.ipe, pct: x.ipe }[x.un] || 1; tot += (Number(x.custo) || 0) * (Number(x.qtd) || 0) * (f > 1 ? f : 1); });
       var R = [];
       if (busca.trim().length >= 2) { try { R = P().buscar(busca).slice(0, 12); } catch (e) {} }
-      var h = '<div class="cl-h"><b>📋 LISTA DE ' + esc(G) + " · " + L.length + (L.length === 1 ? " item" : " itens") + "</b>" + (tot > 0 ? "<em>≈ R$ " + br(tot) + "</em>" : "") + "</div>" +
-        '<div class="cl-q"><input type="search" placeholder="🔎 Procurar produto em qualquer grupo…" value="' + esc(busca) + '" data-cl="q"></div>';
-      if (R.length) h += '<div class="cl-res">' + R.map(function (p) { var x = p.last, ja = L.some(function (i) { return i.k === p.k; }); return '<button type="button" class="cl-r" data-cl="add" data-k="' + esc(p.k) + '">' + ph(p.foto) + '<span class="tx"><b>' + esc(x.nome) + "</b><small>🏢 " + esc(x.grupo) + "</small></span><span class=\"ad\">" + (ja ? "✓ já está" : "➕ PÔR") + "</span></button>"; }).join("") + "</div>";
-      else if (busca.trim().length >= 2) h += '<div class="cl-vz">Nada encontrado com "' + esc(busca) + '".</div>';
+      var gs = [G0]; if (iA && String(iA.grupo) !== G0) gs.unshift(String(iA.grupo)); if (gs.indexOf(G) < 0) gs.push(G);
+      var h = '<div class="cl-top"><div class="cl-tt"><b>' + esc(r.nome) + "</b><small>🏢 " + esc(G0) + '</small></div><button type="button" class="cl-x" data-a="x">✖ FECHAR</button></div><div class="cl-mid">';
+      if (iA && String(iA.grupo) !== G0 && !box.__deixa) h += '<div class="cl-av">📍 Este produto está na lista da <b>' + esc(iA.grupo) + "</b> (" + nf(iA.qtd) + " " + esc(UN[iA.un] || iA.un) + ').<div class="cl-avb"><button type="button" data-cl="mv">↪️ PASSAR PARA ' + esc(G0) + '</button><button type="button" data-cl="deixa">Deixar na ' + esc(iA.grupo) + "</button></div></div>";
+      if (gs.length > 1) h += '<div class="cl-tabs">' + gs.map(function (g) { return '<button type="button" data-cl="tab" data-g="' + esc(g) + '"' + (g === G ? ' class="s"' : "") + ">📋 " + esc(g) + " · " + itensDe(g).length + "</button>"; }).join("") + "</div>";
+      h += '<div class="cl-h"><b>📋 LISTA DE ' + esc(G) + " · " + L.length + (L.length === 1 ? " item" : " itens") + "</b>" + (tot > 0 ? "<em>≈ R$ " + br(tot) + "</em>" : "") + "</div>";
       if (kAtual) L = L.filter(function (x) { return x.k === kAtual; }).concat(L.filter(function (x) { return x.k !== kAtual; }));
       h += L.length ? L.map(function (x) {
-        var outro = ""; try { var lx = P().buscar(x.nome).filter(function (p) { return p.k === x.k; })[0]; if (lx && String(lx.last.grupo) !== G) outro = "comprado antes em " + lx.last.grupo; } catch (e) {}
+        var outro = x.k === kAtual ? "este produto" : ""; try { if (!outro) { var lx = P().buscar(x.nome).filter(function (p) { return p.k === x.k; })[0]; if (lx && String(lx.last.grupo) !== G) outro = "comprado antes em " + lx.last.grupo; } } catch (e) {}
         return '<div class="cl-it' + (x.k === kAtual ? " eu" : "") + '" data-id="' + esc(x.id) + '">' + ph(foto(x.k)) + '<span class="tx">' + esc(x.nome) + (outro ? "<small>" + esc(outro) + "</small>" : "") + "</span>" +
           '<span class="cl-n"><button type="button" data-cl="m">−</button><input inputmode="decimal" data-cl="n" value="' + nf(x.qtd) + '"><button type="button" data-cl="p">+</button><span>' + esc(UN[x.un] || x.un) + "</span></span>" +
           '<button type="button" class="cl-del" data-cl="del">🗑️</button>' +
           '<span class="cl-un">' + Object.keys(UN).map(function (u) { return '<button type="button" data-cl="u" data-u="' + u + '"' + (u === x.un ? ' class="s"' : "") + ">" + UN[u] + "</button>"; }).join("") + "</span></div>";
-      }).join("") : '<div class="cl-vz">A lista de ' + esc(G) + " ainda está vazia. Use 🛒 nos produtos ou a lupa acima.</div>";
-      if (L.length) h += '<div class="cl-env"><button type="button" class="w" data-cl="txt">📝 ENVIAR SÓ A LISTA (texto)</button><button type="button" data-cl="fotos">📷 COM FOTOS</button><button type="button" data-cl="pdf">📄 PDF</button></div>';
+      }).join("") : '<div class="cl-vz">A lista de ' + esc(G) + " ainda está vazia. Use 🛒 nos produtos ou a lupa abaixo.</div>";
+      h += '<div class="cl-q"><input type="search" placeholder="🔎 Procurar produto em qualquer grupo…" value="' + esc(busca) + '" data-cl="q"></div>';
+      if (R.length) h += '<div class="cl-res">' + R.map(function (p) { var x = p.last, ja = L.some(function (i) { return i.k === p.k; }); return '<button type="button" class="cl-r" data-cl="add" data-k="' + esc(p.k) + '">' + ph(p.foto) + '<span class="tx"><b>' + esc(x.nome) + "</b><small>🏢 " + esc(x.grupo) + "</small></span><span class=\"ad\">" + (ja ? "✓ já está" : "➕ PÔR") + "</span></button>"; }).join("") + "</div>";
+      else if (busca.trim().length >= 2) h += '<div class="cl-vz">Nada encontrado com "' + esc(busca) + '".</div>';
+      h += "</div>";
+      h += '<div class="cl-env"><button type="button" class="w" data-cl="txt"' + (L.length ? "" : " disabled") + '>📝 ENVIAR LISTA</button><button type="button" data-cl="fotos"' + (L.length ? "" : " disabled") + '>📷 FOTOS</button><button type="button" data-cl="pdf"' + (L.length ? "" : " disabled") + ">📄 PDF</button></div>";
+      var mid0 = box.querySelector(".cl-mid"), sc = mid0 ? mid0.scrollTop : 0;
       box.innerHTML = h;
+      var mid = box.querySelector(".cl-mid"); if (mid && sc) mid.scrollTop = sc;
     }
     function itemPorId(el) { var row = el.closest("[data-id]"); if (!row) return null; var id = row.getAttribute("data-id"); return (P().lista().itens || []).filter(function (x) { return String(x.id) === id; })[0] || null; }
     function muda() { try { P().salvar(); } catch (e) {} pinta(); if (avisa) avisa(); }
@@ -32516,9 +32534,12 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
         var b = e.target.closest("[data-cl]"); if (!b) return; e.stopPropagation();
         var a = b.getAttribute("data-cl");
         if (a === "q" || a === "n") return;
-        if (a === "add") { var k = b.getAttribute("data-k"), p = null; try { p = P().buscar(busca).filter(function (x) { return x.k === k; })[0]; } catch (e2) {} if (!p) return; var d = padrao(p.last); var ja = (P().lista().itens || []).filter(function (x) { return x.k === k && !x.manual; })[0]; P().por(p.last, ja ? ja.qtd : d.qtd, ja ? ja.un : d.un, G, (P().custo ? P().custo(p.last) : 0)); busca = box.__q = ""; muda(); return; }
-        if (a === "txt") { mandaTexto(texto(G, itensDe(G))); return; }
-        if (a === "fotos" || a === "pdf") { if (window.__pedidoFotos) window.__pedidoFotos.gerar(G, a === "pdf", b); else alert("Fotos indisponíveis nesta versão."); return; }
+        if (a === "add") { var k = b.getAttribute("data-k"), p = null; try { p = P().buscar(busca).filter(function (x) { return x.k === k; })[0]; } catch (e2) {} if (!p) return; var d = padrao(p.last); var ja = (P().lista().itens || []).filter(function (x) { return x.k === k && !x.manual; })[0]; P().por(p.last, ja ? ja.qtd : d.qtd, ja ? ja.un : d.un, box.__g, (P().custo ? P().custo(p.last) : 0)); busca = box.__q = ""; muda(); return; }
+        if (a === "tab") { box.__g = b.getAttribute("data-g"); pinta(); var md = box.querySelector(".cl-mid"); if (md) md.scrollTop = 0; return; }
+        if (a === "deixa") { box.__deixa = true; pinta(); return; }
+        if (a === "mv") { var iM = itAtual(); if (iM) { try { P().por(r, iM.qtd, iM.un, G0, (P().custo ? P().custo(r) : 0)); } catch (e5) {} box.__g = G0; box.__deixa = false; muda(); try { (window.toast || function () {})("↪️ " + r.nome + " passou para a lista de " + G0); } catch (e6) {} } return; }
+        if (a === "txt") { mandaTexto(texto(box.__g, itensDe(box.__g))); return; }
+        if (a === "fotos" || a === "pdf") { if (window.__pedidoFotos) window.__pedidoFotos.gerar(box.__g, a === "pdf", b); else alert("Fotos indisponíveis nesta versão."); return; }
         var it = itemPorId(b); if (!it) return;
         if (a === "u") { it.un = b.getAttribute("data-u"); muda(); return; }
         if (a === "p") it.qtd = Math.round(((Number(it.qtd) || 0) + 1) * 1000) / 1000;
@@ -38728,7 +38749,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "287", DATA = "24/12/2026";
+  var VER = "288", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
