@@ -38415,10 +38415,10 @@ html.cx190-on body{overflow:hidden!important}
     if (t.dataset.nf != null) { fil = +t.dataset.nf; pinta(); var ls = document.querySelector("#nchSh .nch-ls"); if (ls) ls.scrollTop = 0; return; }
     if (t.dataset.np != null) { vaiPara(+t.dataset.np); }
   }
-  function faltaCV(x) { return (!x.cod && !x.semC) || (!x.temVal && !x.semV); }
+  function faltaCV(x) { return !x.foto || (!x.cod && !x.semC) || (!x.temVal && !x.semV); }
   function vaiPara(i) {
     if (!cur || !cur.it[i]) return; pos = i; var x = cur.it[i];
-    /* v290: produto sem código ou sem validade abre o 🏷️ CATALOGAR aqui mesmo (só os desta nota, a partir deste) */
+    /* v290/v291: produto sem foto, sem código ou sem validade abre o 🏷️ CATALOGAR aqui mesmo (só os desta nota, a partir deste) */
     if (faltaCV(x) && window.__catalogar && window.__catalogar.abrirNota) {
       var ord = cur.it.slice(i).concat(cur.it.slice(0, i)).filter(faltaCV), k = cur.k;
       fechaTela();
@@ -38786,7 +38786,7 @@ html.cx190-on body{overflow:hidden!important}
       if (cods(r).length) p.cod = true; if (temVal(r)) p.val = true;
       if (r.semCod) p.sc = true; if (r.semVal) p.sv = true; if (!p.foto && r.imagem) p.foto = r.imagem;
     });
-    out.forEach(function (p) { var g = G[p.g] || {}; p.faltaC = !p.cod && !p.sc && !g.c; p.faltaV = !p.val && !p.sv && !g.v; });
+    out.forEach(function (p) { var g = G[p.g] || {}; p.faltaC = !p.cod && !p.sc && !g.c; p.faltaV = !p.val && !p.sv && !g.v; p.faltaF = !p.foto; });
     return out;
   }
   function contagem() { var c = 0, v = 0; produtos().forEach(function (p) { if (p.faltaC) c++; if (p.faltaV) v++; }); return { c: c, v: v }; }
@@ -38807,7 +38807,7 @@ html.cx190-on body{overflow:hidden!important}
   function fila() {
     if (S.nota) {
       var P = {}; produtos().forEach(function (p) { P[p.k] = p; });
-      var LN = []; S.nota.ks.forEach(function (k) { var p = P[k]; if (p && (p.faltaC || p.faltaV) && !S.pulou["n" + k]) LN.push(p); });
+      var LN = []; S.nota.ks.forEach(function (k) { var p = P[k]; if (p && (p.faltaC || p.faltaV || p.faltaF) && !S.pulou["n" + k]) LN.push(p); });
       return LN;
     }
     var aba = S.aba, L = produtos().filter(function (p) { return (aba === "c" ? p.faltaC : p.faltaV) && (!S.g || p.g === S.g) && !S.pulou[aba + p.k]; });
@@ -38832,7 +38832,7 @@ html.cx190-on body{overflow:hidden!important}
     var L = fila(), p = L[0];
     if (S.nota) {
       if (!p) { fechar(); try { (window.toast || window.showToast || function () {})("✅ Nota sem pendências de código e validade"); } catch (e0) {} return; }
-      S.aba = p.faltaC ? "c" : "v";
+      S.aba = p.faltaC ? "c" : p.faltaV ? "v" : "f";
     }
     var gs = grupos(), tot = Object.keys(gs).reduce(function (a, k) { return a + gs[k]; }, 0);
     if (S.g && !gs[S.g] && !L.length) { /* grupo terminou */ }
@@ -38847,7 +38847,8 @@ html.cx190-on body{overflow:hidden!important}
       w.innerHTML = h; return;
     }
     S.p = p; var r = p.r, dt = String(r.data || "").slice(0, 10), cu = custo(r);
-    h += '<div class="ct-pr">' + (p.foto ? '<img src="' + esc(th(p.foto)) + '" alt="">' : '<span class="ph">📦</span>') + '<div><b>' + esc(r.nome) + "</b><small>" + esc(p.g) + (dt ? " · última compra " + esc(dt.slice(0, 5)) : "") + (cu > 0 ? " · " + br(cu) + "/un" : "") + "</small>" + (p.cod ? '<small class="ok">🔢 código: ' + esc(cods(r)[0] || "✓") + "</small>" : "") + (S.nota ? '<small class="ct-tg">' + (p.faltaC ? '<i>🔢 sem código</i>' : "") + (p.faltaV ? '<i>📅 sem validade</i>' : "") + "</small>" : "") + "</div></div>";
+    var fo = S.foto || p.foto; /* v291: tocar na foto = galeria ou câmera */
+    h += '<div class="ct-pr"><button type="button" class="ct-fo' + (fo ? "" : " vz") + '" data-c="foto">' + (fo ? '<img src="' + esc(S.foto ? S.foto : th(p.foto)) + '" alt=""><small>' + (S.foto ? "✅ nova" : "🖼️ trocar") + "</small>" : "<span>🖼️<br>TOCAR PARA<br>PÔR FOTO</span>") + '</button><div><b>' + esc(r.nome) + "</b><small>" + esc(p.g) + (dt ? " · última compra " + esc(dt.slice(0, 5)) : "") + (cu > 0 ? " · " + br(cu) + "/un" : "") + "</small>" + (p.cod ? '<small class="ok">🔢 código: ' + esc(cods(r)[0] || "✓") + "</small>" : "") + (S.nota ? '<small class="ct-tg">' + (p.faltaF && !S.foto ? '<i>📷 sem foto</i>' : "") + (p.faltaC ? '<i>🔢 sem código</i>' : "") + (p.faltaV ? '<i>📅 sem validade</i>' : "") + "</small>" : "") + "</div></div>";
     if (S.aba === "c") h += '<button type="button" class="ct-scan" data-c="scan">📷 ESCANEAR CÓDIGO DE BARRAS</button>';
     h += '<label class="ct-l">' + (S.aba === "c" ? "ou digitar o código" : "código de barras (se quiser conferir)") + '</label><input class="ct-i" id="ctCod" inputmode="numeric" placeholder="789…" value="' + esc(S.cod || "") + '">' +
       '<div class="ct-av" id="ctAv">' + (S.av || "") + "</div>" +
@@ -38857,16 +38858,25 @@ html.cx190-on body{overflow:hidden!important}
     w.innerHTML = h;
   }
   function lerCampos() { var g = function (i) { var e = document.getElementById(i); return e ? e.value : ""; }; S.cod = g("ctCod").replace(/\D/g, ""); S.val = g("ctVal"); S.lote = g("ctLote").trim(); S.q = g("ctQ").replace(/\D/g, ""); }
-  function limpa() { S.cod = S.val = S.lote = S.q = S.av = ""; }
+  function limpa() { S.cod = S.val = S.lote = S.q = S.av = S.foto = ""; }
+  function poeFoto() {
+    lerCampos(); var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f || !S) return; var rd = new FileReader();
+      rd.onload = function () { var im = new Image(); im.onload = function () { var mx = 800, sc = Math.min(1, mx / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); if (!S) return; S.foto = c.toDataURL("image/webp", 0.82); var cod = S.cod, val = S.val, lote = S.lote, q = S.q; pinta(); S.cod = cod; S.val = val; S.lote = lote; S.q = q; ["ctCod", "ctVal", "ctLote", "ctQ"].forEach(function (id, j) { var e = document.getElementById(id); if (e) e.value = [cod, val, lote, q][j] || ""; }); }; im.onerror = function () { aviso("⚠️ Não consegui abrir essa imagem."); }; im.src = rd.result; };
+      rd.readAsDataURL(f);
+    };
+    inp.click();
+  }
   function donoDo(c, p) { var d = null; DB().some(function (r) { if (r && r.nome && cods(r).indexOf(c) >= 0 && !(r.grupo === p.g && nz(r.nome) === nz(p.r.nome))) { d = r; return true; } return false; }); return d; }
   function aviso(t) { S.av = t; var a = document.getElementById("ctAv"); if (a) a.innerHTML = t; }
   function salvar() {
     lerCampos(); var p = S.p; if (!p) return;
-    if (S.nota && !S.cod && !S.val) { aviso(p.faltaC ? "⚠️ Escaneie ou digite o código (ou coloque a validade). Se não tem código, toque em 🚫 NÃO TEM." : "⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
-    if (!S.nota && S.aba === "c" && !S.cod) { aviso("⚠️ Escaneie ou digite o código. Se o produto não tem código, toque em 🚫 NÃO TEM."); return; }
+    if (S.nota && !S.cod && !S.val && !S.foto) { aviso(!p.faltaC && !p.faltaV ? "⚠️ Toque na caixinha da foto para escolher da galeria ou tirar foto." : p.faltaC ? "⚠️ Escaneie ou digite o código (ou coloque a validade). Se não tem código, toque em 🚫 NÃO TEM." : "⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
+    if (!S.nota && S.aba === "c" && !S.cod && !S.foto) { aviso("⚠️ Escaneie ou digite o código. Se o produto não tem código, toque em 🚫 NÃO TEM."); return; }
     if (S.cod && !eanOk(S.cod)) { aviso("⚠️ Esse código não confere (" + esc(S.cod) + "). Escaneie de novo."); return; }
     if (S.cod) { var d = donoDo(S.cod, p); if (d && !window.confirm("O código " + S.cod + " já está em:\n" + d.nome + " (" + d.grupo + ")\n\nCada sabor tem o seu código. Pôr neste produto também mesmo assim?")) return; }
-    if (!S.nota && S.aba === "v" && !S.val) { aviso("⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
+    if (!S.nota && S.aba === "v" && !S.val && !S.foto) { aviso("⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
     var k = nz(p.r.nome), n = 0;
     if (S.cod) DB().forEach(function (r) { if (!r || r.grupo !== p.g || nz(r.nome) !== k) return; if (cods(r).indexOf(S.cod) >= 0) return; if (!r.codigo) r.codigo = S.cod; else { r.codigos = Array.isArray(r.codigos) ? r.codigos.slice() : []; r.codigos.push(S.cod); } delete r.semCod; n++; });
     if (S.val && /^\d{4}-\d{2}-\d{2}$/.test(S.val)) {
@@ -38877,6 +38887,7 @@ html.cx190-on body{overflow:hidden!important}
         if (VL && VL.grava) VL.grava(p.r.nome, nov); n++;
       } catch (e) {}
     }
+    if (S.foto) { try { if (window.__v58SetPhoto) window.__v58SetPhoto(p.r, S.foto); else DB().forEach(function (r) { if (r && r.grupo === p.g && nz(r.nome) === k) r.imagem = S.foto; }); n++; } catch (eF) {} }
     if (S.nota) S.pulou["n" + p.k] = 1;
     gravar(); S.feitos++; limpa(); pinta();
     try { (window.toast || window.showToast || function () {})("✅ " + p.r.nome); } catch (e) {}
@@ -38893,7 +38904,8 @@ html.cx190-on body{overflow:hidden!important}
     if (c === "x") { fechar(); return; }
     if (c === "aba") { S.aba = b.getAttribute("data-a"); limpa(); pinta(); return; }
     if (c === "pula") { if (S.p) S.pulou[(S.nota ? "n" : S.aba) + S.p.k] = 1; limpa(); pinta(); return; }
-    if (c === "nao") { naoTem(); return; }
+    if (c === "nao") { if (S.nota && S.p && !S.p.faltaC && !S.p.faltaV) { aviso("ℹ️ Este produto só está sem foto. Toque na foto, ou em ⏭️ PULAR."); return; } naoTem(); return; }
+    if (c === "foto") { poeFoto(); return; }
     if (c === "ok") { salvar(); return; }
     if (c === "scan") {
       lerCampos();
@@ -38917,6 +38929,7 @@ html.cx190-on body{overflow:hidden!important}
     "#catSh .ct-l{display:block;font-size:12px;color:#9fb0bd;margin:9px 0 3px;font-weight:700}#catSh .ct-i{width:100%;box-sizing:border-box;background:#0a131e;color:#eaf0f8;border:1px solid #2a4260;border-radius:10px;padding:11px;font-size:15px;font-family:inherit}" +
     "#catSh .ct-rw{display:grid;grid-template-columns:1.4fr 1fr .6fr;gap:6px}#catSh .ct-av{font-size:13px;color:#ffcc80;margin-top:6px;min-height:4px}" +
     "#catSh .ct-nt{display:block;font-size:12px;color:#9fb0bd;font-weight:700;margin-top:2px}#catSh .ct-tg i{font-style:normal;font-size:11px;border-radius:7px;padding:2px 6px;margin:3px 4px 0 0;display:inline-block;background:#3a1212;color:#fca5a5}" +
+    "#catSh .ct-fo{position:relative;width:84px;height:84px;flex:0 0 84px;border-radius:12px;border:1px solid #2a3a46;background:#13202c;padding:0;overflow:hidden;font-family:inherit;color:#ffe2a8}#catSh .ct-fo img{width:100%;height:100%;object-fit:cover;display:block}#catSh .ct-fo small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-size:10.5px;font-weight:800;padding:2px 0}#catSh .ct-fo.vz{border:2px dashed #f59e0b;background:#1f1503}#catSh .ct-fo span{font-size:11px;font-weight:900;line-height:1.25}" +
     "#catSh .ct-vz{text-align:center;padding:40px 10px;font-size:16px;font-weight:800;color:#b8ffd5}" +
     "#catSh .ct-bot{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #22303a}#catSh .ct-bot.one{grid-template-columns:1fr}#catSh .ct-bot button{border:1px solid #2a3a46;background:#0a0f12;color:#e8eef3;border-radius:12px;padding:13px 4px;font-weight:900;font-size:13.5px;font-family:inherit}#catSh .ct-bot .go{background:#35d07f;color:#02150b;border:0}";
   document.head.appendChild(css);
@@ -38928,7 +38941,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "290", DATA = "25/12/2026";
+  var VER = "291", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
