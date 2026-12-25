@@ -38852,10 +38852,13 @@ html.cx190-on body{overflow:hidden!important}
     if (S.aba === "c") h += '<button type="button" class="ct-scan" data-c="scan">📷 ESCANEAR CÓDIGO DE BARRAS</button>';
     h += '<label class="ct-l">' + (S.aba === "c" ? "ou digitar o código" : "código de barras (se quiser conferir)") + '</label><input class="ct-i" id="ctCod" inputmode="numeric" placeholder="789…" value="' + esc(S.cod || "") + '">' +
       '<div class="ct-av" id="ctAv">' + (S.av || "") + "</div>" +
-      '<div class="ct-rw"><div><label class="ct-l">📅 Validade</label><input class="ct-i" id="ctVal" type="date" value="' + esc(S.val || "") + '"></div><div><label class="ct-l">🔢 Lote</label><input class="ct-i" id="ctLote" value="' + esc(S.lote || "") + '" placeholder="opcional"></div><div class="q"><label class="ct-l">Qtd</label><input class="ct-i" id="ctQ" inputmode="numeric" value="' + esc(S.q || "") + '" placeholder="—"></div></div>' +
-      "</div>" +
+      (window.__vpick ? '<div id="ctVB"><label class="ct-l">📅 VALIDADE</label>' + window.__vpick.chips() + '<div class="vpv" data-vpv></div><input type="hidden" id="ctVal"><div class="ct-rw"><div><label class="ct-l">Dia</label>' + window.__vpick.dia("width:100%;box-sizing:border-box;background:#0a131e;color:#eaf0f8;border:1px solid #2a4260;border-radius:10px;padding:9px") + '</div><div><label class="ct-l">🔢 Lote</label>' :
+      '<div class="ct-rw"><div><label class="ct-l">📅 Validade</label><input class="ct-i" id="ctVal" type="date" value="' + esc(S.val || "") + '"></div><div><label class="ct-l">🔢 Lote</label>') + '<input class="ct-i" id="ctLote" value="' + esc(S.lote || "") + '" placeholder="opcional"></div><div class="q"><label class="ct-l">Qtd</label><input class="ct-i" id="ctQ" inputmode="numeric" value="' + esc(S.q || "") + '" placeholder="—"></div></div>' +
+      (window.__vpick ? "</div>" : "") + "</div>" +
       '<div class="ct-bot"><button type="button" data-c="pula">⏭️ PULAR</button><button type="button" data-c="nao">🚫 NÃO TEM</button><button type="button" class="go" data-c="ok">✅ SALVAR E PRÓXIMO</button></div></div>';
     w.innerHTML = h;
+    var vb = document.getElementById("ctVB"); /* v292: validade em toques (mês e ano em botões, dia no teclado), igual ao resto do app */
+    if (vb && window.__vpick) { try { window.__vpick.liga(vb, document.getElementById("ctVal")); if (S.val) window.__vpick.poe(vb, S.val); } catch (e) {} }
   }
   function lerCampos() { var g = function (i) { var e = document.getElementById(i); return e ? e.value : ""; }; S.cod = g("ctCod").replace(/\D/g, ""); S.val = g("ctVal"); S.lote = g("ctLote").trim(); S.q = g("ctQ").replace(/\D/g, ""); }
   function limpa() { S.cod = S.val = S.lote = S.q = S.av = S.foto = ""; }
@@ -38941,7 +38944,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "291", DATA = "25/12/2026";
+  var VER = "292", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
