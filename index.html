@@ -37442,7 +37442,10 @@ html.cx190-on body{overflow:hidden!important}
       L.map(function (x) { var n = dias(x.d); return '<div class="ln"><span>' + bola(n) + " " + br(x.d) + " · " + (x.l ? esc(x.l) : "sem lote") + (x.por === "func" ? " · 👷" : "") + '</span><button type="button" data-vk="' + esc(x.d + "|" + x.l) + '">🗑️</button>' +
         /* v293: quantidade do lote com − e + (ou digitar) */
         '<div class="vq"><span>Qtd:</span><button type="button" data-vq="-" data-vl="' + esc(x.d + "|" + x.l) + '">−</button><input type="text" inputmode="numeric" data-vqi="' + esc(x.d + "|" + x.l) + '" value="' + (Number(x.q) || 0) + '"><button type="button" data-vq="+" data-vl="' + esc(x.d + "|" + x.l) + '">+</button><em>' + (vqOk === x.d + "|" + x.l ? "✅ salvo" : "un") + "</em></div></div>"; }).join("") +
-      '<div class="rw"><input type="date" id="vlEdD"><input type="text" id="vlEdL" placeholder="lote" maxlength="30"><input type="number" id="vlEdQ" placeholder="qtd" min="0"></div><button type="button" class="ad" data-vk="+">➕ ADICIONAR LOTE</button>';
+      (window.__vpick ? '<div id="vlEdVB"><div class="vl-h" style="margin-top:8px">➕ Novo lote</div>' + window.__vpick.chips() + '<div class="vpv" data-vpv></div><input type="hidden" id="vlEdD"><div class="rw">' + window.__vpick.dia().replace('placeholder="—"', 'placeholder="dia"') + '<input type="text" id="vlEdL" placeholder="lote" maxlength="30"><input type="number" id="vlEdQ" placeholder="qtd" min="0"></div></div>' :
+      '<div class="rw"><input type="date" id="vlEdD"><input type="text" id="vlEdL" placeholder="lote" maxlength="30"><input type="number" id="vlEdQ" placeholder="qtd" min="0"></div>') + '<button type="button" class="ad" data-vk="+">➕ ADICIONAR LOTE</button>';
+    var vb = $("vlEdVB"); /* v294: data do novo lote em toques (mês e ano em botões, dia no teclado) */
+    if (vb && window.__vpick) { try { window.__vpick.liga(vb, $("vlEdD")); } catch (e) {} }
   }
   var vqOk = "", vqT = null;
   function mudaQtd(k, q) {
@@ -38964,7 +38967,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "293", DATA = "25/12/2026";
+  var VER = "294", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
