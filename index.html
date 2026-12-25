@@ -38384,7 +38384,11 @@ html.cx190-on body{overflow:hidden!important}
       n.rs.push(r);
     });
     out.forEach(function (n) {
-      n.it = n.rs.sort(function (a, b) { return (Number(a.raw) || 0) - (Number(b.raw) || 0); }).map(function (r) { return info(r, hist[chaveP(r)] || [r]); });
+      /* v295: produto editado tem mais de um lançamento na mesma nota — mostra uma vez só (a versão mais nova, no lugar da primeira). O antigo continua no histórico. */
+      var gk = {}, ordem = [];
+      n.rs.forEach(function (r) { var k = chaveP(r), raw = Number(r.raw) || 0, g = gk[k]; if (!g) { g = gk[k] = { r: r, min: raw, n: 0 }; ordem.push(g); } g.n++; if (raw >= (Number(g.r.raw) || 0)) g.r = r; if (raw < g.min) g.min = raw; });
+      n.rs = ordem.sort(function (a, b) { return a.min - b.min; }).map(function (g) { return g.r; });
+      n.it = n.rs.map(function (r) { var x = info(r, hist[chaveP(r)] || [r]); x.ed = gk[chaveP(r)].n > 1; return x; });
       n.pend = n.it.filter(function (x) { return x.falta; }).length; n.av = n.it.filter(function (x) { return x.aviso; }).length;
       n.tot = n.rs.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
     });
@@ -38411,6 +38415,7 @@ html.cx190-on body{overflow:hidden!important}
     t.push(x.foto ? '<i class="g">📷</i>' : '<i class="f">📷 sem foto</i>');
     t.push(x.cod ? '<i class="g">🔢</i>' : x.semC ? '<i class="c">🔢 não tem</i>' : '<i class="f">🔢 sem código</i>');
     t.push(x.semV ? '<i class="c">📅 não precisa</i>' : !x.temVal ? '<i class="f">📅 sem validade</i>' : x.vencida ? '<i class="f">📅 vencida</i>' : '<i class="g">📅</i>');
+    if (x.ed) t.push('<i class="g">✏️ editado</i>');
     if (x.aviso) t.push('<i class="w">' + (x.dc > 0 ? "⚠️ custo " : "▼ custo ") + pct(x.dc) + "</i>");
     return t.join("");
   }
@@ -38967,7 +38972,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "294", DATA = "25/12/2026";
+  var VER = "295", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
