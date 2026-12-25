@@ -38746,10 +38746,162 @@ html.cx190-on body{overflow:hidden!important}
 })();
 </script>
 
+<script id="catalogar-rapido">
+/* v289: 🏷️ CATALOGAR — um produto por vez: escanear o código de barras (ou digitar), validade e lote, ⏭️ PULAR, 🚫 NÃO TEM.
+   Cada sabor é um produto separado: o código vai só para o produto da tela (mesmo nome, mesmo grupo). Nada é juntado. */
+(function () {
+  "use strict";
+  if (window.__catalogar) return;
+  var KG = "sx_nch_grupo_sem_v1";
+  function DB() { try { if (typeof db !== "undefined" && Array.isArray(db)) return db; } catch (e) {} return Array.isArray(window.db) ? window.db : []; }
+  function nz(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function br(v) { return "R$ " + (Number(v) || 0).toFixed(2).replace(".", ","); }
+  function nf(n) { return Number(n || 0).toLocaleString("pt-BR"); }
+  function custo(r) { var q = Number(r && r.qtd) || 0; return q > 0 ? (Number(r.total) || 0) / q : 0; }
+  function cods(r) { var a = []; if (r && r.codigo) a.push(String(r.codigo).replace(/\D/g, "")); if (r && Array.isArray(r.codigos)) r.codigos.forEach(function (c) { c = String(c || "").replace(/\D/g, ""); if (c && a.indexOf(c) < 0) a.push(c); }); return a.filter(Boolean); }
+  function temVal(r) { return !!(r.validade || r.lote || (Array.isArray(r.validades) && r.validades.length)); }
+  function semGrupo() { try { var o = JSON.parse(localStorage.getItem(KG) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+  function gravar() { try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
+  function eanOk(c) { c = String(c || "").replace(/\D/g, ""); if (!/^(\d{8}|\d{12,14})$/.test(c) || /^0+$/.test(c)) return false; var n = c.length, s = 0; for (var i = 0; i < n - 1; i++) s += Number(c.charAt(n - 2 - i)) * (i % 2 === 0 ? 3 : 1); return (10 - s % 10) % 10 === Number(c.charAt(n - 1)); }
+  function th(u) { try { return window.__ti2Th ? window.__ti2Th(u, 220) : u; } catch (e) { return u; } }
+  function grupoAtivo() { try { return typeof active !== "undefined" ? String(active || "") : ""; } catch (e) { return ""; } }
+
+  /* produtos (um por nome + grupo), com o que falta */
+  function produtos() {
+    var G = semGrupo(), m = {}, out = [];
+    DB().forEach(function (r) {
+      if (!r || !r.nome || !r.grupo) return;
+      var k = r.grupo + "\u0001" + nz(r.nome), p = m[k];
+      if (!p) { p = m[k] = { k: k, g: String(r.grupo), r: r, raw: 0, cod: false, val: false, sc: false, sv: false, foto: "" }; out.push(p); }
+      var raw = Number(r.raw) || 0; if (raw >= p.raw) { p.raw = raw; p.r = r; }
+      if (cods(r).length) p.cod = true; if (temVal(r)) p.val = true;
+      if (r.semCod) p.sc = true; if (r.semVal) p.sv = true; if (!p.foto && r.imagem) p.foto = r.imagem;
+    });
+    out.forEach(function (p) { var g = G[p.g] || {}; p.faltaC = !p.cod && !p.sc && !g.c; p.faltaV = !p.val && !p.sv && !g.v; });
+    return out;
+  }
+  function contagem() { var c = 0, v = 0; produtos().forEach(function (p) { if (p.faltaC) c++; if (p.faltaV) v++; }); return { c: c, v: v }; }
+
+  /* ---------- botão embaixo da pesquisa do grupo ---------- */
+  function botao() {
+    var s = document.getElementById("search"), box = s && s.closest(".search"); if (!box) return false;
+    var b = document.getElementById("catBtn");
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "catBtn"; b.addEventListener("click", function () { abrir(grupoAtivo()); }); box.style.flexWrap = "wrap"; box.appendChild(b); }
+    var n = contagem(); b.textContent = "🏷️ CATALOGAR · " + nf(n.c) + " sem código · " + nf(n.v) + " sem validade";
+    return true;
+  }
+
+  /* ---------- tela ---------- */
+  var S = null;
+  function fila() {
+    var aba = S.aba, L = produtos().filter(function (p) { return (aba === "c" ? p.faltaC : p.faltaV) && (!S.g || p.g === S.g) && !S.pulou[aba + p.k]; });
+    L.sort(function (a, b) { return b.raw - a.raw; });
+    return L;
+  }
+  function grupos() { var o = {}; produtos().forEach(function (p) { if (S.aba === "c" ? p.faltaC : p.faltaV) o[p.g] = (o[p.g] || 0) + 1; }); return o; }
+  function abrir(g) {
+    var old = document.getElementById("catSh"); if (old) old.remove();
+    S = { aba: "c", g: g || "", pulou: {}, feitos: 0 };
+    var w = document.createElement("div"); w.id = "catSh"; document.body.appendChild(w);
+    w.addEventListener("click", clique); w.addEventListener("change", muda);
+    pinta();
+  }
+  function fechar() { var w = document.getElementById("catSh"); if (w) w.remove(); S = null; botao(); try { if (typeof window.render === "function") window.render(); } catch (e) {} }
+  function pinta() {
+    var w = document.getElementById("catSh"); if (!w || !S) return;
+    var L = fila(), p = L[0], gs = grupos(), tot = Object.keys(gs).reduce(function (a, k) { return a + gs[k]; }, 0);
+    if (S.g && !gs[S.g] && !L.length) { /* grupo terminou */ }
+    var opt = '<option value="">Todos os grupos (' + nf(tot) + ")</option>" + Object.keys(gs).sort().map(function (k) { return '<option value="' + esc(k) + '"' + (k === S.g ? " selected" : "") + ">" + esc(k) + " (" + nf(gs[k]) + ")</option>"; }).join("");
+    if (S.g && !gs[S.g]) opt += '<option value="' + esc(S.g) + '" selected>' + esc(S.g) + " (0)</option>";
+    var h = '<div class="ct-in"><div class="ct-top"><b>🏷️ CATALOGAR</b><button type="button" class="ct-x" data-c="x">✖ FECHAR</button></div><div class="ct-mid">' +
+      '<div class="ct-tabs"><button type="button" data-c="aba" data-a="c"' + (S.aba === "c" ? ' class="s"' : "") + '>📦 Sem código</button><button type="button" data-c="aba" data-a="v"' + (S.aba === "v" ? ' class="s"' : "") + ">📅 Sem validade</button></div>" +
+      '<div class="ct-g">🏢 <select data-c="g">' + opt + "</select><span>" + (p ? "faltam " + nf(L.length) : "") + (S.feitos ? " · ✅ " + S.feitos + " hoje" : "") + "</span></div>";
+    if (!p) {
+      h += '<div class="ct-vz">🎉 ' + (S.aba === "c" ? "Nenhum produto sem código" : "Nenhum produto sem validade") + (S.g ? " em " + esc(S.g) : "") + (Object.keys(S.pulou).length ? "<br><small>(" + Object.keys(S.pulou).length + " pulados nesta vez)</small>" : "") + "</div></div>";
+      h += '<div class="ct-bot one"><button type="button" data-c="x">✖ FECHAR</button></div></div>';
+      w.innerHTML = h; return;
+    }
+    S.p = p; var r = p.r, dt = String(r.data || "").slice(0, 10), cu = custo(r);
+    h += '<div class="ct-pr">' + (p.foto ? '<img src="' + esc(th(p.foto)) + '" alt="">' : '<span class="ph">📦</span>') + '<div><b>' + esc(r.nome) + "</b><small>" + esc(p.g) + (dt ? " · última compra " + esc(dt.slice(0, 5)) : "") + (cu > 0 ? " · " + br(cu) + "/un" : "") + "</small>" + (p.cod ? '<small class="ok">🔢 código: ' + esc(cods(r)[0] || "✓") + "</small>" : "") + "</div></div>";
+    if (S.aba === "c") h += '<button type="button" class="ct-scan" data-c="scan">📷 ESCANEAR CÓDIGO DE BARRAS</button>';
+    h += '<label class="ct-l">' + (S.aba === "c" ? "ou digitar o código" : "código de barras (se quiser conferir)") + '</label><input class="ct-i" id="ctCod" inputmode="numeric" placeholder="789…" value="' + esc(S.cod || "") + '">' +
+      '<div class="ct-av" id="ctAv">' + (S.av || "") + "</div>" +
+      '<div class="ct-rw"><div><label class="ct-l">📅 Validade</label><input class="ct-i" id="ctVal" type="date" value="' + esc(S.val || "") + '"></div><div><label class="ct-l">🔢 Lote</label><input class="ct-i" id="ctLote" value="' + esc(S.lote || "") + '" placeholder="opcional"></div><div class="q"><label class="ct-l">Qtd</label><input class="ct-i" id="ctQ" inputmode="numeric" value="' + esc(S.q || "") + '" placeholder="—"></div></div>' +
+      "</div>" +
+      '<div class="ct-bot"><button type="button" data-c="pula">⏭️ PULAR</button><button type="button" data-c="nao">🚫 NÃO TEM</button><button type="button" class="go" data-c="ok">✅ SALVAR E PRÓXIMO</button></div></div>';
+    w.innerHTML = h;
+  }
+  function lerCampos() { var g = function (i) { var e = document.getElementById(i); return e ? e.value : ""; }; S.cod = g("ctCod").replace(/\D/g, ""); S.val = g("ctVal"); S.lote = g("ctLote").trim(); S.q = g("ctQ").replace(/\D/g, ""); }
+  function limpa() { S.cod = S.val = S.lote = S.q = S.av = ""; }
+  function donoDo(c, p) { var d = null; DB().some(function (r) { if (r && r.nome && cods(r).indexOf(c) >= 0 && !(r.grupo === p.g && nz(r.nome) === nz(p.r.nome))) { d = r; return true; } return false; }); return d; }
+  function aviso(t) { S.av = t; var a = document.getElementById("ctAv"); if (a) a.innerHTML = t; }
+  function salvar() {
+    lerCampos(); var p = S.p; if (!p) return;
+    if (S.aba === "c" && !S.cod) { aviso("⚠️ Escaneie ou digite o código. Se o produto não tem código, toque em 🚫 NÃO TEM."); return; }
+    if (S.cod && !eanOk(S.cod)) { aviso("⚠️ Esse código não confere (" + esc(S.cod) + "). Escaneie de novo."); return; }
+    if (S.cod) { var d = donoDo(S.cod, p); if (d && !window.confirm("O código " + S.cod + " já está em:\n" + d.nome + " (" + d.grupo + ")\n\nCada sabor tem o seu código. Pôr neste produto também mesmo assim?")) return; }
+    if (S.aba === "v" && !S.val) { aviso("⚠️ Escolha a data da validade. Se não precisa, toque em 🚫 NÃO TEM."); return; }
+    var k = nz(p.r.nome), n = 0;
+    if (S.cod) DB().forEach(function (r) { if (!r || r.grupo !== p.g || nz(r.nome) !== k) return; if (cods(r).indexOf(S.cod) >= 0) return; if (!r.codigo) r.codigo = S.cod; else { r.codigos = Array.isArray(r.codigos) ? r.codigos.slice() : []; r.codigos.push(S.cod); } delete r.semCod; n++; });
+    if (S.val && /^\d{4}-\d{2}-\d{2}$/.test(S.val)) {
+      try {
+        var VL = window.__valLotes, atual = VL && VL.lotesDe ? VL.lotesDe(p.r) : [];
+        var nov = atual.filter(function (o) { return !(o.d === S.val && String(o.l || "") === S.lote); }).concat([{ d: S.val, l: S.lote, q: Number(S.q) || 0, em: Date.now() }]);
+        nov.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+        if (VL && VL.grava) VL.grava(p.r.nome, nov); n++;
+      } catch (e) {}
+    }
+    gravar(); S.feitos++; limpa(); pinta();
+    try { (window.toast || window.showToast || function () {})("✅ " + p.r.nome); } catch (e) {}
+  }
+  function naoTem() {
+    var p = S.p; if (!p) return; var campo = S.aba === "c" ? "semCod" : "semVal", k = nz(p.r.nome);
+    if (!window.confirm((S.aba === "c" ? "Marcar que NÃO TEM código de barras:\n" : "Marcar que NÃO PRECISA de validade:\n") + p.r.nome + "?")) return;
+    DB().forEach(function (r) { if (r && r.grupo === p.g && nz(r.nome) === k) r[campo] = true; });
+    gravar(); limpa(); pinta();
+  }
+  function clique(e) {
+    var b = e.target.closest("button[data-c]"); if (!b || !S) return;
+    var c = b.getAttribute("data-c");
+    if (c === "x") { fechar(); return; }
+    if (c === "aba") { S.aba = b.getAttribute("data-a"); limpa(); pinta(); return; }
+    if (c === "pula") { if (S.p) S.pulou[S.aba + S.p.k] = 1; limpa(); pinta(); return; }
+    if (c === "nao") { naoTem(); return; }
+    if (c === "ok") { salvar(); return; }
+    if (c === "scan") {
+      lerCampos();
+      if (!window.__bcLer) { aviso("⚠️ A câmera não abriu. Digite o código."); return; }
+      window.__bcLer(function (code) { code = String(code || "").replace(/\D/g, ""); if (!S) return; var i = document.getElementById("ctCod"); if (i) i.value = code; S.cod = code; aviso(eanOk(code) ? "✅ Código lido: <b>" + esc(code) + "</b>" : "⚠️ Código " + esc(code) + " não confere. Escaneie de novo."); });
+    }
+  }
+  function muda(e) { if (!S) return; if (e.target.matches('select[data-c="g"]')) { lerCampos(); S.g = e.target.value; limpa(); pinta(); } }
+
+  var css = document.createElement("style");
+  css.textContent = "#catBtn{display:block;flex:1 0 100%;width:100%;margin:8px 0 2px;border:2px solid #f59e0b;background:#1f1503;color:#ffe2a8;border-radius:12px;padding:11px 8px;font-weight:900;font-size:13.5px;font-family:inherit}" +
+    "#catSh{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}" +
+    "#catSh .ct-in{width:100%;max-width:520px;height:94vh;height:94dvh;background:#0b1117;color:#e8eef3;border-radius:20px 20px 0 0;display:flex;flex-direction:column;font-family:inherit}" +
+    "#catSh .ct-top{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #22303a}#catSh .ct-top b{flex:1;font-size:16px}" +
+    "#catSh .ct-x{border:1px solid #3a4a56;background:#121a21;color:#fff;border-radius:12px;padding:10px 12px;font-weight:900;font-size:14px;font-family:inherit}" +
+    "#catSh .ct-mid{flex:1;min-height:0;overflow-y:auto;padding:10px 12px}" +
+    "#catSh .ct-tabs{display:flex;gap:6px;margin-bottom:8px}#catSh .ct-tabs button{flex:1;border:1px solid #2a3a46;background:#0a0f12;color:#cfd8e0;border-radius:10px;padding:9px 6px;font-weight:800;font-size:13px;font-family:inherit}#catSh .ct-tabs button.s{border-color:#35d07f;background:#0f3d27;color:#b8ffd5;font-weight:900}" +
+    "#catSh .ct-g{display:flex;align-items:center;gap:6px;border:1px solid #2a3a46;border-radius:10px;padding:6px 8px;font-size:12.5px;margin-bottom:8px}#catSh .ct-g select{flex:1;min-width:0;background:#0a131e;color:#eaf0f8;border:0;font-weight:800;font-size:13px;font-family:inherit}#catSh .ct-g span{color:#9fb0bd;white-space:nowrap}" +
+    "#catSh .ct-pr{display:flex;gap:10px;align-items:center;border:1px solid #22303a;border-radius:14px;padding:10px}#catSh .ct-pr img,#catSh .ct-pr .ph{width:84px;height:84px;flex:0 0 84px;border-radius:12px;object-fit:cover;background:#13202c;display:flex;align-items:center;justify-content:center;font-size:34px}#catSh .ct-pr b{display:block;font-size:15px;line-height:1.25}#catSh .ct-pr small{display:block;color:#9fb0bd;font-size:12px;margin-top:3px}#catSh .ct-pr small.ok{color:#8ff0bd}" +
+    "#catSh .ct-scan{display:block;width:100%;margin-top:10px;border:1px solid #25d366;background:#0b2a17;color:#b8ffd5;border-radius:12px;padding:16px;font-weight:900;font-size:16px;font-family:inherit}" +
+    "#catSh .ct-l{display:block;font-size:12px;color:#9fb0bd;margin:9px 0 3px;font-weight:700}#catSh .ct-i{width:100%;box-sizing:border-box;background:#0a131e;color:#eaf0f8;border:1px solid #2a4260;border-radius:10px;padding:11px;font-size:15px;font-family:inherit}" +
+    "#catSh .ct-rw{display:grid;grid-template-columns:1.4fr 1fr .6fr;gap:6px}#catSh .ct-av{font-size:13px;color:#ffcc80;margin-top:6px;min-height:4px}" +
+    "#catSh .ct-vz{text-align:center;padding:40px 10px;font-size:16px;font-weight:800;color:#b8ffd5}" +
+    "#catSh .ct-bot{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #22303a}#catSh .ct-bot.one{grid-template-columns:1fr}#catSh .ct-bot button{border:1px solid #2a3a46;background:#0a0f12;color:#e8eef3;border-radius:12px;padding:13px 4px;font-weight:900;font-size:13.5px;font-family:inherit}#catSh .ct-bot .go{background:#35d07f;color:#02150b;border:0}";
+  document.head.appendChild(css);
+  var tries = 0; (function t() { if (Array.isArray(DB()) && DB().length && botao()) return; if (++tries < 60) setTimeout(t, 500); })();
+  window.__catalogar = { abrir: abrir, contagem: contagem, botao: botao };
+})();
+</script>
+
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "288", DATA = "25/12/2026";
+  var VER = "289", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
