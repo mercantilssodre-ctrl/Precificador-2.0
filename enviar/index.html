@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Enviar para a Caixa</title>
+<style>
+body{margin:0;background:#0b1117;color:#e8eef3;font-family:system-ui,Arial,sans-serif}
+.w{max-width:480px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 6px}.sub{color:#9fb0bd;font-size:14px;margin:0 0 12px}
+.cd{background:#152030;border:1px solid #22324a;border-radius:16px;padding:14px;margin-bottom:12px}
+input,textarea{width:100%;box-sizing:border-box;background:#0c141f;color:#e8eef3;border:1px solid #2a3c58;border-radius:12px;padding:13px;font-size:16px;font-family:inherit;margin-bottom:9px}
+textarea{min-height:140px;font-size:13px}
+button{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:900;font-family:inherit;margin-top:6px;color:#fff}
+.az{background:#2563eb}.vd{background:#16a34a}.cz{background:#374151}.lk{background:none;color:#9fb0bd;font-weight:700;font-size:14px;padding:8px}
+.nt{color:#9fb0bd;font-size:12.5px}.ok{color:#86efac}.er{color:#fca5a5}.b{font-weight:800}
+label{font-weight:800;font-size:14px;display:block;margin-bottom:8px}
+</style></head><body><div class="w">
+<h1>📮 Enviar para a Caixa</h1>
+<div id="app"></div>
+</div>
+<script>
+(function(){
+"use strict";
+var SB="https://zbospczbswoxrnyxqjzr.supabase.co",PUB="sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP",KS="sx_nuvem_sessao_v1";
+var TIPOS=["precificador_nota_completa","precificador_notas","precificador_pedido","precificador_limpeza"];
+var $=function(i){return document.getElementById(i)},app=$("app");
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function ler(){try{return JSON.parse(localStorage.getItem(KS)||"null")}catch(e){return null}}
+function grava(s){try{localStorage.setItem(KS,JSON.stringify(s))}catch(e){}}
+function br(v){return "R$ "+(Number(v)||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function guardar(r){if(!r||!r.access_token)throw new Error((r&&(r.error_description||r.msg||r.message))||"não entrou");var s={access_token:r.access_token,refresh_token:r.refresh_token,expires_at:Math.floor(Date.now()/1000)+(Number(r.expires_in)||3600),user:r.user};grava(s);return s}
+async function auth(p,b){var r=await fetch(SB+"/auth/v1/"+p,{method:"POST",headers:{apikey:PUB,"Content-Type":"application/json"},body:JSON.stringify(b)});return r.json()}
+async function sessao(){var s=ler();if(!s||!s.access_token)return null;if((s.expires_at||0)-60>Date.now()/1000)return s;if(!s.refresh_token)return null;try{return guardar(await auth("token?grant_type=refresh_token",{refresh_token:s.refresh_token}))}catch(e){return null}}
+function codigo(s){var u=s&&s.user&&s.user.id||"";return u?"CX-"+u.replace(/-/g,"").slice(0,6).toUpperCase():""}
+function telaEntrar(msg){
+  app.innerHTML='<p class="sub">Entre com a conta do mercado. Fica guardado neste navegador.</p><div class="cd"><input id="em" type="email" placeholder="E-mail do mercado" autocomplete="username"><input id="se" type="password" placeholder="Senha" autocomplete="current-password"><button class="az" id="bEn">ENTRAR</button><div id="m" class="er">'+esc(msg||"")+'</div></div><p class="nt">Quem digita é o dono, direto na tela. O Muse nunca vê a senha.</p>';
+  $("bEn").onclick=async function(){this.disabled=true;$("m").textContent="Entrando…";try{guardar(await auth("token?grant_type=password",{email:$("em").value.trim(),password:$("se").value}));tela()}catch(e){this.disabled=false;$("m").textContent="❌ E-mail ou senha não conferem."}};
+}
+function resumo(o){
+  if(o.tipo==="precificador_nota_completa"){var L=o.lancamento||{},a=o.agenda||[];return{t:"🧾 "+(L.fornecedor||L.grupo||"Nota")+(L.notaNum?" · NF "+L.notaNum:""),v:Number(L.total)||0,x:(L.itens||[]).length+" produtos"+(a.length?" · "+a.length+" boletos":"")}}
+  if(o.tipo==="precificador_notas"){var A=o.agenda||o.boletos||[],pg=0,s=0;A.forEach(function(x){var b=x.boleto||x;s+=Number(b.valor)||0;if(b.status==="pago")pg++});var f=(A[0]&&(A[0].boleto||A[0]).fornecedor)||"";return{t:(pg===A.length&&A.length?"✅ Pagos":"📄 Boletos")+(f?" · "+f:""),v:s,x:A.length+(pg===A.length&&A.length?" pagamentos":" boletos")}}
+  if(o.tipo==="precificador_pedido")return{t:"🛒 Pedido a chegar"+(o.fornecedor?" · "+o.fornecedor:""),v:Number(o.total)||0,x:((o.itens||[]).length||"")+" itens"};
+  return{t:"🧹 "+(o.titulo||"Limpeza"),v:0,x:""};
+}
+async function tela(){
+  var s=await sessao();if(!s){telaEntrar();return}
+  var cx=codigo(s);
+  app.innerHTML='<div class="cd"><div class="b">🏪 '+esc((s.user&&s.user.email)||"Mercado")+' · '+esc(cx)+'</div><div class="nt">Só manda para a Caixa deste mercado.</div></div>'+
+   '<div class="cd"><label>Arquivo do Muse</label><textarea id="tx" placeholder="Cole aqui o texto do arquivo .json…"></textarea><input type="file" id="fl" accept=".json,application/json,text/plain" style="display:none"><button class="cz" id="bFl">📎 ESCOLHER ARQUIVO</button><button class="vd" id="bEv">📮 ENVIAR PARA A CAIXA</button><div id="m" style="margin-top:10px"></div></div>'+
+   '<p class="nt">Não mostra produtos, preços nem boletos. Não apaga nada.</p><button class="lk" id="bSa">Sair desta conta</button>';
+  $("bFl").onclick=function(){$("fl").click()};
+  $("fl").onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("tx").value=String(r.result||"")};r.readAsText(f)};
+  $("bSa").onclick=function(){localStorage.removeItem(KS);telaEntrar()};
+  $("bEv").onclick=async function(){
+    var m=$("m"),o;m.className="";
+    try{o=JSON.parse($("tx").value.trim())}catch(e){m.className="er";m.textContent="❌ Esse texto não é um arquivo .json completo. Cole o arquivo inteiro.";return}
+    if(!o||TIPOS.indexOf(o.tipo)<0){m.className="er";m.textContent="❌ Esse arquivo não é do Precificador (nota, boletos, pagos ou pedido).";return}
+    if(o.destino&&o.destino!==cx){m.className="er";m.textContent="⚠️ Este arquivo é para "+o.destino+". Não enviei.";return}
+    o.destino=cx;var r=resumo(o),b=this;b.disabled=true;m.textContent="Enviando…";
+    try{
+      var s2=await sessao();if(!s2){telaEntrar("Entre de novo.");return}
+      var res=await fetch(SB+"/rest/v1/caixa_entrada?select=id",{method:"POST",headers:{apikey:PUB,Authorization:"Bearer "+s2.access_token,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({tipo:o.tipo==="precificador_limpeza"?"precificador_notas":o.tipo,titulo:r.t,valor:r.v||0,status:"novo",dados:o})});
+      var j=await res.json();if(!res.ok||!j[0])throw new Error((j&&j.message)||res.status);
+      m.className="ok";m.innerHTML='<div class="b">✅ Enviado · nº '+j[0].id+'</div><div>'+esc(r.t)+(r.x?"<br>"+esc(r.x):"")+(r.v?" · "+br(r.v):"")+'</div><div class="nt">No app: 📥 Caixa → 🔄 BUSCAR AGORA</div>';$("tx").value="";
+    }catch(e){m.className="er";m.textContent="❌ Não consegui enviar ("+String(e.message||e).slice(0,80)+"). Tente de novo.";}
+    b.disabled=false;
+  };
+}
+tela();
+})();
+</script></body></html>
