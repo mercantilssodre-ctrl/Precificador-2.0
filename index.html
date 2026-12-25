@@ -37324,6 +37324,7 @@ html.cx190-on body{overflow:hidden!important}
     "#vlSh .ln{display:flex;align-items:center;gap:6px;background:#0d1420;border:1px solid #1e293b;border-radius:10px;padding:8px;margin-top:5px;font-size:13.5px}#vlSh .ln span{flex:1}#vlSh .ln.nv{border-color:#3b82f6}" +
     "#vlSh .ln button{width:auto;margin:0;padding:6px 10px;font-size:16px}#vlSh .ct{font-size:12px;color:#93c5fd;text-align:right;margin-top:4px}#vlSh .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#vlSh .msg{font-size:12.5px;color:#fcd34d;margin-top:6px}" +
     "#vlEd{margin:10px 0 4px;background:#0a1220;border:1px solid #1e3a5f;border-radius:12px;padding:9px;color:#eaf0f8}#vlEd .vl-h{font-weight:900;font-size:14px}#vlEd .ln{display:flex;align-items:center;gap:6px;background:#0d1420;border:1px solid #1e293b;border-radius:9px;padding:7px;margin-top:5px;font-size:13px}#vlEd .ln span{flex:1}" +
+    "#vlEd .ln{flex-wrap:wrap}#vlEd .vq{flex:1 0 100%;display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:#9fb0bd}#vlEd .vq button{padding:7px 13px!important;font-size:16px;font-weight:900}#vlEd .vq input{width:64px!important;flex:0 0 64px;text-align:center;font-size:16px!important;font-weight:900;padding:7px 4px!important}#vlEd .vq em{font-style:normal;font-size:12px;color:#8ff0bd}" +
     "#vlEd .ln button{padding:4px 9px;border-radius:8px;border:1px solid #475569;background:#111827;color:#fff}#vlEd .rw{display:grid;grid-template-columns:1.35fr 1fr .7fr;gap:6px;margin-top:8px}#vlEd input{width:100%;box-sizing:border-box;background:#0d1420;border:1px solid #334155;border-radius:9px;padding:9px 6px;color:#fff;font-size:14px}" +
     "#vlEd .ad{width:100%;margin-top:6px;padding:11px;border-radius:10px;border:2px solid #3b82f6;background:#0c2340;color:#fff;font-weight:900;font-size:14px}#vlEd small{color:#94a3b8;font-size:11.5px}";
   function css() { if ($("vlCss")) return; var s = document.createElement("style"); s.id = "vlCss"; s.textContent = CSS; document.head.appendChild(s); }
@@ -37438,9 +37439,28 @@ html.cx190-on body{overflow:hidden!important}
     box.style.display = "";
     var L = lotesDe(r);
     box.innerHTML = '<div class="vl-h">📅 ' + (L.length ? L.length + (L.length === 1 ? " lote" : " lotes") : "Lotes") + ' <small>(até ' + MAX + ")</small></div>" +
-      L.map(function (x) { var n = dias(x.d); return '<div class="ln"><span>' + bola(n) + " " + br(x.d) + " · " + (x.l ? esc(x.l) : "sem lote") + (x.q ? " · " + x.q + " un" : "") + (x.por === "func" ? " · 👷" : "") + '</span><button type="button" data-vk="' + esc(x.d + "|" + x.l) + '">🗑️</button></div>'; }).join("") +
+      L.map(function (x) { var n = dias(x.d); return '<div class="ln"><span>' + bola(n) + " " + br(x.d) + " · " + (x.l ? esc(x.l) : "sem lote") + (x.por === "func" ? " · 👷" : "") + '</span><button type="button" data-vk="' + esc(x.d + "|" + x.l) + '">🗑️</button>' +
+        /* v293: quantidade do lote com − e + (ou digitar) */
+        '<div class="vq"><span>Qtd:</span><button type="button" data-vq="-" data-vl="' + esc(x.d + "|" + x.l) + '">−</button><input type="text" inputmode="numeric" data-vqi="' + esc(x.d + "|" + x.l) + '" value="' + (Number(x.q) || 0) + '"><button type="button" data-vq="+" data-vl="' + esc(x.d + "|" + x.l) + '">+</button><em>' + (vqOk === x.d + "|" + x.l ? "✅ salvo" : "un") + "</em></div></div>"; }).join("") +
       '<div class="rw"><input type="date" id="vlEdD"><input type="text" id="vlEdL" placeholder="lote" maxlength="30"><input type="number" id="vlEdQ" placeholder="qtd" min="0"></div><button type="button" class="ad" data-vk="+">➕ ADICIONAR LOTE</button>';
   }
+  var vqOk = "", vqT = null;
+  function mudaQtd(k, q) {
+    var r = produtoAberto(); if (!r) return; var L = lotesDe(r), o = L.filter(function (x) { return x.d + "|" + x.l === k; })[0]; if (!o) return;
+    q = Math.max(0, Math.round(Number(q) || 0)); if (q === (Number(o.q) || 0)) return;
+    o.q = q; grava(r.nome, L); vqOk = k; pintaEd(); clearTimeout(vqT); vqT = setTimeout(function () { vqOk = ""; pintaEd(); }, 2500);
+    try { window.dispatchEvent(new Event("sx-validade")); } catch (er) {}
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#vlEd [data-vq]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var k = b.getAttribute("data-vl"), i = document.querySelector('#vlEd [data-vqi="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]'), v = i ? Number(String(i.value).replace(/\D/g, "")) || 0 : 0;
+    mudaQtd(k, v + (b.getAttribute("data-vq") === "+" ? 1 : -1));
+  }, true);
+  document.addEventListener("change", function (e) {
+    var i = e.target.closest && e.target.closest("#vlEd [data-vqi]"); if (!i) return;
+    mudaQtd(i.getAttribute("data-vqi"), String(i.value).replace(/\D/g, ""));
+  }, true);
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("#vlEd [data-vk]"); if (!b) return;
     e.preventDefault(); e.stopPropagation();
@@ -38944,7 +38964,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "292", DATA = "25/12/2026";
+  var VER = "293", DATA = "25/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
