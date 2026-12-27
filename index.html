@@ -35,9 +35,7 @@
     getOwnPropertyDescriptor: function (t, p) { var v = typeof p === "string" ? LS.getItem(nm(p)) : null; return v == null ? undefined : { value: v, enumerable: true, configurable: true, writable: true }; }
   });
   try { Object.defineProperty(window, "localStorage", { value: px, configurable: true }); } catch (e) {}
-  /* Proteção: enquanto a Nuvem de cada mercado não está pronta, outro mercado NÃO conversa com a Nuvem/Caixa/funcionários do Mercado 1 */
-  var FET = window.fetch;
-  window.fetch = function (u) { var s = String(u && u.url || u || ""); if (/supabase\.co/i.test(s)) return Promise.reject(new Error("Nuvem ainda não liberada para este mercado")); return FET.apply(this, arguments); };
+  /* v296: cada gaveta usa a PRÓPRIA conta da Nuvem (o login fica dentro da gaveta). Uma conta só pode estar numa gaveta: ver window.__mcGuarda. */
 })();
 </script>
 <script id="mercado-nome">/* v281 · vários mercados, etapa 2: nome de cada mercado. Guardado em sx_mercado_nome_v1 (vai para a nuvem da conta).
@@ -32587,6 +32585,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   function sessao() { return lerLS(KS, null); }
   function guardar(r) {
     if (!r || !r.access_token) return null;
+    var g = window.__mcGuarda && r.user ? window.__mcGuarda(r.user.id) : ""; if (g) throw new Error(g); /* v296: uma conta por mercado */
     var s = { access_token: r.access_token, refresh_token: r.refresh_token, expires_at: r.expires_at || Math.floor(Date.now() / 1000) + (r.expires_in || 3600), user: { id: r.user && r.user.id, email: r.user && r.user.email } };
     gravarLS(KS, s); return s;
   }
@@ -37717,7 +37716,7 @@ html.cx190-on body{overflow:hidden!important}
 })();
 </script>
 <script id="mercados-v251">
-/* v251 · Manual Multi-Mercado: 🏪 Mercados no Menu (conta principal = quem está logado na Nuvem no Mercantil Sodré),
+/* v296: lista "Meus mercados", 🔄 TROCAR no topo do Início, ➕ ADICIONAR MERCADO (conta da Nuvem), painel. v251 · Manual Multi-Mercado: 🏪 Mercados no Menu (conta principal = quem está logado na Nuvem no Mercantil Sodré),
    ➕ criar mercado, 🔁 trocar, 📦 catálogo central (nome, foto, código de barras, categoria, conteúdo; SEM preço, fornecedor, nota, boleto). */
 (function () {
   "use strict";
@@ -37782,70 +37781,206 @@ html.cx190-on body{overflow:hidden!important}
     return n;
   }
 
-  /* ---------- trocar / criar ---------- */
-  function trocar(id) {
+  /* ---------- v296: cada mercado = uma conta da Nuvem numa gaveta do celular ---------- */
+  var SB = "https://zbospczbswoxrnyxqjzr.supabase.co", PUB = "sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP", SODRE = "0454b85c-10b6-4973-9ef7-6a95adb99db4";
+  function chaveSes(id) { return id === "m1" ? "sx_nuvem_sessao_v1" : "m_" + id + "__sx_nuvem_sessao_v1"; }
+  function sesDe(id) { try { var s = JSON.parse(LR.getItem(chaveSes(id)) || "null"); return s && s.access_token ? s : null; } catch (e) { return null; } }
+  function ver() { var c = document.documentElement.classList; return c.contains("modo-ver") || /[#&]ver=/.test(location.hash || ""); }
+  function dono() { return !func() && !ver(); }
+  function minha() { return lista().filter(function (m) { return m.id === M; })[0] || null; }
+  function porUid(u) { return u ? lista().filter(function (m) { return m.uid === u; })[0] || null : null; }
+  /* guarda: uma conta só pode estar numa gaveta, e uma gaveta que já tem conta não troca de conta */
+  window.__mcGuarda = function (u) {
+    if (!u) return "";
+    var o = porUid(u); if (o && o.id !== M) return "Esta conta é do mercado \"" + o.nome + "\" neste celular. Use 🔄 TROCAR para entrar nele.";
+    var e = minha(); if (e && e.uid && e.uid !== u) return "Este mercado (\"" + e.nome + "\") já é de outra conta. Para entrar em outro mercado use 🔄 TROCAR → ➕ ADICIONAR MERCADO.";
+    return "";
+  };
+  function vincular() {
+    if (!dono()) return;
+    var s = sesDe(M); if (!s || !s.user || !s.user.id) return;
+    var a = lista(), e = a.filter(function (m) { return m.id === M; })[0], nome = "";
+    try { nome = window.__mercadoNome ? window.__mercadoNome.nome() : ""; } catch (er) {}
+    if (!e) { e = { id: M, nome: nome || "Mercado " + M.slice(1), criado: Date.now() }; a.push(e); }
+    var mudou = false;
+    if (!e.uid) { if (!a.some(function (m) { return m.uid === s.user.id && m.id !== M; })) { e.uid = s.user.id; mudou = true; } }
+    if (e.uid === s.user.id && e.email !== s.user.email) { e.email = s.user.email; mudou = true; }
+    if (nome && e.nome !== nome) { e.nome = nome; mudou = true; }
+    if (mudou) grava(a);
+  }
+  /* resumo pequeno de cada gaveta (para a lista de mercados): feito quando o mercado está aberto */
+  function hojeIso() { var d = new Date(), z = function (n) { return ("0" + n).slice(-2); }; return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); }
+  async function resumir() {
+    if (!dono()) return;
+    var r = { em: Date.now(), prod: 0, bh: 0, bhv: 0, bv: 0 }, vis = {};
+    DB().forEach(function (x) { if (x && x.nome && x.grupo !== CATG) { var k = norm(x.nome); if (!vis[k]) { vis[k] = 1; r.prod++; } } });
+    try { var T = window.__agendaDados ? await window.__agendaDados.todos() : [], h = hojeIso(); (T || []).forEach(function (b) { if (!b || b.status === "pago") return; var d = String(b.vencimento || "").slice(0, 10); if (d === h) { r.bh++; r.bhv += Number(b.valor) || 0; } else if (d && d < h) r.bv++; }); } catch (e) {}
+    try { LR.setItem("sx_mc_res_" + M, JSON.stringify(r)); } catch (e) {}
+  }
+  function resDe(id) { try { return JSON.parse(LR.getItem("sx_mc_res_" + id) || "null"); } catch (e) { return null; } }
+  function brl(v) { return "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function quando(t) { if (!t) return ""; var d = new Date(t), h = new Date(), z = function (n) { return ("0" + n).slice(-2); }; return (d.toDateString() === h.toDateString() ? "hoje" : z(d.getDate()) + "/" + z(d.getMonth() + 1)) + " " + z(d.getHours()) + ":" + z(d.getMinutes()); }
+  function linha(m) {
+    var r = resDe(m.id), p = [];
+    if (!m.uid) p.push("📴 só neste celular (sem nuvem)");
+    if (r) { p.push(r.bh ? "🧾 " + r.bh + (r.bh === 1 ? " boleto hoje · " : " boletos hoje · ") + brl(r.bhv) : "nada para hoje"); if (r.bv) p.push("⚠️ " + r.bv + " vencido" + (r.bv > 1 ? "s" : "")); p.push("aberto " + quando(r.em)); }
+    else if (m.id === M) p.push("aberto agora"); else if (m.uid) p.push("ainda não aberto neste celular");
+    return p.join(" · ");
+  }
+
+  /* ---------- trocar ---------- */
+  function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  async function trocar(id) {
+    var w = $("mcPainel"); css(); if (!w) { w = document.createElement("div"); w.id = "mcPainel"; w.innerHTML = '<div class="mc-in"></div>'; document.body.appendChild(w); }
+    var inn = w.querySelector(".mc-in"), nm = esc(atual().nome);
+    inn.innerHTML = '<div style="padding:40px 10px;text-align:center;font-weight:900;font-size:16px">💾 Salvando ' + nm + '…</div>';
     try { if (typeof window.save === "function") window.save(); } catch (e) {}
-    var w = $("mcPainel"); if (w) w.querySelector(".mc-in").innerHTML = '<div style="padding:40px 10px;text-align:center;font-weight:900">🔁 Salvando e abrindo o mercado…</div>';
-    setTimeout(function () { try { LR.setItem("sx_mercado_atual", id); } catch (e) {} location.reload(); }, 1500);
+    try { resumir(); } catch (e) {}
+    try { var N = window.__nuvem; if (N && N._auto && N._auto.estado && N._auto.estado().on && sesDe(M)) { inn.innerHTML = '<div style="padding:40px 10px;text-align:center;font-weight:900;font-size:16px">☁️ Mandando ' + nm + ' para a Nuvem…</div>'; await Promise.race([N._auto.tick(false), espera(25000)]); } } catch (e) {}
+    await espera(900);
+    try { LR.setItem("sx_mercado_atual", id); } catch (e) {}
+    try { sessionStorage.setItem("mcListaVista", "1"); } catch (e) {}
+    location.reload();
   }
   function criar(nome) {
     var a = lista(), mx = 1; a.forEach(function (m) { var n = Number(String(m.id).slice(1)) || 0; if (n > mx) mx = n; });
     var id = "m" + (mx + 1); a.push({ id: id, nome: nome, criado: Date.now() }); grava(a);
-    try { LR.setItem("sx_mercado_cat_" + id, "1"); } catch (e) {}
     return id;
   }
 
-  /* ---------- painel ---------- */
-  var CSS = "#mcPainel{position:fixed;inset:0;z-index:2147483300;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center}" +
-    "#mcPainel .mc-in{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#0b1117;border-top:2px solid #35d07f;border-radius:20px 20px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;color:#e8eef3;font-family:inherit}" +
-    "#mcPainel h3{margin:0 0 2px;font-size:18px}#mcPainel .mc-d{color:#9fb0bd;font-size:12.5px;margin-bottom:10px}" +
-    "#mcPainel .mc-m{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid #22303b;border-radius:14px;padding:11px;margin:8px 0;background:#05090d;color:#e8eef3;font-family:inherit}" +
-    "#mcPainel .mc-m.at{border:2px solid #35d07f}#mcPainel .mc-m b{font-size:14px}#mcPainel .mc-m small{display:block;color:#9fb0bd;font-size:11.5px;margin-top:2px}" +
-    "#mcPainel .mc-ch{display:inline-block;font-size:10.5px;font-weight:900;padding:2px 7px;border-radius:8px;background:#35d07f;color:#04210f;margin-left:6px}" +
-    "#mcPainel .mc-b{display:block;width:100%;border-radius:12px;padding:12px;margin:8px 0;font-weight:900;font-size:13.5px;border:1px solid #2a3a46;background:#0a0f12;color:#cfd8e0;font-family:inherit}" +
-    "#mcPainel .mc-b.ok{border-color:#35d07f;background:#0f3d27;color:#fff}#mcPainel .mc-b.ds{border-style:dashed}" +
-    "#mcPainel .mc-box{border:1px solid #22303b;border-radius:12px;padding:10px;margin:8px 0;background:#05090d;font-size:12.5px;line-height:1.5}" +
-    "#mcPainel .mc-av{border-color:#a16207;background:#1c1405;color:#fde68a}" +
-    "#mcTopo{position:fixed;top:calc(4px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:2147482000;border:1px solid #38bdf8;background:rgba(5,9,13,.92);color:#bae6fd;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:900;font-family:inherit;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}";
+  /* ---------- telas ---------- */
+  var CSS = "#mcPainel{position:fixed;inset:0;z-index:2147483300;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}" +
+    "#mcPainel.cheia{background:#0a0f1c;align-items:stretch}#mcPainel.cheia .mc-in{max-height:none;height:100%;border:0;border-radius:0;padding-top:calc(18px + env(safe-area-inset-top,0px))}" +
+    "#mcPainel .mc-in{position:relative;width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#0b1424;border-top:1px solid #2a3d66;border-radius:22px 22px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;color:#e8eefc;font-family:inherit}" +
+    "#mcPainel h3{margin:4px 0 2px;font-size:22px;text-align:center}#mcPainel .mc-d{color:#9cb2d8;font-size:13px;margin-bottom:12px;text-align:center}" +
+    "#mcPainel .mc-m{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid #233761;border-radius:16px;padding:12px;margin:9px 0;background:#111d36;color:#e8eefc;font-family:inherit;box-sizing:border-box}" +
+    "#mcPainel .mc-m.at{border:2px solid #22c55e}#mcPainel .mc-ic{width:46px;height:46px;border-radius:12px;background:#1e3a8a;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}" +
+    "#mcPainel .mc-m b{font-size:16px;display:block}#mcPainel .mc-m small{display:block;color:#9cb2d8;font-size:12.5px;margin-top:2px}" +
+    "#mcPainel .mc-en{margin-left:auto;background:#22c55e;color:#06210f;font-weight:900;border-radius:10px;padding:8px 10px;font-size:13px;flex:none}" +
+    "#mcPainel .mc-b{display:block;width:100%;border-radius:16px;padding:14px;margin:9px 0;font-weight:900;font-size:15px;border:1px solid #2c3d63;background:#1a2440;color:#cfd8ea;font-family:inherit}" +
+    "#mcPainel .mc-b.ok{border:0!important;background:linear-gradient(90deg,#4ade80,#22c55e)!important;color:#06210f!important}#mcPainel .mc-b.ds{border-style:dashed}#mcPainel .mc-b.sa{background:#2a1220!important;border-color:#5b2333!important;color:#fca5a5!important}" +
+    "#mcPainel .mc-box{border:1px solid #233761;border-radius:12px;padding:10px;margin:8px 0;background:#111d36;font-size:13px;line-height:1.5}#mcPainel .mc-av{border-color:#a16207;background:#1c1405;color:#fde68a}" +
+    "#mcPainel input{display:block;width:100%;box-sizing:border-box;background:#111d36;border:1px solid #2a3d66;border-radius:14px;padding:13px;font-size:16px;color:#fff;margin:0 0 10px;font-family:inherit}" +
+    "#mcPainel .mc-msg{color:#facc15;font-size:13.5px;min-height:1.2em;text-align:center;margin-top:6px}#mcPainel .mc-x{position:absolute;right:14px;top:calc(12px + env(safe-area-inset-top,0px));background:none;border:1px solid #2c3d63;color:#cfd8ea;border-radius:12px;padding:6px 11px;font-size:16px;font-weight:900}" +
+    "#mcBarra{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(100%,600px);height:44px;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 4px) 10px 4px;display:none;align-items:center;gap:8px;background:#0f1a30;border-bottom:1px solid #233761;z-index:60;color:#e8eefc;font-family:inherit}" +
+    "#mcBarra b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}#mcBarra button{margin-left:auto;flex:none;background:#facc15;color:#2a1d00;font-weight:900;border:0;border-radius:12px;padding:7px 11px;font-size:13px;font-family:inherit}" +
+    "body.home-no-scroll.mc-bar #mcBarra{display:flex}body.home-no-scroll.mc-bar #homeDashboard{top:44px!important}";
   function css() { if (!$("mcCss")) { var s = document.createElement("style"); s.id = "mcCss"; s.textContent = CSS; document.head.appendChild(s); } }
-  async function abrir() {
+  function painel(cheia) {
     css(); var w = $("mcPainel"); if (w) w.remove();
-    w = document.createElement("div"); w.id = "mcPainel"; w.innerHTML = '<div class="mc-in"></div>'; document.body.appendChild(w);
-    w.addEventListener("click", function (e) { if (e.target === w) w.remove(); });
-    var inn = w.querySelector(".mc-in");
-    if (!admin()) { inn.innerHTML = '<h3>🏪 Mercados</h3><div class="mc-box mc-av">Só a <b>conta principal</b> administra os mercados.<br>Entre na <b>☁️ Nuvem</b> do Mercantil Sodré com o seu e-mail e senha e volte aqui.</div><button type="button" class="mc-b" data-a="x">FECHAR</button>'; liga(); return; }
-    var a = lista(), cat = null; try { cat = await catLer("atual"); } catch (e) {}
-    var h = '<h3>🏪 Seus mercados</h3><div class="mc-d">Toque no mercado que quer abrir. Cada um tem os próprios preços, notas, boletos e estoque.</div>';
-    a.forEach(function (m) {
-      var at = m.id === M;
-      h += '<button type="button" class="mc-m' + (at ? " at" : "") + '" data-m="' + esc(m.id) + '"><span style="font-size:24px">🏪</span><span><b>' + esc(m.nome) + (at ? '<span class="mc-ch">ABERTO</span>' : "") + "</b><small>Mercado " + esc(m.id.slice(1)) + (at ? " · " + DB().length + " registros" : "") + "</small></span></button>";
-    });
-    h += '<button type="button" class="mc-b ds" data-a="criar">➕ CRIAR MERCADO</button>';
-    h += '<div class="mc-box">📦 <b>Catálogo central</b> (nome, foto, código de barras, categoria e conteúdo; <b>sem</b> preço, fornecedor, nota ou boleto)<br>' +
-      (cat ? cat.produtos.length.toLocaleString("pt-BR") + " produtos · " + Number(cat.nFotos || 0).toLocaleString("pt-BR") + " fotos · atualizado " + new Date(cat.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Ainda não foi montado.") + "</div>";
-    if (M === "m1") h += '<button type="button" class="mc-b ok" data-a="cat">📦 ATUALIZAR CATÁLOGO CENTRAL</button>';
-    if (M !== "m1") h += '<button type="button" class="mc-b" data-a="imp">📥 PUXAR PRODUTOS NOVOS DO CATÁLOGO</button><div class="mc-box mc-av">☁️ Nuvem, 📥 Caixa do Claude e 👷 funcionários deste mercado ainda não estão ligados (próxima etapa). Os dados dele ficam só neste celular: faça backup em <b>Menu → Backup</b>. Nada deste mercado vai para o Mercantil Sodré.</div>';
-    h += '<button type="button" class="mc-b" data-a="x">FECHAR</button>';
-    inn.innerHTML = h; liga();
-    function liga() {
-      inn.onclick = async function (e) {
-        var b = e.target.closest("button"); if (!b) return;
-        if (b.dataset.m) { if (b.dataset.m === M) { w.remove(); return; } trocar(b.dataset.m); return; }
-        var ac = b.dataset.a;
-        if (ac === "x") { w.remove(); return; }
-        if (ac === "criar") {
-          var nome = (prompt("Nome do mercado novo:") || "").trim(); if (!nome) return;
-          if (!(await catLer("atual").catch(function () { return null; })) && M === "m1") { b.textContent = "📦 Montando o catálogo central…"; await atualizarCatalogo(); }
-          if (!confirm("Criar o mercado \"" + nome + "\" e abrir ele agora?\n\nEle começa com os produtos do catálogo central (fotos e códigos), sem nenhum preço, nota ou boleto do Mercantil Sodré.")) { abrir(); return; }
-          trocar(criar(nome)); return;
-        }
-        if (ac === "cat") { b.disabled = true; b.textContent = "📦 Montando…"; try { var c = await atualizarCatalogo(); toast("📦 Catálogo central: " + c.produtos.length + " produtos, " + c.nFotos + " fotos"); } catch (er) { alert("Não consegui montar o catálogo: " + (er && er.message || er)); } abrir(); return; }
-        if (ac === "imp") { b.disabled = true; b.textContent = "📥 Puxando…"; var n = await importarCatalogo(); toast(n ? "📥 " + n + " produtos novos do catálogo" : "Nada novo no catálogo"); setTimeout(function () { location.reload(); }, 1800); return; }
-      };
+    w = document.createElement("div"); w.id = "mcPainel"; if (cheia) w.className = "cheia"; w.innerHTML = '<div class="mc-in"></div>'; document.body.appendChild(w);
+    if (!cheia) w.addEventListener("click", function (e) { if (e.target === w) w.remove(); });
+    return w;
+  }
+  function cartaoM(m, botao) {
+    var at = m.id === M;
+    return '<button type="button" class="mc-m' + (at ? " at" : "") + '" data-m="' + esc(m.id) + '"><span class="mc-ic"' + (m.uid === SODRE ? "" : ' style="background:#4c1d95"') + '>' + (m.uid === SODRE ? "🛒" : "🏪") + '</span><span style="min-width:0"><b>' + esc(String(m.nome || "").toUpperCase()) + '</b><small>' + (at && botao === "aqui" ? "✅ você está aqui" : esc(linha(m))) + '</small></span>' + (at && botao === "aqui" ? "" : '<span class="mc-en">ENTRAR</span>') + "</button>";
+  }
+  function temSodre() { return lista().some(function (m) { return m.uid === SODRE && sesDe(m.id); }); }
+  /* tela 2 · Meus mercados */
+  function abrir(cheia) {
+    vincular();
+    var w = painel(cheia), inn = w.querySelector(".mc-in");
+    if (!dono()) { inn.innerHTML = '<h3>🏪 Mercados</h3><div class="mc-box mc-av">Neste acesso não dá para trocar de mercado.</div><button type="button" class="mc-b" data-a="x">FECHAR</button>'; }
+    else {
+      var h = (cheia ? "" : '<button type="button" class="mc-x" data-a="x">✕</button>') + '<h3>Meus mercados</h3><div class="mc-d">Toque no mercado para entrar</div>';
+      lista().forEach(function (m) { h += cartaoM(m, ""); });
+      h += '<button type="button" class="mc-m" data-a="add" style="border-style:dashed"><span class="mc-ic" style="background:#1a2440">➕</span><span><b>ADICIONAR MERCADO</b><small>entrar com a conta de outro mercado</small></span></button>';
+      if (temSodre()) h += '<button type="button" class="mc-b" data-a="painel">📊 PAINEL DE TODOS OS MERCADOS</button>';
+      h += '<button type="button" class="mc-b sa" data-a="sairtudo">🚪 SAIR DE TUDO</button>';
+      inn.innerHTML = h;
     }
+    inn.onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.m) { if (b.dataset.m === M) { w.remove(); return; } trocar(b.dataset.m); return; }
+      var a = b.dataset.a;
+      if (a === "x") { w.remove(); return; }
+      if (a === "add") { entrarTela("add"); return; }
+      if (a === "painel") { irPainel(); return; }
+      if (a === "sairtudo") {
+        if (!confirm("Sair de todas as contas da Nuvem neste celular?\n\nNada é apagado: os produtos, notas e boletos de cada mercado ficam guardados aqui e na Nuvem. Para voltar, entre de novo com o e-mail e a senha de cada mercado.")) return;
+        lista().forEach(function (m) { try { LR.removeItem(chaveSes(m.id)); } catch (er) {} });
+        try { LR.removeItem("painel_sessao_v1"); } catch (er) {}
+        try { sessionStorage.setItem("mcListaVista", "1"); } catch (er) {}
+        location.reload(); return;
+      }
+    };
+  }
+  /* tela 4 · 🔄 TROCAR */
+  function trocarTela() {
+    vincular();
+    var w = painel(false), inn = w.querySelector(".mc-in"), nm = esc(atual().nome);
+    var h = '<h3 style="font-size:19px">🔄 Trocar de mercado</h3><div class="mc-d">Tudo do ' + nm + " fica salvo antes de sair</div>";
+    var a = lista(); h += cartaoM(atual(), "aqui");
+    a.forEach(function (m) { if (m.id !== M) h += cartaoM(m, ""); });
+    if (a.length < 2) h += '<button type="button" class="mc-m" data-a="add" style="border-style:dashed"><span class="mc-ic" style="background:#1a2440">➕</span><span><b>ADICIONAR MERCADO</b><small>entrar com a conta de outro mercado</small></span></button>';
+    h += '<button type="button" class="mc-b" data-a="lista">📋 VER LISTA DE MERCADOS</button><button type="button" class="mc-b" data-a="x">CANCELAR</button>';
+    inn.innerHTML = h;
+    inn.onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.m) { if (b.dataset.m === M) { w.remove(); return; } trocar(b.dataset.m); return; }
+      var x = b.dataset.a;
+      if (x === "x") { w.remove(); return; } if (x === "lista") { abrir(false); return; } if (x === "add") { entrarTela("add"); return; }
+    };
+  }
+  /* tela 1 · entrar (conta de um mercado) */
+  async function auth(email, senha) {
+    var r = await fetch(SB + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify({ email: email, password: senha }) }), j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) { var m = String(j.error_description || j.msg || j.message || ""); throw new Error(/invalid/i.test(m) ? "E-mail ou senha errados." : /not confirmed/i.test(m) ? "Falta confirmar o e-mail (link do Supabase)." : m || "A nuvem respondeu " + r.status); }
+    if (!j.access_token || !j.user || !j.user.id) throw new Error("Não consegui entrar.");
+    return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user.id, email: j.user.email } };
+  }
+  async function nomeNaNuvem(s) {
+    try { var r = await fetch(SB + "/storage/v1/object/authenticated/backups/" + encodeURIComponent(s.user.id) + "/resumo.json", { headers: { apikey: PUB, Authorization: "Bearer " + s.access_token } }); if (!r.ok) return ""; var j = await r.json(); return String(j && j.nome || "").trim(); } catch (e) { return ""; }
+  }
+  function entrarTela(modo, msg) { /* modo: "add" (outro mercado) ou "primeira" (celular novo) */
+    var cheia = modo === "primeira", w = painel(cheia), inn = w.querySelector(".mc-in");
+    inn.innerHTML = (cheia ? "" : '<button type="button" class="mc-x" data-a="x">✕</button>') + '<div style="text-align:center;font-size:50px;margin-top:' + (cheia ? "50px" : "6px") + '">🏪</div>' +
+      "<h3>" + (cheia ? "Precificador" : "Adicionar mercado") + '</h3><div class="mc-d">' + (cheia ? "Entre com a sua conta de dono" : "E-mail e senha da conta do outro mercado") + "</div>" +
+      '<input id="mcEm" type="email" autocomplete="email" placeholder="📧 E-mail"><input id="mcSe" type="password" autocomplete="current-password" placeholder="🔒 Senha">' +
+      '<button type="button" class="mc-b ok" data-a="go">ENTRAR</button><div class="mc-msg" id="mcMsg">' + esc(msg || "") + "</div>" +
+      '<div class="mc-d" style="margin-top:10px">✅ Fica lembrado neste celular: na próxima vez abre direto.</div>' +
+      (cheia ? '<button type="button" class="mc-b" data-a="pular">USAR SEM NUVEM POR ENQUANTO</button>' : "");
+    inn.onclick = async function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      var a = b.dataset.a;
+      if (a === "x") { w.remove(); return; }
+      if (a === "pular") { try { LR.setItem("sx_mc_login_pulou", "1"); } catch (er) {} w.remove(); return; }
+      if (a !== "go") return;
+      var em = ($("mcEm").value || "").trim(), se = $("mcSe").value || "", ms = $("mcMsg");
+      if (!/^\S+@\S+\.\S+$/.test(em) || !se) { ms.textContent = "Digite o e-mail e a senha."; return; }
+      b.disabled = true; ms.textContent = "Aguarde…";
+      try {
+        var s = await auth(em, se), u = s.user.id, ja = porUid(u);
+        if (ja && ja.id === M) { if (!sesDe(M)) LR.setItem(chaveSes(M), JSON.stringify(s)); ms.textContent = "✅ Você já está neste mercado."; setTimeout(function () { w.remove(); }, 1200); return; }
+        if (ja) { LR.setItem(chaveSes(ja.id), JSON.stringify(s)); ms.textContent = "✅ Este mercado já está no celular: abrindo…"; trocar(ja.id); return; }
+        if (cheia) { /* celular novo: esta gaveta fica com a conta */
+          var e0 = minha(); if (e0 && e0.uid && e0.uid !== u) throw new Error(window.__mcGuarda(u));
+          LR.setItem(chaveSes(M), JSON.stringify(s));
+          var nm0 = await nomeNaNuvem(s); if (nm0 && window.__mercadoNome && !window.__mercadoNome.nome()) window.__mercadoNome.salvar(nm0);
+          vincular(); w.remove(); boasVindas(); return;
+        }
+        var nome = await nomeNaNuvem(s) || em.split("@")[0], id = criar(nome), a2 = lista();
+        a2.forEach(function (m) { if (m.id === id) { m.uid = u; m.email = s.user.email; } }); grava(a2);
+        LR.setItem(chaveSes(id), JSON.stringify(s));
+        LR.setItem("m_" + id + "__sx_mercado_nome_mig_v1", "1"); LR.setItem("m_" + id + "__sx_mercado_nome_v1", JSON.stringify(nome));
+        LR.setItem("sx_mc_novo_" + id, "1");
+        ms.textContent = "✅ " + nome + " adicionado. Abrindo…"; trocar(id);
+      } catch (er) { b.disabled = false; ms.textContent = er && er.message || String(er); }
+    };
+  }
+  function boasVindas() {
+    try { if (window.__nuvem && window.__nuvem.abrir) window.__nuvem.abrir(); } catch (e) {}
+    toast("☁️ Para trazer os produtos deste mercado: toque ⬇️ BAIXAR E JUNTAR (use Wi-Fi)");
+  }
+  function irPainel() {
+    var m = lista().filter(function (x) { return x.uid === SODRE && sesDe(x.id); })[0], s = m && sesDe(m.id);
+    if (s) { try { LR.setItem("painel_sessao_v1", JSON.stringify({ a: s.access_token, r: s.refresh_token, exp: s.expires_at, id: s.user.id, email: s.user.email })); } catch (e) {} }
+    location.href = "/painel/";
   }
 
-  /* ---------- Menu e topo ---------- */
+  /* ---------- Menu e barra do topo ---------- */
   function fechaMenu() { var bd = $("navMoreBackdrop"); if (bd && bd.classList.contains("open")) bd.click(); else { var m = $("navMore"); if (m) m.classList.remove("open"); } }
   function instalar() {
     var m = $("navMore"), b = $("mcMenuBtn");
@@ -37853,15 +37988,46 @@ html.cx190-on body{overflow:hidden!important}
     if (!m || b) return;
     b = document.createElement("button"); b.type = "button"; b.id = "mcMenuBtn"; b.setAttribute("role", "menuitem");
     b.innerHTML = '<span style="font-size:20px;width:24px;display:inline-block;text-align:center;line-height:1">🏪</span><span>Mercados</span>';
-    b.addEventListener("click", function (e) { e.stopPropagation(); fechaMenu(); abrir(); });
+    b.addEventListener("click", function (e) { e.stopPropagation(); fechaMenu(); abrir(false); });
     var v = $("appVersao"); if (v && v.parentNode === m) m.insertBefore(b, v); else m.appendChild(b);
   }
-  function topo() {
-    if (func() || lista().length < 2) { var o = $("mcTopo"); if (o) o.remove(); return; }
-    css(); var t = $("mcTopo"); if (!t) { t = document.createElement("button"); t.type = "button"; t.id = "mcTopo"; t.addEventListener("click", abrir); document.body.appendChild(t); }
-    var tx = "🏪 " + atual().nome + " · 🔁"; if (t.textContent !== tx) t.textContent = tx;
+  function topo() { /* tela 3: faixa com o nome do mercado e 🔄 TROCAR (só na tela Início) */
+    var o = $("mcTopo"); if (o) o.remove();
+    if (!dono()) { document.body && document.body.classList.remove("mc-bar"); var x = $("mcBarra"); if (x) x.remove(); return; }
+    if (!document.body) return;
+    css(); var t = $("mcBarra");
+    if (!t) { t = document.createElement("div"); t.id = "mcBarra"; t.innerHTML = '<span style="font-size:19px">🛒</span><b></b><button type="button">🔄 TROCAR</button>'; t.querySelector("button").addEventListener("click", trocarTela); document.body.appendChild(t); }
+    var nm = ""; try { nm = window.__mercadoNome ? window.__mercadoNome.mostra() : atual().nome; } catch (e) { nm = atual().nome; }
+    var tx = String(nm || "").toUpperCase(), bb = t.querySelector("b"); if (bb.textContent !== tx) bb.textContent = tx;
+    if (!document.body.classList.contains("mc-bar")) document.body.classList.add("mc-bar");
   }
-  var n0 = 0; (function t() { instalar(); topo(); if (++n0 < 60) setTimeout(t, 1000); })();
+  var n0 = 0; (function t() { instalar(); topo(); if (n0 === 4) vincular(); if (++n0 < 30) setTimeout(t, 1000); })();
+  setTimeout(function () { try { resumir(); } catch (e) {} }, 25000);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { try { vincular(); resumir(); } catch (e) {} } });
+
+  /* ao abrir o app: link do Painel (#mc=conta), mercado recém-adicionado, celular novo, ou a lista de mercados */
+  (function inicio() {
+    var n = 0;
+    (function esp() {
+      var pronto = Array.isArray(window.db) && document.readyState === "complete" && document.body;
+      if (!pronto) { if (++n < 80) setTimeout(esp, 400); return; }
+      if (!dono()) return;
+      vincular();
+      var hm = /[#&]mc=([0-9a-f-]{36})/.exec(location.hash || "");
+      if (hm) {
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+        var alvo = porUid(hm[1]);
+        if (alvo && alvo.id !== M) { trocar(alvo.id); return; }
+        if (!alvo) { entrarTela("add", "Este mercado ainda não está neste celular: entre com a conta dele."); return; }
+        try { sessionStorage.setItem("mcListaVista", "1"); } catch (e) {}
+        return;
+      }
+      if (LR.getItem("sx_mc_novo_" + M)) { try { LR.removeItem("sx_mc_novo_" + M); sessionStorage.setItem("mcListaVista", "1"); } catch (e) {} setTimeout(boasVindas, 1500); return; }
+      var vista = false; try { vista = !!sessionStorage.getItem("mcListaVista"); sessionStorage.setItem("mcListaVista", "1"); } catch (e) {}
+      if (M === "m1" && !sesDe(M) && !DB().length && !lista().some(function (m) { return m.uid; }) && !LR.getItem("sx_mc_login_pulou")) { entrarTela("primeira"); return; }
+      if (!vista && lista().length > 1) abrir(true);
+    })();
+  })();
 
   /* mercado novo: na primeira abertura puxa o catálogo central */
   if (M !== "m1" && LR.getItem("sx_mercado_cat_" + M)) {
@@ -37873,7 +38039,7 @@ html.cx190-on body{overflow:hidden!important}
       if (++n1 < 120) setTimeout(esp, 500);
     })();
   }
-  window.__mercados = { lista: lista, atual: atual, abrir: abrir, trocar: trocar, criar: criar, catalogo: { montar: montarCatalogo, atualizar: atualizarCatalogo, ler: function () { return catLer("atual"); }, importar: importarCatalogo } };
+  window.__mercados = { lista: lista, atual: atual, abrir: abrir, trocar: trocar, trocarTela: trocarTela, entrar: entrarTela, vincular: vincular, resumir: resumir, criar: criar, catalogo: { montar: montarCatalogo, atualizar: atualizarCatalogo, ler: function () { return catLer("atual"); }, importar: importarCatalogo } };
 })();
 </script>
 <script id="memoria-fornecedor-v252">
@@ -38972,7 +39138,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "295", DATA = "25/12/2026";
+  var VER = "296", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {

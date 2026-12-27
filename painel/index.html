@@ -115,9 +115,9 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #
       var r = m.res, dias = m.ult ? (Date.now() - m.ult) / 86400000 : 99, cx = caixaDe(m).filter(function (x) { return x.status === "novo"; }).length;
       h += '<div class="c mk" data-i="' + i + '"><div class="m"><div class="lg">' + (r && r.logo ? '<img src="' + r.logo + '" alt="">' : "🏪") + '</div><div><b>' + esc(m.nome) + '</b><br><small>' + cod(m.u) + ' · ' + (dias > 2 ? '<span class="av">⚠️ último envio ' + (m.ult ? "há " + Math.floor(dias) + " dias" : "nunca") + '</span>' : "✅ enviou " + quando(m.ult)) + '</small></div></div>' +
         '<div class="g"><div>📦 ' + ((r && r.produtos) || (m.man && m.man.produtos) || 0) + ' produtos</div><div>📷 ' + ((r && r.fotos) || (m.man && m.man.fotos) || 0) + ' fotos</div><div>🧾 ' + (r ? r.boletosAbertos + " boletos abertos" + (r.boletosVencidos ? ' <span class="vm">(' + r.boletosVencidos + " venc.)</span>" : "") : "boletos: —") + '</div><div>📥 Caixa: ' + cx + ' esperando</div></div>' +
-        (r ? "" : '<small class="av" style="display:block;margin-top:7px">Sem resumo ainda: abra o app desse mercado na versão 284 (manda sozinho em 1 minuto).</small>') + '</div>';
+        '<button class="b ok en" data-u="' + esc(m.u) + '" style="margin-top:9px;padding:10px">ENTRAR NO ' + esc(String(m.nome).toUpperCase()) + '</button>' + (r ? "" : '<small class="av" style="display:block;margin-top:7px">Sem resumo ainda: abra o app desse mercado na versão 284 (manda sozinho em 1 minuto).</small>') + '</div>';
     });
-    h += '<small>Toque no mercado para ver por dentro.</small><button class="b sa" id="sai">SAIR DO PAINEL</button>';
+    h += '<small>Toque no mercado para ver por dentro.</small><button class="b az" id="vapp">◀ VOLTAR PARA OS MERCADOS</button><button class="b sa" id="sai">SAIR DO PAINEL</button>';
     app.innerHTML = h;
     document.getElementById("atu").onclick = function () { inicio(); };
     document.getElementById("bcAt").onclick = function () { var ms = document.getElementById("bcMs"), bt = this; bt.disabled = true; ms.textContent = "Aguarde…";
@@ -125,6 +125,9 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #
         .then(function (r) { if (!r.ok) throw new Error(r.status === 403 || r.status === 400 ? "🔒 A nuvem não deixou: confira a regra do banco comum no Supabase." : "A nuvem respondeu " + r.status); DADOS.pedido = { em: Date.now() }; lista(); var m2 = document.getElementById("bcMs"); if (m2) m2.textContent = "✅ Pedido feito. Deixe o app da Sodré aberto no edge: ele atualiza em até 10 minutos."; },
           function (e) { bt.disabled = false; ms.textContent = e.message; }); };
     document.getElementById("sai").onclick = function () { if (confirm("Sair do painel neste aparelho?")) { localStorage.removeItem(KS); entrada(); } };
+    /* v296: ENTRAR abre o mercado no app (troca de gaveta pela conta) */
+    Array.prototype.forEach.call(app.querySelectorAll(".en"), function (el) { el.onclick = function (ev) { ev.stopPropagation(); location.href = "/#mc=" + el.getAttribute("data-u"); }; });
+    document.getElementById("vapp").onclick = function () { location.href = "/"; };
     Array.prototype.forEach.call(app.querySelectorAll(".mk"), function (el) { el.onclick = function () { ABERTO = Number(el.getAttribute("data-i")); ABA = "p"; BUSCA = ""; dentro(); }; });
   }
   function dentro() {
@@ -144,9 +147,11 @@ input{width:100%;padding:13px;margin:6px 0;border-radius:11px;border:1px solid #
       h += '<div class="c"><b>' + C.filter(function (x) { return x.status === "novo"; }).length + ' esperando</b> · ' + C.length + ' recentes</div>' +
         C.slice(0, 80).map(function (x) { return '<div class="l"><span>#' + x.id + " · " + esc(x.titulo || "") + '</span><b>' + (x.status === "novo" ? "⏳" : x.status === "aplicado" ? "✅" : esc(x.status)) + '</b></div>'; }).join("");
     }
+    h += '<button class="b ok" id="ent1">ENTRAR NO ' + esc(String(m.nome).toUpperCase()) + '</button>';
     h += '<small style="display:block;margin-top:10px">Mostra o que o mercado mandou na última vez para a nuvem. <b>Não muda nada</b> no mercado: só olhar.</small>';
     app.innerHTML = h; window.scrollTo(0, 0);
     document.getElementById("vol").onclick = function () { ABERTO = null; lista(); };
+    document.getElementById("ent1").onclick = function () { location.href = "/#mc=" + m.u; };
     Array.prototype.forEach.call(app.querySelectorAll("[data-t]"), function (b) { b.onclick = function () { ABA = b.getAttribute("data-t"); dentro(); }; });
     var bu = document.getElementById("bu"); if (bu) { var tm = 0; bu.oninput = function () { BUSCA = bu.value; clearTimeout(tm); tm = setTimeout(function () { var p = bu.selectionStart; dentro(); var b2 = document.getElementById("bu"); if (b2) { b2.focus(); try { b2.setSelectionRange(p, p); } catch (e) {} } }, 250); }; }
   }
