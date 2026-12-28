@@ -39149,7 +39149,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "298", DATA = "27/12/2026";
+  var VER = "299", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
@@ -39245,6 +39245,42 @@ html.cx190-on body{overflow:hidden!important}
       document.body.appendChild(w);
     });
   };
+})();
+</script>
+<script id="sem-internet">
+/* ===== v299: 📴 sem internet — o app fica guardado no celular (sw.js) e abre offline.
+   Faixa amarela no topo só quando estiver sem internet; quando volta, avisa e some. Não redesenha nada parado. ===== */
+(function () {
+  "use strict";
+  if (window.__semNet) return; window.__semNet = 1;
+  try { if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); }); } catch (e) {}
+  var K = "sodre_offline_desde", bar = null, tSome = 0;
+  function conta() { var t0 = +localStorage.getItem(K) || 0; if (!t0) return 0; var n = 0, D = Array.isArray(window.db) ? window.db : []; for (var i = 0; i < D.length; i++) if (D[i] && (Number(D[i].raw) || 0) > t0) n++; return n; }
+  function faixa(html, cor, borda) {
+    if (!bar) { bar = document.createElement("div"); bar.id = "semNetBar"; bar.setAttribute("role", "status"); document.body.appendChild(bar); }
+    bar.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:2147483000;background:" + cor + ";border:1px solid " + borda + ";color:#fff;border-radius:12px;padding:7px 10px;font:13px/1.3 system-ui,sans-serif;box-shadow:0 4px 14px #0008;pointer-events:none";
+    if (bar.innerHTML !== html) bar.innerHTML = html;
+  }
+  function tira() { tSome = 0; if (bar) { bar.remove(); bar = null; } }
+  function off() {
+    clearTimeout(tSome);
+    if (!localStorage.getItem(K)) localStorage.setItem(K, String(Date.now()));
+    var n = conta();
+    faixa("📴 <b>Sem internet</b> · tudo salvo no celular" + (n ? " · " + n + " mudança" + (n > 1 ? "s" : "") + " sobe" + (n > 1 ? "m" : "") + " sozinha" + (n > 1 ? "s" : "") + " quando voltar" : " · o que você mudar sobe sozinho quando voltar"), "#3a2a00", "#f5b942");
+  }
+  function on() {
+    var tinha = !!localStorage.getItem(K) || !!bar, n = conta();
+    localStorage.removeItem(K);
+    if (!tinha) return;
+    faixa("☁️ <b>Internet voltou</b>" + (n ? " · enviando " + n + " mudança" + (n > 1 ? "s" : "") + " para a Nuvem" : ""), "#06210f", "#27ae60");
+    clearTimeout(tSome); tSome = setTimeout(tira, 6000);
+  }
+  window.addEventListener("offline", off);
+  window.addEventListener("online", on);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (navigator.onLine === false) off(); else if (bar && !tSome) on(); } });
+  document.addEventListener("click", function () { if (navigator.onLine === false && bar) setTimeout(off, 1500); }, true);
+  function ini() { if (navigator.onLine === false) off(); else if (localStorage.getItem(K)) on(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ini); else ini();
 })();
 </script>
 </body>
