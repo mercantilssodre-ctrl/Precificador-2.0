@@ -20799,7 +20799,7 @@ body.tab-busca #homeCatalogSummary{display:none!important}
       d.remove();cb(v)});
   }
   /* v248: produto sem nenhuma validade/lote → janela com validade + lote + quantidade, várias datas de uma vez (mesma lista do funcionário e do Editar produto) */
-  function semValidade(p){if(!p)return false;var k=norm(p.nome);return !rows().some(function(r){return r&&(r===p||norm(r.nome)===k)&&(r.validade||r.lote||(Array.isArray(r.validades)&&r.validades.length))})}
+  function semValidade(p){if(!p)return false;var k=norm(p.nome),b=p;rows().forEach(function(r){if(r&&norm(r.nome)===k&&(Number(r.raw)||0)>(Number(b.raw)||0))b=r});return !(b.validade||b.lote||(Array.isArray(b.validades)&&b.validades.length))} /* v298: a compra mais nova precisa da validade dela */
   function janelaLotes(p,cb,ja){
     var old=document.getElementById('bcValDig');if(old)old.remove();
     var d=document.createElement('div');d.id='bcValDig';d.__p=p;var L=[],H=function(t){return String(t==null?'':t).replace(/[<>&"]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]})};
@@ -38536,8 +38536,9 @@ html.cx190-on body{overflow:hidden!important}
     h.forEach(function (q) {
       if (!foto && q.imagem) foto = q.imagem;
       if (!cod && (q.codigo || (Array.isArray(q.codigos) && q.codigos.length))) cod = true;
-      if (q.validade || q.lote || (Array.isArray(q.validades) && q.validades.length)) { temVal = true; if (q.validade && String(q.validade) > val) val = String(q.validade); }
     });
+    /* v298: conta só a validade DESTA compra (o lançamento da nota). Antes valia a de qualquer compra antiga de mesmo nome. */
+    if (r.validade || r.lote || (Array.isArray(r.validades) && r.validades.length)) { temVal = true; val = String(r.validade || ""); (Array.isArray(r.validades) ? r.validades : []).forEach(function (o) { if (o && o.d && String(o.d) > val) val = String(o.d); }); }
     var vencida = !!(val && /^\d{4}-\d{2}-\d{2}/.test(val) && val.slice(0, 10) < hojeISO());
     var gs = semGrupo()[String(r.grupo || "")] || {}, pc = h.some(function (q) { return q.semCod; }), pv = h.some(function (q) { return q.semVal; }); /* v277: chavinhas */
     var semC = !!(gs.c || pc), semV = !!(gs.v || pv);
@@ -38987,10 +38988,10 @@ html.cx190-on body{overflow:hidden!important}
       var k = r.grupo + "\u0001" + nz(r.nome), p = m[k];
       if (!p) { p = m[k] = { k: k, g: String(r.grupo), r: r, raw: 0, cod: false, val: false, sc: false, sv: false, foto: "" }; out.push(p); }
       var raw = Number(r.raw) || 0; if (raw >= p.raw) { p.raw = raw; p.r = r; }
-      if (cods(r).length) p.cod = true; if (temVal(r)) p.val = true;
+      if (cods(r).length) p.cod = true;
       if (r.semCod) p.sc = true; if (r.semVal) p.sv = true; if (!p.foto && r.imagem) p.foto = r.imagem;
     });
-    out.forEach(function (p) { var g = G[p.g] || {}; p.faltaC = !p.cod && !p.sc && !g.c; p.faltaV = !p.val && !p.sv && !g.v; p.faltaF = !p.foto; });
+    out.forEach(function (p) { var g = G[p.g] || {}; p.val = temVal(p.r); /* v298: validade da compra mais nova */ p.faltaC = !p.cod && !p.sc && !g.c; p.faltaV = !p.val && !p.sv && !g.v; p.faltaF = !p.foto; });
     return out;
   }
   function contagem() { var c = 0, v = 0; produtos().forEach(function (p) { if (p.faltaC) c++; if (p.faltaV) v++; }); return { c: c, v: v }; }
@@ -39148,7 +39149,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "297", DATA = "27/12/2026";
+  var VER = "298", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
