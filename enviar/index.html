@@ -20,7 +20,7 @@ label{font-weight:800;font-size:14px;display:block;margin-bottom:8px}
 (function(){
 "use strict";
 var SB="https://zbospczbswoxrnyxqjzr.supabase.co",PUB="sb_publishable_Ku0oSEI5279lq_ROV0YKNg_Ei-YLARP",KS="sx_nuvem_sessao_v1";
-var TIPOS=["precificador_nota_completa","precificador_notas","precificador_pedido","precificador_limpeza"];
+var TIPOS=["precificador_nota_completa","precificador_notas","precificador_pedido","precificador_limpeza","precificador_validades"];
 var $=function(i){return document.getElementById(i)},app=$("app");
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function ler(){try{return JSON.parse(localStorage.getItem(KS)||"null")}catch(e){return null}}
@@ -38,6 +38,7 @@ function resumo(o){
   if(o.tipo==="precificador_nota_completa"){var L=o.lancamento||{},a=o.agenda||[];return{t:"🧾 "+(L.fornecedor||L.grupo||"Nota")+(L.notaNum?" · NF "+L.notaNum:""),v:Number(L.total)||0,x:(L.itens||[]).length+" produtos"+(a.length?" · "+a.length+" boletos":"")}}
   if(o.tipo==="precificador_notas"){var A=o.agenda||o.boletos||[],pg=0,s=0;A.forEach(function(x){var b=x.boleto||x;s+=Number(b.valor)||0;if(b.status==="pago")pg++});var f=(A[0]&&(A[0].boleto||A[0]).fornecedor)||"";return{t:(pg===A.length&&A.length?"✅ Pagos":"📄 Boletos")+(f?" · "+f:""),v:s,x:A.length+(pg===A.length&&A.length?" pagamentos":" boletos")}}
   if(o.tipo==="precificador_pedido")return{t:"🛒 Pedido a chegar"+(o.fornecedor?" · "+o.fornecedor:""),v:Number(o.total)||0,x:((o.itens||[]).length||"")+" itens"};
+  if(o.tipo==="precificador_validades"){var I=o.itens||[],nl=0;I.forEach(function(x){nl+=(x&&x.lotes||[]).length});return{t:"📅 Validades"+(o.grupo?" · "+o.grupo:"")+(o.notaNum?" · NF "+o.notaNum:""),v:0,x:I.length+" produtos · "+nl+" lotes"}}
   return{t:"🧹 "+(o.titulo||"Limpeza"),v:0,x:""};
 }
 async function tela(){
@@ -52,12 +53,12 @@ async function tela(){
   $("bEv").onclick=async function(){
     var m=$("m"),o;m.className="";
     try{o=JSON.parse($("tx").value.trim())}catch(e){m.className="er";m.textContent="❌ Esse texto não é um arquivo .json completo. Cole o arquivo inteiro.";return}
-    if(!o||TIPOS.indexOf(o.tipo)<0){m.className="er";m.textContent="❌ Esse arquivo não é do Precificador (nota, boletos, pagos ou pedido).";return}
+    if(!o||TIPOS.indexOf(o.tipo)<0){m.className="er";m.textContent="❌ Esse arquivo não é do Precificador (nota, boletos, pagos, pedido ou validades).";return}
     if(o.destino&&o.destino!==cx){m.className="er";m.textContent="⚠️ Este arquivo é para "+o.destino+". Não enviei.";return}
     o.destino=cx;var r=resumo(o),b=this;b.disabled=true;m.textContent="Enviando…";
     try{
       var s2=await sessao();if(!s2){telaEntrar("Entre de novo.");return}
-      var res=await fetch(SB+"/rest/v1/caixa_entrada?select=id",{method:"POST",headers:{apikey:PUB,Authorization:"Bearer "+s2.access_token,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({tipo:o.tipo==="precificador_limpeza"?"precificador_notas":o.tipo,titulo:r.t,valor:r.v||0,status:"novo",dados:o})});
+      var res=await fetch(SB+"/rest/v1/caixa_entrada?select=id",{method:"POST",headers:{apikey:PUB,Authorization:"Bearer "+s2.access_token,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({tipo:o.tipo==="precificador_limpeza"||o.tipo==="precificador_validades"?"precificador_notas":o.tipo,titulo:r.t,valor:r.v||0,status:"novo",dados:o})});
       var j=await res.json();if(!res.ok||!j[0])throw new Error((j&&j.message)||res.status);
       m.className="ok";m.innerHTML='<div class="b">✅ Enviado · nº '+j[0].id+'</div><div>'+esc(r.t)+(r.x?"<br>"+esc(r.x):"")+(r.v?" · "+br(r.v):"")+'</div><div class="nt">No app: 📥 Caixa → 🔄 BUSCAR AGORA</div>';$("tx").value="";
     }catch(e){m.className="er";m.textContent="❌ Não consegui enviar ("+String(e.message||e).slice(0,80)+"). Tente de novo.";}

@@ -33937,6 +33937,15 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       if (!rl.ok) return { st: "erro", txt: "não consegui salvar a limpeza" };
       return { st: "aplicado", txt: "🧹 " + rl.corrigidos + " produto(s) corrigido(s)" + (rl.apagados ? " · " + rl.apagados + " repetido(s) apagado(s)" : "") + " · nada mais mudou", recarregar: true };
     }
+    if (j.tipo === "precificador_validades") {   /* v297: 📅 validades do Muse — só grava depois do ✅ CONFIRMAR VALIDADES */
+      if (auto) return { st: "espera", txt: "toque em 📄 VER E LANÇAR para conferir as validades" };
+      if (!window.__valCaixa) return { st: "erro", txt: "tela de validades não carregou" };
+      var shv = $("cxSh"); if (shv) shv.remove();
+      var rv = await window.__valCaixa(j);
+      if (!rv) return { st: "espera", txt: "cancelado · nada mudou" };
+      if (!rv.ok) return { st: "erro", txt: "não consegui gravar as validades" };
+      return { st: "aplicado", txt: "📅 validade gravada em " + rv.n + " produto(s)" + (rv.fora ? " · " + rv.fora + " de fora" : "") };
+    }
     if (j.tipo === "precificador_notas" && j.subtipo === "drive_links") {   /* v238: lista do Claude — nota → arquivo dela no Google Drive */
       var KPQ = "sx_notas_drive_v1", cur = lerLS(KPQ, {}), lk = cur.links || {}, n = 0;
       Object.keys(j.links || {}).forEach(function (id) { var x = j.links[id]; if (x && x.d) { lk[id] = { d: String(x.d), p: String(x.p || "") }; n++; } });
@@ -33976,6 +33985,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   function curto(it, r) {
     if (it.tipo === "precificador_pedido") return "Guardado em Pedidos a chegar";
     if (it.tipo === "precificador_limpeza") return r.txt || "Produtos corrigidos";
+    if (/^📅/.test(r.txt || "")) return r.txt; /* v297 */
     if (/ligadas ao Drive/.test(r.txt || "")) return r.txt;
     if (it.tipo === "precificador_notas") return "Atualizado em Boletos";
     var cb = /código de barras salvo em (\d+)/i.exec(r.txt), cbt = cb ? " · 🏷️ código de barras em " + cb[1] + (cb[1] === "1" ? " produto" : " produtos") : "";
@@ -34109,7 +34119,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     var it; try { it = await dados(id); } catch (e) { await folha('<h3>⚠️ Não consegui abrir</h3><div class="sb">' + esc(e.message) + "</div>", [["x", "FECHAR", "one"]]); return; }
     if (!it) return;
     var r; try { r = await aplicar(it, false); } catch (e) { r = { st: "erro", txt: (e && e.message) || String(e) }; }
-    if (r.st === "espera") { if (it.tipo === "precificador_limpeza") abrir(); return; } /* cancelou: continua esperando */
+    if (r.st === "espera") { if (it.tipo === "precificador_limpeza" || /cancelado/.test(r.txt || "")) abrir(); return; } /* cancelou: continua esperando */
     marcarLocal(it.id, r.st, r.txt); await sincMarcas(); await contar();
     if (r.recarregar) setTimeout(function () { location.reload(); }, 1200); /* v275: limpeza — recarrega só depois de marcar na Caixa */
   }
@@ -39138,7 +39148,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "296", DATA = "27/12/2026";
+  var VER = "297", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
@@ -39148,6 +39158,92 @@ html.cx190-on body{overflow:hidden!important}
     if (m.lastElementChild !== v) m.appendChild(v);
   }
   poe(); setInterval(poe, 2000);
+})();
+</script>
+<script id="validades-caixa">
+/* ===== v297: 📅 Validades na Caixa — o Muse manda {tipo:"precificador_validades", grupo, notaNum, itens:[{nome,codigo,lotes:[{val,lote,qtd}]}]}
+   pela página Enviar; aqui mostra cada produto com data e lote ANTES de gravar e só grava depois do ✅ CONFIRMAR VALIDADES.
+   Acha pelo código de barras (só se der um produto só no grupo) e depois pelo nome exato. Junta com os lotes que já existem.
+   Não muda nome, preço, foto nem código. ===== */
+(function () {
+  "use strict";
+  if (window.__valCaixa) return;
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
+  function DB() { return Array.isArray(window.db) ? window.db : []; }
+  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
+  function dataOk(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "").trim()); if (!m) return ""; var d = new Date(+m[1], +m[2] - 1, +m[3]); return d.getMonth() === +m[2] - 1 && +m[1] >= 2020 && +m[1] <= 2045 ? m[0] : ""; }
+  function cods(r) { var a = []; if (r.codigo) a.push(String(r.codigo).trim()); (Array.isArray(r.codigos) ? r.codigos : []).forEach(function (c) { if (c) a.push(String(c).trim()); }); return a; }
+  function achar(it, grupo) {
+    var lista = DB().filter(function (r) { return r && r.nome && (!grupo || r.grupo === grupo); });
+    var c = String(it.codigo || "").replace(/\D/g, "");
+    if (c.length >= 8) {
+      var nomes = {}; lista.forEach(function (r) { if (cods(r).indexOf(c) >= 0) nomes[norm(r.nome)] = r; });
+      var ks = Object.keys(nomes);
+      if (ks.length === 1) return { r: nomes[ks[0]], como: "código" };
+    }
+    var k = norm(it.nome), b = null;
+    lista.forEach(function (r) { if (norm(r.nome) === k && (!b || (Number(r.raw) || 0) > (Number(b.raw) || 0))) b = r; });
+    return b ? { r: b, como: "nome" } : null;
+  }
+  function preparar(j) {
+    var g = String(j.grupo || "").trim(), grupo = "";
+    if (g) { try { grupo = window.__acharGrupo ? window.__acharGrupo(g) || "" : ""; } catch (e) {} if (!grupo && DB().some(function (r) { return r && r.grupo === g; })) grupo = g; }
+    var linhas = [];
+    (Array.isArray(j.itens) ? j.itens : []).forEach(function (it) {
+      if (!it) return;
+      var lotes = (Array.isArray(it.lotes) ? it.lotes : []).map(function (o) { return { d: dataOk(o && (o.val || o.d)), l: String((o && (o.lote || o.l)) || "").trim().toUpperCase().slice(0, 30), q: Math.max(0, Math.round(Number(o && (o.qtd != null ? o.qtd : o.q)) || 0)) }; });
+      var bons = lotes.filter(function (o) { return o.d; }), ruins = lotes.length - bons.length;
+      var a = (g && !grupo) ? null : achar(it, grupo);
+      linhas.push({ nome: String(it.nome || "").trim(), a: a, lotes: bons, ruins: ruins });
+    });
+    return { grupo: grupo, gPedido: g, linhas: linhas };
+  }
+  function aplicarLinhas(P) {
+    var L = window.__valLotes, n = 0, agora = Date.now();
+    P.linhas.forEach(function (x) {
+      if (!x.a || !x.lotes.length) return;
+      var velhos = L.lotesDe(x.a.r) || [], novos = x.lotes.map(function (o) { return { d: o.d, l: o.l, q: o.q, por: "muse", em: agora }; });
+      var vis = {}; velhos.forEach(function (o) { vis[o.d + "|" + String(o.l || "").toUpperCase()] = o; });
+      novos.forEach(function (o) { var k = o.d + "|" + o.l, v = vis[k]; if (v) { if (o.q) v.q = o.q; } else { velhos.push(o); vis[k] = o; } });
+      if (L.grava(x.a.r.nome, velhos, agora)) n++;
+    });
+    return n;
+  }
+  window.__valCaixa = function (j) {
+    return new Promise(function (done) {
+      if (!window.__valLotes || !window.__valLotes.grava) { alert("A tela de validades ainda não carregou. Tente de novo em alguns segundos."); done(null); return; }
+      var P = preparar(j), ok = 0, fora = 0, h = "";
+      P.linhas.forEach(function (x) {
+        var bom = x.a && x.lotes.length; if (bom) ok++; else fora++;
+        h += '<div style="background:' + (bom ? "#0d1420" : "#1f1503") + ';border:1px solid ' + (bom ? "#1e293b" : "#f59e0b") + ';border-radius:10px;padding:9px 10px;margin-top:7px;font-size:14px">' +
+          "<b>" + esc(x.a ? x.a.r.nome : x.nome) + "</b><br>" +
+          (x.a ? '<span style="color:#4ade80;font-weight:900">✅ achou pelo ' + x.a.como + "</span>" : '<span style="color:#facc15;font-weight:900">⚠️ não achei ' + (P.grupo ? "no grupo" : "no app") + " — fica de fora</span>") +
+          x.lotes.map(function (o) { return '<div style="margin-top:3px">📅 VAL <b>' + br(o.d) + "</b>" + (o.l ? " · LOTE <b>" + esc(o.l) + "</b>" : "") + (o.q ? " · " + o.q : "") + "</div>"; }).join("") +
+          (x.ruins ? '<div style="color:#facc15;margin-top:3px">⚠️ ' + x.ruins + " lote(s) com data errada — fica(m) de fora</div>" : "") +
+          (x.a && !x.lotes.length ? '<div style="color:#facc15;margin-top:3px">⚠️ sem data válida</div>' : "") + "</div>";
+      });
+      var w = document.createElement("div"); w.id = "vcxModal";
+      w.style.cssText = "position:fixed;inset:0;z-index:99997;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:14px;font-family:inherit";
+      w.innerHTML = '<div style="width:100%;max-width:440px;max-height:90vh;overflow-y:auto;background:#0b1424;border:1px solid #2a3d66;border-radius:20px;padding:16px;color:#e8eefc">' +
+        '<div style="font-size:21px;font-weight:900;text-align:center">📅 Validades</div>' +
+        '<div style="text-align:center;color:#9cb2d8;font-size:14px;margin:4px 0 8px">' + esc(P.grupo || P.gPedido || "todos os grupos") + (j.notaNum ? " · NF " + esc(j.notaNum) : "") + "</div>" +
+        (P.gPedido && !P.grupo ? '<div style="color:#fca5a5;font-weight:900;text-align:center">⚠️ O grupo "' + esc(P.gPedido) + '" não existe neste app.</div>' : "") +
+        '<div style="background:#111d36;border:1px solid #233761;border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.6">✅ Vai gravar a validade de <b style="color:#4ade80;font-size:18px">' + ok + "</b> produto(s)" +
+        (fora ? '<br><span style="color:#facc15">⚠️ ' + fora + " fica(m) de fora (amarelo)</span>" : "") +
+        "<br>🔒 Não muda nome, preço, foto nem código · os lotes antigos continuam</div>" + h +
+        (ok ? '<button type="button" data-a="ok" style="display:block;width:100%;border:0;border-radius:16px;padding:15px;font-size:17px;font-weight:900;background:linear-gradient(90deg,#4ade80,#22c55e);color:#06210f;margin-top:12px;font-family:inherit">✅ CONFIRMAR VALIDADES</button>' : "") +
+        '<button type="button" data-a="nao" style="display:block;width:100%;border:1px solid #2c3d63;border-radius:16px;padding:14px;font-size:16px;font-weight:800;background:#1a2440;color:#cfd8ea;margin-top:8px;font-family:inherit">CANCELAR</button></div>';
+      w.addEventListener("click", function (e) {
+        var b = e.target.closest("button[data-a]"); if (!b) return;
+        if (b.dataset.a !== "ok") { w.remove(); done(null); return; }
+        b.disabled = true; b.textContent = "Gravando…";
+        var n = 0; try { n = aplicarLinhas(P); } catch (e2) { w.remove(); done({ ok: false }); return; }
+        w.remove(); alert("✅ Validade gravada em " + n + " produto(s)" + (fora ? " · " + fora + " ficou(aram) de fora" : "") + "."); done({ ok: true, n: n, fora: fora });
+      });
+      document.body.appendChild(w);
+    });
+  };
 })();
 </script>
 </body>
