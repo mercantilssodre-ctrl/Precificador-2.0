@@ -2,8 +2,8 @@
    Páginas: primeiro a internet (versão nova entra sozinha); sem internet, a cópia guardada.
    Ícones e manifest: a cópia guardada, atualizada por trás.
    Nuvem, Supabase e outros sites: não passam por aqui. */
-var CACHE = "sodre-app-v1";
-var BASE = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png?v=natal", "/icon-512.png?v=natal", "/apple-touch-icon.png?v=natal"];
+var CACHE = "sodre-app-v2";
+var BASE = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png?v=natal", "/icon-512.png?v=natal", "/apple-touch-icon.png?v=natal", "/precos/", "/precos/manifest.webmanifest", "/boletos/", "/boletos/manifest.webmanifest"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(BASE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); })); }).then(function () { return self.skipWaiting(); }));
 });

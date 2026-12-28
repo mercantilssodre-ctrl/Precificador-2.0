@@ -32010,7 +32010,9 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
     MV.atualizar = async function (quieto) {
       if (carregando) return; carregando = true;
       try {
-        var r = await rpcAnon("vis_ver", { p_codigo: COD });
+        var r; /* v300: sem internet, usa os boletos guardados neste celular */
+        try { r = await rpcAnon("vis_ver", { p_codigo: COD }); MV.offline = false; try { localStorage.setItem("sx_vis_cache_v1", JSON.stringify({ c: COD, r: r })); } catch (x) {} }
+        catch (e0) { var cc = null; try { cc = JSON.parse(localStorage.getItem("sx_vis_cache_v1") || "null"); } catch (x) {} if (e0 && e0.message !== "acesso_negado" && cc && cc.c === COD && cc.r) { r = cc.r; MV.offline = true; } else throw e0; }
         var dd = (r && r.dados) || [], me = dd.filter(function (z) { return z && z.meta; })[0];
         window.__visDados = dd.filter(function (z) { return z && !z.meta; }); window.__visLogos = (me && me.logos) || {};
         try { if (me && me.mercado && window.__mercadoNome) window.__mercadoNome.guarda("ver", me.mercado); } catch (e) {} /* v281 */
@@ -39149,7 +39151,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "299", DATA = "27/12/2026";
+  var VER = "300", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
@@ -39258,14 +39260,15 @@ html.cx190-on body{overflow:hidden!important}
   function conta() { var t0 = +localStorage.getItem(K) || 0; if (!t0) return 0; var n = 0, D = Array.isArray(window.db) ? window.db : []; for (var i = 0; i < D.length; i++) if (D[i] && (Number(D[i].raw) || 0) > t0) n++; return n; }
   function faixa(html, cor, borda) {
     if (!bar) { bar = document.createElement("div"); bar.id = "semNetBar"; bar.setAttribute("role", "status"); document.body.appendChild(bar); }
-    bar.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:2147483000;background:" + cor + ";border:1px solid " + borda + ";color:#fff;border-radius:12px;padding:7px 10px;font:13px/1.3 system-ui,sans-serif;box-shadow:0 4px 14px #0008;pointer-events:none";
+    bar.style.cssText = "display:block!important;position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:2147483646;background:" + cor + ";border:1px solid " + borda + ";color:#fff;border-radius:12px;padding:7px 10px;font:13px/1.3 system-ui,sans-serif;box-shadow:0 4px 14px #0008;pointer-events:none";
     if (bar.innerHTML !== html) bar.innerHTML = html;
   }
   function tira() { tSome = 0; if (bar) { bar.remove(); bar = null; } }
   function off() {
     clearTimeout(tSome);
     if (!localStorage.getItem(K)) localStorage.setItem(K, String(Date.now()));
-    var n = conta();
+    var n = conta(), cl = document.documentElement.classList;
+    if (cl.contains("modo-ver") || cl.contains("func-on")) return faixa("📴 <b>Sem internet</b> · mostrando o que está guardado no celular" + (cl.contains("func-on") ? " · o que você mandar sobe quando voltar" : ""), "#3a2a00", "#f5b942");
     faixa("📴 <b>Sem internet</b> · tudo salvo no celular" + (n ? " · " + n + " mudança" + (n > 1 ? "s" : "") + " sobe" + (n > 1 ? "m" : "") + " sozinha" + (n > 1 ? "s" : "") + " quando voltar" : " · o que você mudar sobe sozinho quando voltar"), "#3a2a00", "#f5b942");
   }
   function on() {
