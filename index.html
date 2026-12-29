@@ -18317,7 +18317,7 @@ html body:not(.light) select,html body:not(.light) textarea,html body:not(.light
   function money(v) { var n = Number(v); return isFinite(n) && n > 0 ? "R$ " + n.toFixed(2).replace(".", ",") : ""; }
   function parseMoney(s) { s = String(s || "").replace(/[^\d,.\-]/g, ""); if (s.indexOf(",") > -1) s = s.replace(/\./g, "").replace(",", "."); var n = parseFloat(s); return isFinite(n) ? n : 0; }
   function today() { var d = new Date(), p = function (x) { return String(x).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
-  function brDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
+  function brDate(s) { if (/^2099-12-31/.test(s || "")) return "♾️ não vence"; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
   var MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   function monthLabel(s) { var m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? MESES[+m[2] - 1] + " " + m[1] : "Sem data"; }
   function dbGroups() {
@@ -20511,7 +20511,7 @@ body.tab-busca #homeCatalogSummary{display:none!important}
     return r;
   }
   window.__gs1Parse=gs1Parse;
-  function brDate(iso){var p=String(iso||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:iso}
+  function brDate(iso){if(/^2099-12-31/.test(String(iso||'')))return '♾️ não vence';var p=String(iso||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:iso}
   function fillValidity(g,ctx){
     if(!g||!g.validade)return false;
     var em=document.getElementById('editModal'),ev=document.getElementById('ev');
@@ -20818,7 +20818,7 @@ body.tab-busca #homeCatalogSummary{display:none!important}
       (window.__vpick?'':'<small style="color:#ffd77a">Tem outra data na prateleira? Digite e toque em ➕ de novo. Pode pôr até 20.</small>')+'<small data-err style="color:#ff9a9a"></small><div data-lista></div>'+
       '<div style="display:flex;gap:8px"><button type="button" data-a="n" style="flex:1;padding:12px;border-radius:10px;border:1px solid #2a3a46;background:#0a0f12;color:#fff;font-weight:800">CANCELAR</button><button type="button" data-a="s" style="flex:2;padding:12px;border-radius:10px;border:0;background:#35d07f;color:#000;font-weight:900">💾 SALVAR</button></div></div>';
     document.body.appendChild(d);
-    var vbox=d.firstElementChild;if(window.__vpick)window.__vpick.liga(vbox,d.querySelector('[data-v]'));
+    var vbox=d.firstElementChild;if(window.__vpick)window.__vpick.liga(vbox,d.querySelector('[data-v]'),p&&p.nome);
     /* v271: foto da data — lê pelo quadrado em cima da data; se não ler, guarda a foto no produto */
     var vff=d.querySelector('[data-vff]'),vfi=d.querySelector('[data-vfi]'),fotoCrop='';
     function mostraFoto(url,txt,depois){if(!vff)return;vff.innerHTML=window.__vfoto.thumb(url,txt)+(depois?'<button type="button" data-a="dep" style="padding:10px;border-radius:10px;border:1px solid #a16207;background:#3a2a05;color:#fde68a;font-weight:900;font-size:13.5px">📷 DEPOIS — guardar a foto (data para conferir)</button>':'')}
@@ -22171,7 +22171,7 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function rows() { return Array.isArray(window.db) ? window.db : []; }
-  function br(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; }
+  function br(iso) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; }
   function hoje0() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function dias(iso) { var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return null; var d = new Date(+m[1], +m[2] - 1, +m[3]); return Math.round((d - hoje0()) / 86400000); }
   /* um item por produto (grupo + nome), usando o cadastro mais recente */
@@ -22614,7 +22614,7 @@ window.__boleto = __boleto;
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function hoje() { return iso(new Date()); }
-  function br(s) { var p = String(s || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : (s || "sem data"); }
+  function br(s) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var p = String(s || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : (s || "sem data"); }
   function diasAte(s) { var p = String(s || "").split("-"); if (p.length !== 3) return null; var a = new Date(+p[0], +p[1] - 1, +p[2]), h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((a - h) / 86400000); }
   function msg(t) { try { alert(t); } catch (e) {} }
   function prog(t, p) { if (window.__notasProg) window.__notasProg(t, p); }
@@ -30631,7 +30631,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function num(s) { s = String(s || "").replace(/R\$/i, "").trim(); if (!s) return NaN; if (s.indexOf(",") >= 0) return Number(s.replace(/\./g, "").replace(",", ".")); return Number(s); }
   function R(v) { return "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function hojeIso() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function br(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; }
+  function br(iso) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; }
   function grupos() { try { return (typeof groups !== "undefined" && Array.isArray(groups)) ? groups : []; } catch (e) { return []; } }
   function ativo() { try { return (typeof active !== "undefined" && active) || ""; } catch (e) { return ""; } }
   function msg(t) { setTimeout(function () { try { (window.toast || window.showToast || alert)(t); } catch (e) { alert(t); } }, 700); }
@@ -31082,7 +31082,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function Q(n) { return Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
   function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
   function DB() { return Array.isArray(window.db) ? window.db : []; }
-  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
+  function br(iso) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
   function feitos() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   function marcar(id) { try { var f = feitos(); f[id] = Date.now(); localStorage.setItem(KEY, JSON.stringify(f)); } catch (e) {} }
   function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
@@ -31405,7 +31405,7 @@ new MutationObserver(function(){var b=document.getElementById("ntBig");if(b)liga
   function Q(n) { return Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
   function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
   function DB() { return Array.isArray(window.db) ? window.db : []; }
-  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
+  function br(iso) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
   function dig(c) { return String(c == null ? "" : c).replace(/\D/g, ""); }
   var ATRASO = 3;
   function diasDesde(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); if (!m) return 0; var d = new Date(+m[1], +m[2] - 1, +m[3]), h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((h - d) / 864e5); }
@@ -37095,35 +37095,67 @@ html.cx190-on body{overflow:hidden!important}
     "#vlSh .vpk .vpg button,#bcValDig .vpk .vpg button,.vpk .vpg button{padding:8px 0!important;margin:0!important;border-radius:9px!important;border:1.5px solid #2a3a46!important;background:#000!important;color:#fff!important;font-weight:800!important;font-size:13.5px!important;width:auto!important;min-height:0!important}" +
     "#vlSh .vpk .vpg button.on,#bcValDig .vpk .vpg button.on,.vpk .vpg button.on{background:#2563eb!important;border-color:#2563eb!important;color:#fff!important}" +
     ".vpv{text-align:center;font-size:19px;font-weight:900;color:#fff;margin:2px 0}.vpv small{display:block;font-size:11.5px;font-weight:600;color:#9fb2c8}" +
-    "input.vpd{text-align:center!important;font-size:20px!important;font-weight:900!important}";
+    "input.vpd{text-align:center!important;font-size:20px!important;font-weight:900!important}" +
+    ".vpk .vpt{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:2px}.vpk .vpg.z{grid-template-columns:repeat(3,1fr)}" +
+    "#vlSh .vpk .vpt button,#bcValDig .vpk .vpt button,.vpk .vpt button{padding:9px 2px!important;margin:0!important;border-radius:10px!important;border:2px solid #2a3a46!important;background:#000!important;color:#fff!important;font-weight:900!important;font-size:13px!important;width:auto!important;min-height:0!important}" +
+    "#vlSh .vpk .vpt button.on,#bcValDig .vpk .vpt button.on,.vpk .vpt button.on{background:#3a2a05!important;border-color:#f5b942!important;color:#fde68a!important}";
   function css() { if (document.getElementById("vpkCss")) return; var st = document.createElement("style"); st.id = "vpkCss"; st.textContent = CSS; document.head.appendChild(st); }
-  function anos() { var y = new Date().getFullYear(), a = []; for (var i = 0; i < 4; i++) a.push(y + i); return a; }
+  function anos(fab) { var y = new Date().getFullYear(), a = []; for (var i = 0; i < 4; i++) a.push(fab ? y - 3 + i : y + i); return a; }
+  /* v304: prazo depois da fabricação (meses); -1 = não vence (vinho). Não vence grava 31/12/2099 */
+  var PZ = [[6, "6 MESES"], [12, "1 ANO"], [18, "18 MESES"], [24, "2 ANOS"], [36, "3 ANOS"], [-1, "♾️ NÃO VENCE"]], NUNCA = "2099-12-31", KPZ = "sx_fab_prazo_v1";
+  function nk(n) { return String(n || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
+  function memo() { try { return JSON.parse(localStorage.getItem(KPZ) || "{}") || {}; } catch (e) { return {}; } }
+  function lembra(nome, pz) { if (!nome) return; try { var M = memo(); if (pz) M[nk(nome)] = pz; else delete M[nk(nome)]; localStorage.setItem(KPZ, JSON.stringify(M)); } catch (e) {} }
   /* botões de mês e ano */
   function chips() {
     css();
-    return '<div class="vpk"><div class="vpl">MÊS</div><div class="vpg m">' + MES.map(function (m, i) { return '<button type="button" data-vpm="' + (i + 1) + '">' + m + "</button>"; }).join("") + "</div>" +
-      '<div class="vpl">ANO</div><div class="vpg a">' + anos().map(function (y) { return '<button type="button" data-vpy="' + y + '">' + y + "</button>"; }).join("") + "</div></div>";
+    return '<div class="vpk"><div class="vpt"><button type="button" data-vpf="0" class="on">📅 TEM VALIDADE</button><button type="button" data-vpf="1">🏭 SÓ FABRICAÇÃO</button></div>' + /* v304: bebida/vinho só com data de fabricação */
+      '<div class="vpl" data-vplm>MÊS</div><div class="vpg m">' + MES.map(function (m, i) { return '<button type="button" data-vpm="' + (i + 1) + '">' + m + "</button>"; }).join("") + "</div>" +
+      '<div class="vpl" data-vpla>ANO</div><div class="vpg a">' + anos().map(function (y) { return '<button type="button" data-vpy="' + y + '">' + y + "</button>"; }).join("") + "</div>" +
+      '<div data-vpzb style="display:none"><div class="vpl">VALE QUANTO TEMPO DEPOIS DE FABRICADO? (o rótulo diz)</div><div class="vpg z">' + PZ.map(function (z) { return '<button type="button" data-vpz="' + z[0] + '">' + z[1] + "</button>"; }).join("") + "</div></div></div>";
   }
   /* campo do dia: abre o teclado de números */
   function dia(estilo) { return '<input type="text" class="vpd" data-vpd inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="—" style="' + (estilo || "") + '">'; }
   function ultimo(y, m) { return new Date(y, m, 0).getDate(); }
   function p2(n) { return ("0" + n).slice(-2); }
   /* liga os botões dentro de "box"; hid = campo escondido que recebe AAAA-MM-DD */
-  function liga(box, hid) {
-    if (!box || box.__vpk) return; box.__vpk = { m: 0, y: 0 };
+  function anosFab(box, fab) { var g = box.querySelector(".vpg.a"); if (!g) return; g.innerHTML = anos(fab).map(function (y) { return '<button type="button" data-vpy="' + y + '">' + y + "</button>"; }).join(""); }
+  function liga(box, hid, nome) {
+    if (!box || box.__vpk) return; box.__vpk = { m: 0, y: 0, fab: false, pz: 0, nome: nome || "" };
+    var pzM = nome ? memo()[nk(nome)] : 0; if (pzM) { box.__vpk.fab = true; box.__vpk.pz = pzM; anosFab(box, true); }
     function st() { return box.__vpk; }
     function pinta() {
       var S = st();
       box.querySelectorAll("[data-vpm]").forEach(function (b) { b.classList.toggle("on", +b.getAttribute("data-vpm") === S.m); });
       box.querySelectorAll("[data-vpy]").forEach(function (b) { b.classList.toggle("on", +b.getAttribute("data-vpy") === S.y); });
       var di = box.querySelector("[data-vpd]"), dv = di ? parseInt(di.value, 10) || 0 : 0, v = box.querySelector("[data-vpv]"), iso = "";
+      box.querySelectorAll("[data-vpf]").forEach(function (b) { b.classList.toggle("on", (b.getAttribute("data-vpf") === "1") === S.fab); });
+      box.querySelectorAll("[data-vpz]").forEach(function (b) { b.classList.toggle("on", +b.getAttribute("data-vpz") === S.pz); });
+      var zb = box.querySelector("[data-vpzb]"); if (zb) zb.style.display = S.fab ? "" : "none";
+      var lm = box.querySelector("[data-vplm]"), la = box.querySelector("[data-vpla]"); if (lm) lm.textContent = S.fab ? "MÊS DA FABRICAÇÃO" : "MÊS"; if (la) la.textContent = S.fab ? "ANO DA FABRICAÇÃO" : "ANO";
+      if (S.fab) {
+        var fu = S.m && S.y ? ultimo(S.y, S.m) : 0, fok = S.m && S.y && (!dv || dv <= fu), tx;
+        if (fok && S.pz === -1) iso = NUNCA;
+        else if (fok && S.pz > 0) { var t = S.m - 1 + S.pz, ty = S.y + Math.floor(t / 12), tm = t % 12 + 1, tu = ultimo(ty, tm); iso = ty + "-" + p2(tm) + "-" + p2(dv ? Math.min(dv, tu) : tu); }
+        if (hid) { hid.value = iso; hid.setAttribute("data-fab", fok ? S.y + "-" + p2(S.m) + "-" + p2(dv || fu) : ""); }
+        if (v) {
+          if (!S.m || !S.y) tx = "<small>🏭 Toque no mês e no ano da fabricação</small>";
+          else if (!fok) tx = '<small style="color:#ff9a9a">Esse mês não tem dia ' + dv + "</small>";
+          else { var fb = "🏭 Fabricado " + (dv ? p2(dv) + "/" : "") + MES[S.m - 1] + "/" + S.y; tx = !S.pz ? fb + '<small style="color:#ffd77a">Agora toque em quanto tempo vale (6 meses, 1 ano…)</small>' : S.pz === -1 ? fb + " · ♾️ não vence" : fb + "<small>vence em " + iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) + "</small>"; }
+          v.innerHTML = tx;
+        }
+        return;
+      }
       if (S.m && S.y) { var u = ultimo(S.y, S.m); if (!dv || dv <= u) iso = S.y + "-" + p2(S.m) + "-" + p2(dv || u); }
-      if (hid) hid.value = iso;
+      if (hid) { hid.value = iso; hid.removeAttribute("data-fab"); }
       if (v) v.innerHTML = S.m && S.y ? (iso ? (dv ? p2(dv) + " / " : "") + MES[S.m - 1] + " / " + S.y + (dv ? "" : "<small>sem dia: fica o último dia do mês (" + p2(ultimo(S.y, S.m)) + "/" + p2(S.m) + "/" + S.y + ")</small>") : '<small style="color:#ff9a9a">Esse mês não tem dia ' + dv + "</small>") : "<small>Toque no mês e no ano · o dia é opcional</small>";
     }
     box.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-vpm],[data-vpy]"); if (!b || !box.contains(b)) return;
-      var S = st(); if (b.hasAttribute("data-vpm")) S.m = +b.getAttribute("data-vpm"); else S.y = +b.getAttribute("data-vpy");
+      var b = e.target.closest("[data-vpm],[data-vpy],[data-vpf],[data-vpz]"); if (!b || !box.contains(b)) return;
+      var S = st();
+      if (b.hasAttribute("data-vpf")) { var f = b.getAttribute("data-vpf") === "1"; if (f !== S.fab) { S.fab = f; S.m = 0; S.y = 0; var di0 = box.querySelector("[data-vpd]"); if (di0) di0.value = ""; anosFab(box, f); if (!f) { S.pz = 0; lembra(S.nome, 0); } } }
+      else if (b.hasAttribute("data-vpz")) { S.pz = +b.getAttribute("data-vpz"); lembra(S.nome, S.pz); }
+      else if (b.hasAttribute("data-vpm")) S.m = +b.getAttribute("data-vpm"); else S.y = +b.getAttribute("data-vpy");
       pinta();
     });
     box.addEventListener("input", function (e) { if (!e.target.matches("[data-vpd]")) return; e.target.value = e.target.value.replace(/\D/g, "").slice(0, 2); pinta(); });
@@ -37131,12 +37163,13 @@ html.cx190-on body{overflow:hidden!important}
   }
   function poe(box, iso) {
     if (!box || !box.__vpk) return; var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (m && box.__vpk.fab) { box.__vpk.fab = false; box.__vpk.pz = 0; anosFab(box, false); } /* data lida (foto/caixa) é de validade */
     var di = box.querySelector("[data-vpd]");
     if (!m) { box.__vpk.m = 0; box.__vpk.y = 0; if (di) di.value = ""; box.__vpkPinta(); return; }
     var y = +m[1]; if (!box.querySelector('[data-vpy="' + y + '"]')) { var g = box.querySelector(".vpg.a"); if (g) g.insertAdjacentHTML("afterbegin", '<button type="button" data-vpy="' + y + '">' + y + "</button>"); }
     box.__vpk.m = +m[2]; box.__vpk.y = y; if (di) di.value = +m[3] === ultimo(y, +m[2]) ? "" : String(+m[3]); box.__vpkPinta();
   }
-  window.__vpick = { chips: chips, dia: dia, liga: liga, poe: poe, limpa: function (box) { poe(box, ""); } };
+  window.__vpick = { chips: chips, dia: dia, liga: liga, poe: poe, limpa: function (box) { poe(box, ""); }, NUNCA: NUNCA };
 })();
 </script>
 <script id="validade-foto">
@@ -37148,7 +37181,7 @@ html.cx190-on body{overflow:hidden!important}
   function norm(s) { try { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
   function rows() { return Array.isArray(window.db) ? window.db : []; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
+  function br(iso) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
 
   /* ---------- foto guardada no produto ---------- */
   function mesmos(p) { var k = norm(p && p.nome); return rows().filter(function (r) { return r && (r === p || norm(r.nome) === k); }); }
@@ -37344,7 +37377,7 @@ html.cx190-on body{overflow:hidden!important}
   function DB() { return Array.isArray(window.db) ? window.db : []; }
   function lerK(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
   function gravaK(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
+  function br(iso) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || ""); }
   function dias(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); if (!m) return null; var d = new Date(+m[1], +m[2] - 1, +m[3]), h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((d - h) / 86400000); }
   function quando(n) { return n == null ? "" : n < 0 ? (n === -1 ? "venceu ontem" : "venceu há " + (-n) + " dias") : n === 0 ? "vence HOJE" : n === 1 ? "vence amanhã" : "vence em " + n + " dias"; }
   function cor(n) { return n == null ? "g" : n <= 30 ? "r" : n <= 90 ? "y" : "g"; }
@@ -37444,7 +37477,7 @@ html.cx190-on body{overflow:hidden!important}
         (L.length ? L.map(function (x, i) { var n = dias(x.d); return '<div class="ln' + (novos[x.d + "|" + x.l] ? " nv" : "") + '"><span>' + (novos[x.d + "|" + x.l] ? "🆕" : bola(n)) + " " + br(x.d) + " · " + (x.l ? esc(x.l) : "sem lote") + (x.q ? " · " + x.q + " un" : "") + '</span><button type="button" data-x="' + i + '">🗑️</button></div>'; }).join("") : '<div class="sb" style="margin-top:6px">Nenhum lote ainda.</div>') +
         '<div class="ct">' + L.length + " de " + MAX + " lotes</div>" +
         '<div class="two"><button type="button" class="vd" data-v="env">✅ ENVIAR PARA A CENTRAL</button><button type="button" data-v="x">FECHAR</button></div></div>';
-      if (window.__vpick) { var bx = o.querySelector(".bx"); window.__vpick.liga(bx, $("vlD")); }
+      if (window.__vpick) { var bx = o.querySelector(".bx"); window.__vpick.liga(bx, $("vlD"), r && r.nome); }
     }
     pinta();
     o.addEventListener("change", function (e) {
@@ -37544,7 +37577,7 @@ html.cx190-on body{overflow:hidden!important}
       (window.__vpick ? '<div id="vlEdVB"><div class="vl-h" style="margin-top:8px">➕ Novo lote</div>' + window.__vpick.chips() + '<div class="vpv" data-vpv></div><input type="hidden" id="vlEdD"><div class="rw">' + window.__vpick.dia().replace('placeholder="—"', 'placeholder="dia"') + '<input type="text" id="vlEdL" placeholder="lote" maxlength="30"><input type="number" id="vlEdQ" placeholder="qtd" min="0"></div></div>' :
       '<div class="rw"><input type="date" id="vlEdD"><input type="text" id="vlEdL" placeholder="lote" maxlength="30"><input type="number" id="vlEdQ" placeholder="qtd" min="0"></div>') + '<button type="button" class="ad" data-vk="+">➕ ADICIONAR LOTE</button>';
     var vb = $("vlEdVB"); /* v294: data do novo lote em toques (mês e ano em botões, dia no teclado) */
-    if (vb && window.__vpick) { try { window.__vpick.liga(vb, $("vlEdD")); } catch (e) {} }
+    if (vb && window.__vpick) { try { window.__vpick.liga(vb, $("vlEdD"), r && r.nome); } catch (e) {} }
   }
   var vqOk = "", vqT = null;
   function mudaQtd(k, q) {
@@ -39153,7 +39186,7 @@ html.cx190-on body{overflow:hidden!important}
       '<div class="ct-bot"><button type="button" data-c="pula">⏭️ PULAR</button><button type="button" data-c="nao">🚫 NÃO TEM</button><button type="button" class="go" data-c="ok">✅ SALVAR E PRÓXIMO</button></div></div>';
     w.innerHTML = h;
     var vb = document.getElementById("ctVB"); /* v292: validade em toques (mês e ano em botões, dia no teclado), igual ao resto do app */
-    if (vb && window.__vpick) { try { window.__vpick.liga(vb, document.getElementById("ctVal")); if (S.val) window.__vpick.poe(vb, S.val); } catch (e) {} }
+    if (vb && window.__vpick) { try { window.__vpick.liga(vb, document.getElementById("ctVal"), p && p.r && p.r.nome); if (S.val) window.__vpick.poe(vb, S.val); } catch (e) {} }
   }
   function lerCampos() { var g = function (i) { var e = document.getElementById(i); return e ? e.value : ""; }; S.cod = g("ctCod").replace(/\D/g, ""); S.val = g("ctVal"); S.lote = g("ctLote").trim(); S.q = g("ctQ").replace(/\D/g, ""); }
   function limpa() { S.cod = S.val = S.lote = S.q = S.av = S.foto = ""; }
@@ -39239,7 +39272,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "303", DATA = "27/12/2026";
+  var VER = "304", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
@@ -39262,7 +39295,7 @@ html.cx190-on body{overflow:hidden!important}
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function norm(s) { try { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); } catch (e) { return String(s || "").toUpperCase(); } }
   function DB() { return Array.isArray(window.db) ? window.db : []; }
-  function br(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
+  function br(iso) { if (/^2099-12-31/.test(String(arguments[0] || ""))) return "♾️ não vence"; var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
   function dataOk(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "").trim()); if (!m) return ""; var d = new Date(+m[1], +m[2] - 1, +m[3]); return d.getMonth() === +m[2] - 1 && +m[1] >= 2020 && +m[1] <= 2045 ? m[0] : ""; }
   function cods(r) { var a = []; if (r.codigo) a.push(String(r.codigo).trim()); (Array.isArray(r.codigos) ? r.codigos : []).forEach(function (c) { if (c) a.push(String(c).trim()); }); return a; }
   function achar(it, grupo) {
