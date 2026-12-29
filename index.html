@@ -38765,12 +38765,15 @@ html.cx190-on body{overflow:hidden!important}
     opI = i; var x = cur && cur.it[i]; if (!x) return; var sh = document.getElementById("nchSh"); if (!sh) return;
     var o = document.getElementById("nchOp"); if (o) o.remove();
     o = document.createElement("div"); o.id = "nchOp";
-    var gOn = x.gc && x.gv;
-    o.innerHTML = '<div class="bx"><b class="nm">' + esc(x.r.nome) + "</b>" +
+    /* v305: a chavinha do grupo virou duas (código e validade), cada uma liga sozinha */
+    var pr = [x.gc ? "O código" : "", x.gv ? "A validade" : ""].filter(Boolean), ob = pr.length === 2 ? "O código e a validade estão ligados" : pr[0] + (x.gc ? " está ligado" : " está ligada");
+    o.innerHTML = '<div class="bx"><b class="nm">' + esc(x.r.nome) + '</b><div class="tt">SÓ ESTE PRODUTO</div>' +
       '<button type="button" class="sw" data-no="c">🔢 Não tem código de barras' + chave(x.semC) + "</button>" +
       '<button type="button" class="sw" data-no="v">📅 Não precisa de validade' + chave(x.semV) + "</button>" +
-      '<button type="button" class="sw g" data-no="g"><span>🧺 Valer para o grupo inteiro<small>' + esc(x.r.grupo) + "</small></span>" + chave(gOn) + "</button>" +
-      ((x.gc || x.gv) ? '<div class="ob">O grupo inteiro está ligado: para desligar só este produto, desligue o grupo primeiro.</div>' : "") +
+      '<div class="tt">🧺 GRUPO INTEIRO · ' + esc(x.r.grupo) + "</div>" +
+      '<button type="button" class="sw g" data-no="gc"><span>🔢 Grupo sem código de barras<small>Vale para todos, até as notas novas</small></span>' + chave(x.gc) + "</button>" +
+      '<button type="button" class="sw g" data-no="gv"><span>📅 Grupo sem validade<small>Vale para todos, até as notas novas</small></span>' + chave(x.gv) + "</button>" +
+      ((x.gc || x.gv) ? '<div class="ob">' + ob + ' no grupo inteiro: para desligar só este produto, desligue o grupo primeiro.</div>' : "") +
       '<button type="button" class="ok" data-no="ok">✅ PRONTO</button></div>';
     sh.appendChild(o);
   }
@@ -38783,7 +38786,7 @@ html.cx190-on body{overflow:hidden!important}
     var o = document.getElementById("nchOp"), x = cur && cur.it[opI];
     if (a === "ok" || !x) { if (o) o.remove(); recarrega(); pinta(); return; }
     var G = semGrupo(), g = String(x.r.grupo || "");
-    if (a === "g") { var on = !(x.gc && x.gv); if (on) G[g] = { c: 1, v: 1 }; else delete G[g]; gravaGrupo(G); }
+    if (a === "gc" || a === "gv") { var q = a.charAt(1), o2 = Object.assign({}, G[g]); if (o2[q]) delete o2[q]; else o2[q] = 1; if (o2.c || o2.v) G[g] = o2; else delete G[g]; gravaGrupo(G); }
     else if (a === "c") { if (x.gc) return; marcaProduto(x.r, "semCod", !x.pc); gravar(); }
     else if (a === "v") { if (x.gv) return; marcaProduto(x.r, "semVal", !x.pv); gravar(); }
     recarrega(); pinta(); opcoes(opI);
@@ -38825,7 +38828,7 @@ html.cx190-on body{overflow:hidden!important}
     "#nchOp{position:absolute;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:2}#nchOp .bx{width:100%;max-width:520px;background:#0b1424;border:1px solid #2a3d66;border-radius:20px 20px 0 0;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px)}" +
     "#nchOp .nm{display:block;font-size:15px;margin-bottom:4px}#nchOp .sw{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#111d36;border:1px solid #233761;border-radius:12px;padding:11px;margin-top:8px;color:#e8eefc;font:inherit;font-size:14px;font-weight:800}#nchOp .sw.g{border-color:#3b5998}#nchOp .sw small{display:block;font-size:11px;font-weight:600;color:#9cb2d8}" +
     ".nch-k{width:46px;height:26px;border-radius:13px;background:#334155;position:relative;flex:0 0 auto}.nch-k::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:10px;background:#fff}.nch-k.on{background:#22c55e}#nchOp .nch-k{background:#334155!important}#nchOp .nch-k.on{background:#22c55e!important}.nch-k.on::after{left:23px}" +
-    "#nchOp .ob{font-size:11.5px;color:#fde68a;margin-top:8px}#nchOp .ok{display:block;width:100%;margin-top:12px;border:0;border-radius:14px;padding:13px;background:#1d4ed8;color:#fff;font:inherit;font-weight:900;font-size:15px}" +
+    "#nchOp .tt{font-size:12px;font-weight:900;color:#9cb2d8;margin-top:14px}#nchOp .ob{font-size:11.5px;color:#fde68a;margin-top:8px}#nchOp .ok{display:block;width:100%;margin-top:12px;border:0;border-radius:14px;padding:13px;background:#1d4ed8;color:#fff;font:inherit;font-weight:900;font-size:15px}" +
     "html.nch-on #list{padding-bottom:260px!important}#nchBar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:60;display:none;background:#0c1a3a;border:2px solid #3b82f6;border-radius:14px;padding:7px;color:#e8eefc;box-shadow:0 6px 24px rgba(0,0,0,.6)}" +
     ".nch-bt{display:flex;align-items:center;justify-content:space-between;gap:6px}.nch-bt small{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nch-bt button{border:0;background:#1a2440;color:#cfd8ea;border-radius:8px;width:30px;height:26px;font:inherit;font-weight:900;flex:0 0 auto}" +
     ".nch-bb{display:flex;gap:5px;margin-top:6px}.nch-bb button{flex:1;border:1px solid #2c3d63;background:#1a2440;color:#fff;border-radius:10px;padding:9px 0;font:inherit;font-size:12.5px;font-weight:900}.nch-bb button:disabled{opacity:.35}" +
@@ -39272,7 +39275,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "304", DATA = "27/12/2026";
+  var VER = "305", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
