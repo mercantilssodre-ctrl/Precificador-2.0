@@ -78,8 +78,8 @@
   setTimeout(migra, 4000); setTimeout(titulo, 0); document.addEventListener("DOMContentLoaded", titulo);
 })();
 </script>
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=natal">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=natal">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2027">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2027">
 <link rel="manifest" href="manifest.webmanifest">
 <script id="func-manifesto">/* v209: acesso do funcionário por código: aberto direto (fora do /precos/) vai para /precos/; dentro, o ícone é o app "Preços Sodré" */(function(){try{var mf=/[#&]func=([A-Za-z0-9\-]{8,40})/.exec(location.hash||"");if(mf&&window.top===window.self){location.replace("/precos/#c="+mf[1]);return;}if(mf){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute("href","/precos/manifest.webmanifest");document.title="Preços Sodré";}}catch(e){}})();</script>
 <script id="func-cedo">/* v276: modo funcionário liga no primeiro instante: nada do app do dono aparece enquanto carrega */(function(){try{var on=/[#&]func=([A-Za-z0-9\-]{8,40})/.test(location.hash||"");if(!on){try{var c=JSON.parse(localStorage.getItem("sx_func_v1")||"null");on=!!(c&&c.on);}catch(e){}}if(!on)return;document.documentElement.classList.add("func-on");var st=document.createElement("style");st.id="funcCedoCss";st.textContent="html.func-on body>*:not(#fnTela):not(#fnSh):not(#fnAv):not(#bcScan.open):not(script):not(style){display:none!important}html.func-on,html.func-on body{background:#000!important;overflow:hidden!important}html.func-on::after{content:\"Carregando\u2026\";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#cfe0ff;font:700 18px system-ui,sans-serif;z-index:1;pointer-events:none}";document.head.appendChild(st);}catch(e){}})();</script>
@@ -3633,7 +3633,7 @@ html body #groupImagePanel .group-hero,html body .group-hero{padding:6px 5px!imp
           if (MN.ehSodre()) return;
           var n = MN.nome();
           w.style.borderRadius = "34px";
-          w.innerHTML = '<img src="icon-512.png?v=natal" alt="Precificador" style="height:min(30vh,240px);width:auto">';
+          w.innerHTML = '<img src="icon-512.png?v=2027" alt="Precificador" style="height:min(30vh,240px);width:auto">';
           var t = document.createElement("div"); t.style.cssText = "color:#fff;font-size:30px;font-weight:900;margin-top:-4px";
           t.textContent = "Precificador"; w.parentNode.insertBefore(t, w.nextSibling);
           if (n) { var m = document.createElement("div"); m.style.cssText = "color:#93c5fd;font-size:16px;font-weight:800;margin-top:-10px"; m.textContent = "🏪 " + n; t.parentNode.insertBefore(m, t.nextSibling); }
@@ -39151,7 +39151,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "300", DATA = "27/12/2026";
+  var VER = "301", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
