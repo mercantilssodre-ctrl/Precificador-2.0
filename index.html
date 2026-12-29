@@ -7721,7 +7721,13 @@ var __cardPool = null;
         v21WriteSeq = 0,
         v21LastWrite = Promise.resolve(),
         v21WriteLoop = null,
-        v21WritePending = false;
+        v21WritePending = false,
+        /* v306: cada gravação tem um número. Se o app abrir com número menor que o já visto pela Nuvem, a cópia é velha */
+        v21Rev = 0,
+        v21RevOk = 0,
+        v21RevAberto = null;
+      const v21Grav = { mal: false, erro: false, desde: 0, guardou: null, tm: 0 };
+      function v21Avisa(estado) { try { window.__gravAviso && window.__gravAviso(estado, v21Grav.desde); } catch (e) {} }
       const V21_DB_NAME = "sodre_precificador_v21_catalogo",
         V21_DB_VERSION = 1;
       function v21Open() {
@@ -7735,7 +7741,10 @@ var __cardPool = null;
               t.result.objectStoreNames.contains("state") ||
                 t.result.createObjectStore("state");
             }),
-              (t.onsuccess = () => e(t.result)),
+              (t.onsuccess = () => {
+                t.result.onclose = () => { v21DbPromise = null; };
+                e(t.result);
+              }),
               (t.onerror = () => { v21DbPromise = null; a(t.error); }),
               (t.onblocked = () => { v21DbPromise = null; a(new Error("Armazenamento aberto em outra janela. Feche a outra janela e tente novamente.")); }));
           })),
@@ -7745,6 +7754,7 @@ var __cardPool = null;
       function v21Snapshot() {
         return {
           version: "V21",
+          rev: v21Rev,
           updatedAt: new Date().toISOString(),
           db: db,
           groups: groups,
@@ -7844,6 +7854,8 @@ var __photoMem = new Map();
       function v21Write() {
         if (!v21Ready || window.__protRestaurando) return v21LastWrite;
         v21WriteSeq++;
+        v21Rev++;
+        if (!v21Grav.desde) v21Grav.desde = Date.now();
         v21WritePending = true;
         if (v21WriteLoop) return v21LastWrite;
         var run = (async function () {
@@ -7851,56 +7863,34 @@ var __photoMem = new Map();
           try {
             while (v21WritePending) {
               v21WritePending = false;
-              var snapshot = null;
-              try {
-                const connection = await v21Open();
-                // Edições recebidas enquanto o banco abria já entram neste único estado.
-                v21WritePending = false;
-                const sequence = v21WriteSeq;
-                snapshot = v21Snapshot();
-                const split = v21SplitSnapshot(snapshot);
-                await new Promise((resolve, reject) => {
-                  const transaction = connection.transaction("state", "readwrite");
-                  const store = transaction.objectStore("state");
-                  /* proteção: se muitos produtos sumirem de uma vez, guarda o catálogo anterior como cópia extra */
-                  try {
-                    const novo = Array.isArray(split.main.db) ? split.main.db.length : 0, ult = window.__protUltimo || 0;
-                    window.__protUltimo = novo;
-                    if (ult >= 20 && novo < ult * 0.7) {
-                    const ant = store.get("main");
-                    ant.onsuccess = () => {
-                      const v = ant.result, n = v && Array.isArray(v.db) ? v.db.length : 0;
-                      if (n >= 20 && novo < n * 0.7) {
-                        const g = {}; v.db.forEach((p) => { if (p && p.grupo) g[p.grupo] = 1; });
-                        store.put({ em: Date.now(), tipo: "extra", motivo: "muitos produtos sumiram de uma vez (" + n + " → " + novo + ")", produtos: n, grupos: Object.keys(g).length, boletos: 0, main: v, agenda: null }, "snap:x" + Date.now());
-                      }
-                    };
-                    }
-                  } catch (e) {}
-                  store.put(split.main, "main");
-                  split.puts.forEach((x) => store.put(x[1], "photo:" + x[0]));
-                  /* foto de produto apagado vai para a lixeira por 30 dias em vez de sumir */
-                  split.dels.forEach((id) => { const im = __photoMem.get(id); if (typeof im === "string" && im) store.put({ img: im, at: Date.now() }, "lixo:photo:" + id); store.delete("photo:" + id); });
-                  transaction.oncomplete = () => {
-                    split.commit();
-                    if (sequence === v21WriteSeq) {
-                      try { sessionStorage.removeItem("sodre_v21_pending"); } catch (error) {}
-                      try { localStorage.removeItem("sodre_catalogo_v21_db"); } catch (error) {}
-                    }
-                    resolve(true);
-                  };
-                  transaction.onerror = () => reject(transaction.error);
-                  transaction.onabort = () => reject(transaction.error || new Error("Gravação cancelada"));
-                });
+              var falha = null, feito = false;
+              for (var vez = 1; vez <= 3 && !feito; vez++) {
+                try { await v21Tentar(); feito = true; }
+                catch (error) {
+                  falha = error;
+                  console.error("Falha ao gravar catálogo (tentativa " + vez + ")", error);
+                  v21Grav.mal = true;
+                  if (!v21Grav.erro) v21Avisa("tentando");
+                  if (vez < 3) await new Promise((ok) => setTimeout(ok, 1200));
+                }
+              }
+              if (feito) {
                 result = true;
-              } catch (error) {
-                try { snapshot = snapshot || v21Snapshot(); } catch (ignored) { snapshot = { db: Array.isArray(db) ? db : [] }; }
-                console.error("Falha ao gravar catálogo", error);
-                try { sessionStorage.setItem("sodre_v21_pending", JSON.stringify(snapshot)); } catch (ignored) {}
-                try { localStorage.setItem("sodre_catalogo_v21_db", JSON.stringify(snapshot.db)); } catch (ignored) {}
-                alert("Não foi possível confirmar a gravação. Não feche a página; exporte um backup antes de continuar.");
+                if (v21Grav.mal && !v21WritePending) { v21Grav.mal = v21Grav.erro = false; v21Grav.guardou = null; clearTimeout(v21Grav.tm); v21Avisa("salvo"); }
+              } else {
+                /* não some e não desiste: fica o aviso vermelho e tenta de novo a cada 30 segundos */
+                v21Grav.erro = true;
+                if (v21Grav.guardou !== false) {
+                  var snapshot; try { snapshot = v21Snapshot(); } catch (ignored) { snapshot = { db: Array.isArray(db) ? db : [] }; }
+                  v21Grav.guardou = false;
+                  try { sessionStorage.setItem("sodre_v21_pending", JSON.stringify(snapshot)); v21Grav.guardou = true; } catch (ignored) {}
+                  try { localStorage.setItem("sodre_catalogo_v21_db", JSON.stringify(snapshot.db)); } catch (ignored) {}
+                }
+                v21Avisa("erro");
+                clearTimeout(v21Grav.tm);
+                v21Grav.tm = setTimeout(() => { if (v21Grav.erro) v21Write(); }, 30000);
                 result = false;
-                if (!v21WritePending) break;
+                break;
               }
             }
             return result;
@@ -7911,6 +7901,72 @@ var __photoMem = new Map();
         v21WriteLoop = run;
         v21LastWrite = run;
         return run;
+      }
+      /* v306: uma tentativa de gravar, com limite de tempo. Antes, uma gravação travada segurava todas as outras sem avisar.
+         O relógio só conta com o app na tela. */
+      async function v21Tentar() {
+        let tx = null, con = null, largou = false, seg = 0, limite = 20, relogio = 0;
+        const espera = new Promise((ok, no) => {
+          relogio = setInterval(() => {
+            if (document.hidden) return;
+            seg++;
+            if (seg === 8) { v21Grav.mal = true; if (!v21Grav.erro) v21Avisa("tentando"); }
+            if (seg >= limite) no(new Error("A gravação demorou demais"));
+          }, 1000);
+        });
+        const trabalho = (async () => {
+          con = await v21Open();
+          if (largou) return;
+          // Edições recebidas enquanto o banco abria já entram neste único estado.
+          v21WritePending = false;
+          const sequence = v21WriteSeq, rev = v21Rev;
+          const split = v21SplitSnapshot(v21Snapshot());
+          limite = seg + 20 + Math.min(120, Math.ceil(split.puts.length / 20));
+          await new Promise((resolve, reject) => {
+            const transaction = (tx = con.transaction("state", "readwrite", { durability: "strict" }));
+            const store = transaction.objectStore("state");
+            /* proteção: se muitos produtos sumirem de uma vez, guarda o catálogo anterior como cópia extra */
+            try {
+              const novo = Array.isArray(split.main.db) ? split.main.db.length : 0, ult = window.__protUltimo || 0;
+              window.__protUltimo = novo;
+              if (ult >= 20 && novo < ult * 0.7) {
+              const ant = store.get("main");
+              ant.onsuccess = () => {
+                const v = ant.result, n = v && Array.isArray(v.db) ? v.db.length : 0;
+                if (n >= 20 && novo < n * 0.7) {
+                  const g = {}; v.db.forEach((p) => { if (p && p.grupo) g[p.grupo] = 1; });
+                  store.put({ em: Date.now(), tipo: "extra", motivo: "muitos produtos sumiram de uma vez (" + n + " → " + novo + ")", produtos: n, grupos: Object.keys(g).length, boletos: 0, main: v, agenda: null }, "snap:x" + Date.now());
+                }
+              };
+              }
+            } catch (e) {}
+            store.put(split.main, "main");
+            split.puts.forEach((x) => store.put(x[1], "photo:" + x[0]));
+            /* foto de produto apagado vai para a lixeira por 30 dias em vez de sumir */
+            split.dels.forEach((id) => { const im = __photoMem.get(id); if (typeof im === "string" && im) store.put({ img: im, at: Date.now() }, "lixo:photo:" + id); store.delete("photo:" + id); });
+            transaction.oncomplete = () => {
+              split.commit();
+              v21RevOk = Math.max(v21RevOk, rev);
+              if (sequence === v21WriteSeq) {
+                v21Grav.desde = 0;
+                try { sessionStorage.removeItem("sodre_v21_pending"); } catch (error) {}
+                try { localStorage.removeItem("sodre_catalogo_v21_db"); } catch (error) {}
+              } else v21Grav.desde = Date.now();
+              resolve(true);
+            };
+            transaction.onerror = () => reject(transaction.error);
+            transaction.onabort = () => reject(transaction.error || new Error("Gravação cancelada"));
+          });
+        })();
+        try { await Promise.race([trabalho, espera]); }
+        catch (error) {
+          /* solta a conexão travada; a próxima tentativa abre outra */
+          largou = true;
+          v21DbPromise = null;
+          try { tx && tx.abort(); } catch (e) {}
+          try { con && con.close(); } catch (e) {}
+          throw error;
+        } finally { clearInterval(relogio); }
       }
       function v21Read() {
         return v21Open().then(
@@ -8007,7 +8063,7 @@ var __photoMem = new Map();
             let a = v21ReadPending(),
               t = v21StateIsSafe(a) ? a : v21StateIsSafe(e) ? e : null;
             t
-              ? (v21Apply(t), (v21Ready = !0), render(), a && v21Write())
+              ? (v21Apply(t), (v21Rev = v21RevOk = v21RevAberto = Number(t.rev) || 0), (v21Ready = !0), render(), a && v21Write())
               : e || a
                 ? ((v21Ready = false),
                   render(),
@@ -9981,6 +10037,7 @@ var __photoMem = new Map();
                     throw new Error("armazenamento indisponivel");
                   var I = {
                       version: "V21",
+                      rev: ++v21Rev,
                       updatedAt: new Date().toISOString(),
                       db: db,
                       groups: groups,
@@ -21738,7 +21795,7 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
     var parts = [], buf = "", count = 0, fotos = 0;
     function add(t) { buf += t; if (buf.length > FLUSH) { parts.push(new Blob([buf])); buf = ""; } }
     add('{"tipo":"precificador_sincronizacao","versao":"V46","exportadoEm":' + JSON.stringify(new Date().toISOString()) + ',"dispositivo":"Precificador Mercantil Sodre","storage":{');
-    Object.keys(st).forEach(function (k) { add(JSON.stringify(k) + ":" + JSON.stringify(st[k]) + ","); });
+    Object.keys(st).forEach(function (k) { if (st[k] === undefined) return; add(JSON.stringify(k) + ":" + JSON.stringify(st[k]) + ","); });
     add('"sodre_catalogo_v21_db":[');
     for (var i = 0; i < dbArr.length; i++) {
       var p = dbArr[i]; if (p && typeof p.imagem === "string" && p.imagem) fotos++;
@@ -21748,12 +21805,12 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
     if (buf) parts.push(new Blob([buf]));
     return { blob: new Blob(parts, { type: "application/json" }), itens: count, fotos: fotos };
   }
-  async function singleBackup() {
+  async function singleBackup(modo) {
     if (running) return; running = true;
     try {
       if (typeof v21Ready !== "undefined" && !v21Ready) { alert("O catálogo ainda não terminou de carregar. Nenhum backup foi gerado; tente de novo."); return; }
       try {
-        if (typeof v21LastWrite !== "undefined") { var pw, ok; do { pw = v21LastWrite; ok = await pw; if (ok === false) { alert("A última gravação não foi confirmada. Backup cancelado para não exportar dados incompletos."); return; } } while (pw !== v21LastWrite); }
+        if (modo !== "copia" && typeof v21LastWrite !== "undefined") { var pw, ok; do { pw = v21LastWrite; ok = await pw; if (ok === false) { alert("A última gravação não foi confirmada. Backup cancelado para não exportar dados incompletos."); return; } } while (pw !== v21LastWrite); }
       } catch (e) { alert("Não foi possível confirmar a última gravação. Backup cancelado."); return; }
       panel("<b>Gerando o backup…</b><br><small>Não feche o aplicativo.</small>");
       await sleep(80);
@@ -21761,7 +21818,7 @@ body.light #navMore button{background:#eef2fb;color:#0e172a;border-color:#ccd5e8
       var brand = ""; try { brand = typeof brandImage !== "undefined" ? brandImage : (window.brandImage || ""); } catch (e) {}
       var st = {};
       try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("sodre_catalogo_v21_") === 0 && k !== "sodre_catalogo_v21_db" && k !== "sodre_catalogo_v21_auto_snapshot") st[k] = localStorage.getItem(k); } } catch (e) {}
-      st.sodre_catalogo_v21_groups = window.groups; st.sodre_catalogo_v21_active = window.active;
+      st.sodre_catalogo_v21_groups = window.groups; st.sodre_catalogo_v21_active = typeof active !== "undefined" ? active || "" : ""; /* v306: window.active não existe e quebrava o arquivo */
       st.sodre_catalogo_v21_group_images = gimg;
       try { st.sodre_catalogo_v21_wa_mappings = waMappings; } catch (e) {}
       st.sodre_catalogo_v21_brand_image = typeof brand === "string" ? brand : "";
@@ -23464,6 +23521,7 @@ window.__boleto = __boleto;
         var lx = await rq(d.transaction("state").objectStore("state").get("lixo:photo:" + p.id)); if (lx && lx.img) volta.push([String(p.id), lx.img]);
       }
       var t = d.transaction("state", "readwrite"), w = t.objectStore("state");
+      try { s.main.rev = v21Rev = Math.max(v21Rev, Number(s.main.rev) || 0) + 1; } catch (e) {} /* v306: voltar de propósito não é cópia velha */
       w.put(s.main, "main"); volta.forEach(function (x) { w.put(x[1], "photo:" + x[0]); w.delete("lixo:photo:" + x[0]); });
       await fim(t);
       window.__protRestaurando = true;
@@ -24538,6 +24596,35 @@ window.__boleto = __boleto;
   window.__arrumarOliveira = { plano: plano, aplicar: aplicar, perguntar: perguntar, notas: N, produtos: P };
 })();
 
+</script>
+<script id="aviso-gravacao">
+/* ===== v306: avisos da gravação (⏳ tentando · 🔴 não está salvando · ✅ salvo) =====
+   Só aparecem quando a gravação do catálogo dá problema. */
+(function () {
+  "use strict";
+  if (window.__gravAviso) return;
+  var css = document.createElement("style");
+  css.textContent = ".gv{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:2147483645;max-width:520px;max-height:85vh;overflow:auto;margin:0 auto;border-radius:18px;padding:14px;border:2px solid;color:#e8eefc;font-family:inherit;box-shadow:0 10px 40px rgba(0,0,0,.65)}" +
+    ".gv.am{background:#1f1503;border-color:#f59e0b}.gv.ve{background:#2a0d12;border-color:#ef4444}.gv.az{background:#0b1424;border-color:#3b82f6}.gv.gr{background:#0f2a1c;border-color:#22c55e}" +
+    ".gv .gv-t{display:block;font-size:17px;margin-bottom:5px}.gv span{font-size:14.5px;line-height:1.45}.gv button{display:block;width:100%;border-radius:13px;padding:13px;margin-top:9px;font-weight:900;font-size:15px;font-family:inherit;color:#e8eefc;background:#1e293b!important;border:1px solid #475569!important}.gv button.gv-ok{background:#22c55e!important;border-color:#22c55e!important;color:#04150b!important}.gv button:disabled{opacity:.5}" +
+    ".gv .gv-l{background:#111d36;border:1px solid #233761;border-radius:11px;padding:9px 11px;margin-top:7px;font-weight:700;display:flex;justify-content:space-between;gap:8px}.gv .gv-l i{font-style:normal;font-size:13.5px;color:#9cb2d8;white-space:nowrap}.gv small{display:block;font-size:13px;color:#fde68a;margin-top:9px;line-height:1.4}.gv.gv-min .gv-c{display:none}";
+  document.head.appendChild(css);
+  function tira(id) { var o = document.getElementById(id); if (o) o.remove(); }
+  window.__gravCartao = function (id, cor, html) { tira(id); var d = document.createElement("div"); d.id = id; d.className = "gv " + cor; d.innerHTML = html; document.body.appendChild(d); return d; };
+  var tm = 0;
+  function hora(t) { var d = new Date(t || Date.now()); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  window.__gravAviso = function (estado, desde, texto) {
+    clearTimeout(tm);
+    if (estado === "tentando") { window.__gravCartao("gvAviso", "am", '<b class="gv-t">⏳ Ainda não salvei o que você fez</b><span>Tentando de novo… não feche o app.</span>'); return; }
+    if (estado === "salvo") { var c = window.__gravCartao("gvAviso", "gr", '<b class="gv-t">✅ Salvo</b><span></span>'); c.querySelector("span").textContent = texto || "Está tudo guardado. Pode continuar."; tm = setTimeout(function () { tira("gvAviso"); }, texto ? 9000 : 5000); return; }
+    var d = window.__gravCartao("gvAviso", "ve", '<b class="gv-t">🔴 O APP NÃO ESTÁ SALVANDO</b><span>Pare de digitar e não feche o app. O que você fez desde ' + hora(desde) + ' ainda não está guardado.</span><button type="button" class="gv-ok" data-g="ja">🔄 TENTAR SALVAR AGORA</button><button type="button" data-g="copia">💾 GUARDAR UMA CÓPIA NO CELULAR</button>');
+    d.onclick = function (e) {
+      var b = e.target.closest("[data-g]"); if (!b) return;
+      if (b.getAttribute("data-g") === "copia") { if (window.__bkSingle) window.__bkSingle("copia"); return; }
+      b.disabled = true; b.textContent = "⏳ TENTANDO…"; v21Write();
+    };
+  };
+})();
 </script>
 <script id="pedidos-no-backup">
 /* ===== Lista de pedido, pedidos recebidos e pedidos com vendedor vão junto no backup =====
@@ -33173,6 +33260,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
       await token();
       painel("<b>☁️ Preparando o envio…</b><br><small>Conferindo o catálogo.</small>", 0);
       await esperaCatalogo(); await sleep(60);
+      if (await copiaVelha()) throw new Error("Este celular abriu com uma cópia velha. Escolha primeiro no aviso que está no topo da tela.");
       var prod = pacotesProdutos(), extras = pacoteExtras();
       painel("<b>☁️ Preparando o envio…</b><br><small>Lendo as notas e os boletos.</small>", 3);
       var nt = await pacotesNotas();
@@ -33378,7 +33466,8 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
   /* base fica no IndexedDB próprio (o localStorage pode estar cheio) */
   function abreBase() { return new Promise(function (ok, no) { var r = indexedDB.open("sodre_nuvem", 1); r.onupgradeneeded = function () { r.result.createObjectStore("kv"); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
   async function baseLer() { var d = await abreBase(); try { return (await rq(d.transaction("kv", "readonly").objectStore("kv").get("base"))) || null; } finally { d.close(); } }
-  async function baseGravar(b) { var d = await abreBase(); try { var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(b, "base"); await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); } finally { d.close(); } }
+  /* v306: guarda até que gravação do catálogo a Nuvem já viu */
+  async function baseGravar(b) { try { b.r = Math.max(b.r || 0, v21Grav.mal ? v21Rev : v21RevOk); } catch (e) {} var d = await abreBase(); try { var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(b, "base"); await new Promise(function (ok, no) { t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); } finally { d.close(); } }
   var BASE = null;
   async function base() {
     if (!BASE) BASE = await baseLer();
@@ -33757,6 +33846,116 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (fora.length) await apagar(fora);
   }
 
+  /* --- v306: o app abriu com uma cópia velha? (a gravação falhou e ele voltou no tempo) ---
+     Nesse caso não manda nada para a Nuvem até o dono escolher. */
+  var velhoVisto = false, trazendo = false;
+  async function copiaVelha() {
+    if (window.__modoFunc && window.__modoFunc.on()) return false;
+    if (typeof v21Ready === "undefined" || !v21Ready) return false;
+    var B = await base(); if (!B) return false;
+    if (!velhoVisto) {
+      velhoVisto = true;
+      if (!B.velho && v21RevAberto !== null && v21RevAberto < (B.r || 0)) {
+        var sp = sigsProdutos(), faltam = sumiu(sp, B.p), mud = {}, x = [];
+        Object.keys(B.p).forEach(function (id) { if (sp[id] && sp[id] !== B.p[id]) mud[id] = sp[id]; });
+        ["sodre_catalogo_v21_stock", "sodre_catalogo_v21_sacolas"].forEach(function (k) { if (B.x[k] && hash(localStorage.getItem(k) || "") !== B.x[k]) x.push(k); });
+        v21Rev = Math.max(v21Rev, B.r || 0);
+        if (faltam.length || Object.keys(mud).length || x.length) { B.velho = { em: Date.now(), faltam: faltam, mud: mud, x: x }; await baseGravar(B); }
+        v21Write();
+      }
+    }
+    if (!B.velho) return false;
+    if (!$("gvVelho") && !trazendo) await avisoVelho(B);
+    return true;
+  }
+  /* procura na Nuvem a última versão que este aparelho já tinha visto (do mais novo para o mais velho) */
+  async function acharNaNuvem(quer, querX, passo) {
+    var certo = {}, perto = {}, ex = {}, B = await base(), n = Object.keys(quer).length, nx = querX.length;
+    function ver(p) { if (!p || p.id == null) return; var id = String(p.id); if (!quer[id] || certo[id]) return; if (sigP(p) === quer[id]) { certo[id] = p; n--; } else if (!perto[id]) perto[id] = p; }
+    var lst = (await listarDelta()).filter(function (x) { return /^\d{14}_/.test(x.name); }).sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+    for (var i = 0; i < lst.length && (n > 0 || nx > 0); i++) {
+      passo("Procurando na Nuvem… " + (i + 1) + " de " + lst.length);
+      var j; try { j = JSON.parse(await baixarArq("delta/" + lst[i].name)); } catch (e) { if (e && e.nf) continue; throw e; }
+      (j.produtos || []).forEach(ver);
+      querX.forEach(function (k) { var v = (j.extras || {})[k]; if (v != null && !(k in ex) && hash(v) === B.x[k]) { ex[k] = v; nx--; } });
+    }
+    if (Object.keys(quer).some(function (id) { return !certo[id] && !perto[id]; })) {
+      var man = null; try { man = JSON.parse(await baixarArq("manifesto.json")); } catch (e) { if (!(e && e.nf)) throw e; }
+      var arq = ((man && man.arquivos) || []).filter(function (a) { return a.tipo === "produtos"; }), img = {};
+      for (var q = 0; q < arq.length; q++) {
+        passo("Procurando no envio completo… " + (q + 1) + " de " + arq.length);
+        var l = JSON.parse(await baixarArq(arq[q].nome)).storage.sodre_catalogo_v21_db || [];
+        l.forEach(function (p) { if (!p) return; if (p.imgDe != null) { if (!temFoto(p) && img[String(p.imgDe)]) p.imagem = img[String(p.imgDe)]; delete p.imgDe; } if (temFoto(p) && p.id != null) img[String(p.id)] = p.imagem; ver(p); });
+      }
+    }
+    Object.keys(perto).forEach(function (id) { if (!certo[id]) certo[id] = perto[id]; });
+    return { p: certo, x: ex };
+  }
+  async function trazerVelho(passo) {
+    if (navigator.onLine === false) throw new Error("Sem internet agora. Ligue a internet e toque de novo.");
+    var B = await base(), V = B.velho, quer = {}; if (!V) return { ok: 0, nao: 0 };
+    V.faltam.forEach(function (id) { if (B.p[id]) quer[id] = B.p[id]; }); Object.keys(V.mud).forEach(function (id) { if (B.p[id]) quer[id] = B.p[id]; });
+    var a = await acharNaNuvem(quer, V.x || [], passo), mapa = {}, r = { ok: 0, nao: 0 };
+    passo("Guardando…");
+    window.db.forEach(function (p) { if (p && p.id != null) mapa[String(p.id)] = p; });
+    var gs = (typeof groups !== "undefined" && Array.isArray(groups)) ? groups : null, tira = [];
+    Object.keys(quer).forEach(function (id) {
+      var loc = mapa[id], inc = a.p[id];
+      if (!inc) { r.nao++; tira.push(id); return; }
+      if (!loc) window.db.push(inc);
+      else {
+        if (sigP(loc) !== V.mud[id]) return; /* mexeu nele depois de abrir: fica o que você fez */
+        var foto = temFoto(loc) && !temFoto(inc) ? loc.imagem : null;
+        Object.keys(loc).forEach(function (k) { delete loc[k]; }); Object.assign(loc, inc); if (foto) loc.imagem = foto;
+      }
+      if (gs && inc.grupo && gs.indexOf(inc.grupo) < 0) gs.push(inc.grupo);
+      r.ok++;
+    });
+    Object.keys(a.x).forEach(function (k) { try { localStorage.setItem(k, a.x[k]); } catch (e) {} });
+    if (typeof save === "function") save(); else v21Write();
+    if ((await v21LastWrite) === false) throw new Error("Achei os produtos, mas o celular não conseguiu salvar. Toque de novo.");
+    /* o que não achou não é apagado no outro celular nem mandado com dado velho */
+    var sp = sigsProdutos(); tira.forEach(function (id) { if (sp[id]) B.p[id] = sp[id]; else { delete B.p[id]; if (B.f) delete B.f[id]; } });
+    delete B.velho; await baseGravar(B); ultDiff = "";
+    return r;
+  }
+  async function avisoVelho(B) {
+    var V = B.velho, nf = V.faltam.length, nm = Object.keys(V.mud).length, gr = {}, card = null;
+    function linhas() { gr = V.gr || {}; var gl = Object.keys(gr).sort(function (a, b) { return gr[b] - gr[a]; }); return gl.slice(0, 5).map(function (g) { return '<div class="gv-l"><span>' + esc(g) + "</span><i>" + plural(gr[g], "produto", "produtos") + "</i></div>"; }).join("") + (gl.length > 5 ? '<div class="gv-l"><span>e mais ' + (gl.length - 5) + " grupos</span></div>" : ""); }
+    /* nomes dos grupos do que falta: olha nos envios recentes, com o aviso já na tela; sem internet mostra só a quantidade */
+    async function nomes() {
+      var q = {}, falta = nf, g0 = {}; V.faltam.forEach(function (id) { q[id] = 1; });
+      var lst = (await listarDelta()).filter(function (x) { return /^\d{14}_/.test(x.name); }).sort(function (a, b) { return a.name < b.name ? 1 : -1; }).slice(0, 25);
+      for (var i = 0; i < lst.length && falta > 0; i++) (JSON.parse(await baixarArq("delta/" + lst[i].name)).produtos || []).forEach(function (p) { var id = p && String(p.id); if (id && q[id]) { delete q[id]; falta--; var g = p.grupo || "Sem grupo"; g0[g] = (g0[g] || 0) + 1; } });
+      if (B.velho !== V) return;
+      V.gr = g0; await baseGravar(B); var bx = card.querySelector(".gv-g"); if (bx) bx.innerHTML = linhas();
+    }
+    var tit = nf ? "⚠️ " + (nf === 1 ? "Falta 1 produto" : "Faltam " + nf + " produtos") + " neste celular" : "⚠️ Este celular abriu com dados antigos";
+    var txt = (nf ? "Eles estavam aqui antes, e ninguém apagou pelo app." : "") + (nm ? (nf ? " Outros " : "") + plural(nm, "produto voltou", "produtos voltaram") + " para dados antigos (validade, preço ou margem)." : "") + (!nf && !nm ? "A contagem do estoque voltou para trás." : "");
+    card = window.__gravCartao("gvVelho", "az", '<b class="gv-t">' + tit + "</b><div class=\"gv-c\"><span>" + txt + "</span><div class=\"gv-g\">" + linhas() + '</div><button type="button" class="gv-ok" data-g="sim">☁️ TRAZER DE VOLTA DA NUVEM</button><button type="button" data-g="nao">' + (nf ? "🗑️ FUI EU QUE APAGUEI" : "✋ DEIXAR COMO ESTÁ") + '</button><small>Enquanto você não escolher, nada é apagado no outro celular e este não manda dados velhos para a Nuvem.</small></div>');
+    if (nf && !V.gr) nomes().catch(function () {});
+    card.onclick = async function (e) {
+      if (e.target.closest(".gv-t")) { card.classList.toggle("gv-min"); return; }
+      var b = e.target.closest("[data-g]"); if (!b || trazendo) return;
+      var sm = card.querySelector("small");
+      if (b.getAttribute("data-g") === "nao") {
+        if (!confirm(nf ? "Confirma que foi você que apagou?\n\n" + plural(nf, "produto vai ser apagado", "produtos vão ser apagados") + " também no outro celular." : "Deixar como está?\n\nOs dados deste celular vão para o outro também.")) return;
+        delete B.velho; await baseGravar(B); ultDiff = ""; card.remove(); return;
+      }
+      trazendo = true; card.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+      try {
+        var r = await trazerVelho(function (t) { sm.textContent = t; });
+        card.remove();
+        window.__gravAviso("salvo", 0, "Voltaram " + plural(r.ok, "produto", "produtos") + "." + (r.nao ? " " + r.nao + " não achei na Nuvem: veja no outro celular." : ""));
+        try { if (typeof render === "function") render(); } catch (x) {}
+        try { if (window.__refreshHomeCatalogSummary) window.__refreshHomeCatalogSummary(true); } catch (x) {}
+      } catch (x) {
+        sm.textContent = "Não consegui agora: " + traduz(x && x.message || x) + " Nada foi apagado. Toque de novo daqui a pouco.";
+        card.querySelectorAll("button").forEach(function (y) { y.disabled = false; });
+      } finally { trazendo = false; }
+    };
+  }
+
   /* --- relógio --- */
   async function tick(forcarReceber) {
     try { await AUTO_PRONTO; } catch (e) {}
@@ -33765,6 +33964,7 @@ body.mh170on #navMoreBackdrop.open{background:transparent!important}
     if (!Array.isArray(window.db) || !window.db.length) return;
     rodando = true; nTick++;
     try {
+      if (await copiaVelha()) return; /* v306: espera a resposta do aviso; não manda nem recebe */
       if (forcarReceber || Date.now() >= proxReceber) { proxReceber = Date.now() + CFG.receber; await receber(); }
       if (!(window.__modoFunc && window.__modoFunc.on())) await enviarMudancas(); /* v185: aparelho do funcionário só recebe */
     } catch (e) {
@@ -39275,7 +39475,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "305", DATA = "27/12/2026";
+  var VER = "306", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
