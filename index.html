@@ -39300,6 +39300,23 @@ html.cx190-on body{overflow:hidden!important}
   function custo(r) { var q = Number(r && r.qtd) || 0; return q > 0 ? (Number(r.total) || 0) / q : 0; }
   function cods(r) { var a = []; if (r && r.codigo) a.push(String(r.codigo).replace(/\D/g, "")); if (r && Array.isArray(r.codigos)) r.codigos.forEach(function (c) { c = String(c || "").replace(/\D/g, ""); if (c && a.indexOf(c) < 0) a.push(c); }); return a.filter(Boolean); }
   function temVal(r) { return !!(r.validade || r.lote || (Array.isArray(r.validades) && r.validades.length)); }
+  /* v308: faixa de margem % na tela CATALOGAR (o preço já salva, sem precisar da validade) */
+  var MGP = []; for (var _m = 30; _m <= 100; _m++) MGP.push(_m); [110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 250, 300].forEach(function (x) { MGP.push(x); });
+  function ctCusto(r) { try { if (typeof displayCost === "function") { var c = Number(displayCost(r)); if (c > 0) return c; } } catch (e) {} return custo(r); }
+  function ctMargem(r) { try { if (typeof productMargin === "function") return Number(productMargin(r)) || 50; } catch (e) {} return Number(r && r.margemSelecionada) || 50; }
+  function ctVenda(r, c, m) { var v = 0; try { v = typeof marginSummary === "function" ? Number(String(marginSummary(c, m).sale).replace(/\./g, "").replace(",", ".")) : 0; } catch (e) {} if (!(v > 0)) v = Math.round(c * (1 + m / 100) * 100) / 100; return v; }
+  function ctFaixa(r) {
+    var c = ctCusto(r); if (!(c > 0)) return "";
+    var m0 = ctMargem(r), L = MGP.indexOf(m0) < 0 ? MGP.concat([m0]).sort(function (a, b) { return a - b; }) : MGP;
+    return '<div class="ct-mg"><div class="ct-mgt"><span>💲 MARGEM · arraste ↔ e toque</span><b>venda ' + br(ctVenda(r, c, m0)) + '</b></div><div class="ct-mgs" id="ctMgs">' +
+      L.map(function (m) { return '<button type="button" data-c="mg" data-m="' + m + '"' + (m === m0 ? ' class="on"' : "") + "><small>+" + m + "%</small><b>" + br(ctVenda(r, c, m)).replace("R$ ", "") + "</b></button>"; }).join("") +
+      '<button type="button" data-c="mgo" class="ou"><small>✏️ OUTRA %</small><b>digitar</b></button></div></div>';
+  }
+  function ctPoeMargem(m) {
+    var p = S && S.p; if (!p) return; m = Math.round(Number(m)); if (!(m >= 1 && m <= 1000)) return;
+    lerCampos(); p.r.margemSelecionada = m; gravar();
+    var c = ctCusto(p.r); aviso("✅ Margem +" + m + "% salva · venda <b>" + br(ctVenda(p.r, c, m)) + "</b>"); pinta();
+  }
   function semGrupo() { try { var o = JSON.parse(localStorage.getItem(KG) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
   function gravar() { try { if (typeof window.save === "function") window.save(); else if (typeof window.v21Write === "function") window.v21Write(); } catch (e) {} }
   function eanOk(c) { c = String(c || "").replace(/\D/g, ""); if (!/^(\d{8}|\d{12,14})$/.test(c) || /^0+$/.test(c)) return false; var n = c.length, s = 0; for (var i = 0; i < n - 1; i++) s += Number(c.charAt(n - 2 - i)) * (i % 2 === 0 ? 3 : 1); return (10 - s % 10) % 10 === Number(c.charAt(n - 1)); }
@@ -39379,7 +39396,7 @@ html.cx190-on body{overflow:hidden!important}
     }
     S.p = p; var r = p.r, dt = String(r.data || "").slice(0, 10), cu = custo(r);
     var fo = S.foto || p.foto; /* v291: tocar na foto = galeria ou câmera */
-    h += '<div class="ct-pr"><button type="button" class="ct-fo' + (fo ? "" : " vz") + '" data-c="foto">' + (fo ? '<img src="' + esc(S.foto ? S.foto : th(p.foto)) + '" alt=""><small>' + (S.foto ? "✅ nova" : "🖼️ trocar") + "</small>" : "<span>🖼️<br>TOCAR PARA<br>PÔR FOTO</span>") + '</button><div><b>' + esc(r.nome) + "</b><small>" + esc(p.g) + (dt ? " · última compra " + esc(dt.slice(0, 5)) : "") + (cu > 0 ? " · " + br(cu) + "/un" : "") + "</small>" + (p.cod ? '<small class="ok">🔢 código: ' + esc(cods(r)[0] || "✓") + "</small>" : "") + (S.nota ? '<small class="ct-tg">' + (p.faltaF && !S.foto ? '<i>📷 sem foto</i>' : "") + (p.faltaC ? '<i>🔢 sem código</i>' : "") + (p.faltaV ? '<i>📅 sem validade</i>' : "") + "</small>" : "") + "</div></div>";
+    h += '<div class="ct-pr"><button type="button" class="ct-fo' + (fo ? "" : " vz") + '" data-c="foto">' + (fo ? '<img src="' + esc(S.foto ? S.foto : th(p.foto)) + '" alt=""><small>' + (S.foto ? "✅ nova" : "🖼️ trocar") + "</small>" : "<span>🖼️<br>TOCAR PARA<br>PÔR FOTO</span>") + '</button><div><b>' + esc(r.nome) + "</b><small>" + esc(p.g) + (dt ? " · última compra " + esc(dt.slice(0, 5)) : "") + (cu > 0 ? " · " + br(cu) + "/un" : "") + "</small>" + (p.cod ? '<small class="ok">🔢 código: ' + esc(cods(r)[0] || "✓") + "</small>" : "") + (S.nota ? '<small class="ct-tg">' + (p.faltaF && !S.foto ? '<i>📷 sem foto</i>' : "") + (p.faltaC ? '<i>🔢 sem código</i>' : "") + (p.faltaV ? '<i>📅 sem validade</i>' : "") + "</small>" : "") + "</div></div>" + ctFaixa(r);
     if (S.aba === "c") h += '<button type="button" class="ct-scan" data-c="scan">📷 ESCANEAR CÓDIGO DE BARRAS</button>';
     h += '<label class="ct-l">' + (S.aba === "c" ? "ou digitar o código" : "código de barras (se quiser conferir)") + '</label><input class="ct-i" id="ctCod" inputmode="numeric" placeholder="789…" value="' + esc(S.cod || "") + '">' +
       '<div class="ct-av" id="ctAv">' + (S.av || "") + "</div>" +
@@ -39388,6 +39405,7 @@ html.cx190-on body{overflow:hidden!important}
       (window.__vpick ? "</div>" : "") + "</div>" +
       '<div class="ct-bot"><button type="button" data-c="pula">⏭️ PULAR</button><button type="button" data-c="nao">🚫 NÃO TEM</button><button type="button" class="go" data-c="ok">✅ SALVAR E PRÓXIMO</button></div></div>';
     w.innerHTML = h;
+    var mgs = document.getElementById("ctMgs"), mgon = mgs && mgs.querySelector(".on"); if (mgon) mgs.scrollLeft = Math.max(0, mgon.offsetLeft - (mgs.clientWidth - mgon.offsetWidth) / 2);
     var vb = document.getElementById("ctVB"); /* v292: validade em toques (mês e ano em botões, dia no teclado), igual ao resto do app */
     if (vb && window.__vpick) { try { window.__vpick.liga(vb, document.getElementById("ctVal"), p && p.r && p.r.nome); if (S.val) window.__vpick.poe(vb, S.val); } catch (e) {} }
   }
@@ -39440,6 +39458,8 @@ html.cx190-on body{overflow:hidden!important}
     if (c === "pula") { if (S.p) S.pulou[(S.nota ? "n" : S.aba) + S.p.k] = 1; limpa(); pinta(); return; }
     if (c === "nao") { if (S.nota && S.p && !S.p.faltaC && !S.p.faltaV) { aviso("ℹ️ Este produto só está sem foto. Toque na foto, ou em ⏭️ PULAR."); return; } naoTem(); return; }
     if (c === "foto") { poeFoto(); return; }
+    if (c === "mg") { ctPoeMargem(b.getAttribute("data-m")); return; }
+    if (c === "mgo") { var dg = window.prompt("Quantos % de margem? (1 a 1000)", S.p ? String(ctMargem(S.p.r)) : ""); if (dg != null && String(dg).trim()) ctPoeMargem(String(dg).replace(",", ".")); return; }
     if (c === "ok") { salvar(); return; }
     if (c === "scan") {
       lerCampos();
@@ -39458,6 +39478,7 @@ html.cx190-on body{overflow:hidden!important}
     "#catSh .ct-mid{flex:1;min-height:0;overflow-y:auto;padding:10px 12px}" +
     "#catSh .ct-tabs{display:flex;gap:6px;margin-bottom:8px}#catSh .ct-tabs button{flex:1;border:1px solid #2a3a46;background:#0a0f12;color:#cfd8e0;border-radius:10px;padding:9px 6px;font-weight:800;font-size:13px;font-family:inherit}#catSh .ct-tabs button.s{border-color:#35d07f;background:#0f3d27;color:#b8ffd5;font-weight:900}" +
     "#catSh .ct-g{display:flex;align-items:center;gap:6px;border:1px solid #2a3a46;border-radius:10px;padding:6px 8px;font-size:12.5px;margin-bottom:8px}#catSh .ct-g select{flex:1;min-width:0;background:#0a131e;color:#eaf0f8;border:0;font-weight:800;font-size:13px;font-family:inherit}#catSh .ct-g span{color:#9fb0bd;white-space:nowrap}" +
+    "#catSh .ct-mg{margin-top:10px;border:1px solid #22303a;border-radius:14px;padding:8px 8px 6px}#catSh .ct-mgt{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:900;color:#9fb0bd}#catSh .ct-mgt b{color:#4ade80;font-size:14px}#catSh .ct-mgs{display:flex;gap:6px;overflow-x:auto;padding:6px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}#catSh .ct-mgs::-webkit-scrollbar{display:none}#catSh .ct-mgs button{flex:0 0 auto;min-width:70px;border:1px solid #2a4260;border-radius:12px;background:#0a131e;color:#eaf0f8;padding:7px 6px;font-family:inherit;text-align:center}#catSh .ct-mgs button small{display:block;font-size:11px;color:#9fb0bd;font-weight:800}#catSh .ct-mgs button b{display:block;font-size:14px}#catSh .ct-mgs button.on{border:2px solid #22c55e!important;background:#0f3d27!important;color:#fff!important}#catSh .ct-mgs button.on small{color:#86efac}#catSh .ct-mgs button.ou{border-color:#3b82f6!important;background:#0c2340!important}" +
     "#catSh .ct-pr{display:flex;gap:10px;align-items:center;border:1px solid #22303a;border-radius:14px;padding:10px}#catSh .ct-pr img,#catSh .ct-pr .ph{width:84px;height:84px;flex:0 0 84px;border-radius:12px;object-fit:cover;background:#13202c;display:flex;align-items:center;justify-content:center;font-size:34px}#catSh .ct-pr b{display:block;font-size:15px;line-height:1.25}#catSh .ct-pr small{display:block;color:#9fb0bd;font-size:12px;margin-top:3px}#catSh .ct-pr small.ok{color:#8ff0bd}" +
     "#catSh .ct-scan{display:block;width:100%;margin-top:10px;border:1px solid #25d366;background:#0b2a17;color:#b8ffd5;border-radius:12px;padding:16px;font-weight:900;font-size:16px;font-family:inherit}" +
     "#catSh .ct-l{display:block;font-size:12px;color:#9fb0bd;margin:9px 0 3px;font-weight:700}#catSh .ct-i{width:100%;box-sizing:border-box;background:#0a131e;color:#eaf0f8;border:1px solid #2a4260;border-radius:10px;padding:11px;font-size:15px;font-family:inherit}" +
@@ -39475,7 +39496,7 @@ html.cx190-on body{overflow:hidden!important}
 <script id="versao-app">
 /* v223: número da versão no fim do Menu — para conferir se o celular pegou a versão nova */
 (function () {
-  var VER = "307", DATA = "27/12/2026";
+  var VER = "308", DATA = "27/12/2026";
   window.__APP_VER = VER; window.__APP_VER_DATA = DATA;
   try { var sv = document.getElementById("spVer"); if (sv) sv.textContent = "Versão " + VER + " · " + DATA; } catch (e) {} /* v230: versão na tela de abertura */
   function poe() {
